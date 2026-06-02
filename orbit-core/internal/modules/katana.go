@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -33,27 +34,45 @@ func (m *KatanaModule) Preconditions() []ContextKey { return []ContextKey{KeyWeb
 func (m *KatanaModule) Produces() []ContextKey      { return []ContextKey{KeyWebEndpoints, KeyURLs} }
 
 func (m *KatanaModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	moduleID := m.ID()
 	return &Command{
-		Binary: "katana",
-		Args: []string{
-			"-list", StdinFilePlaceholder,
-			"-j", "-silent",
-			"-d", "3",             // profundidade de crawl (3 níveis)
-			"-jc",                 // JavaScript crawling (extrai URLs de scripts JS)
-			"-xhr",                // captura requisições XHR/Fetch — descobre APIs chamadas pelo frontend
-			"-kf", "all",         // known files: robots.txt, sitemap.xml, security.txt...
-			"-rl", rateLimitArg(ctx, 50), // rate limit global req/s
-			"-c", "10",           // concorrência de crawl
-			"-timeout", "10",     // timeout por request em segundos
-			"-no-sandbox",        // necessário em ambientes sem display (Tauri/Docker)
-			"-aff",               // automatic form fill: explora endpoints POST/formulários
-			"-ef", "png,jpg,jpeg,gif,svg,ico,woff,woff2,ttf,css,mp4,mp3,avi,mov", // filtro extensões sem valor para pentest
-			"-retry", "2",        // 2 retries para páginas instáveis
-		},
+		Binary:       "katana",
+		Args:         buildKatanaArgs(ctx, moduleID),
 		WorkDir:      moduleWorkDir(ctx, "katana"),
 		Timeout:      10 * time.Minute,
 		RateLimitKey: ctx.RootDomain,
 	}, nil
+}
+
+func buildKatanaArgs(ctx *ScanContext, moduleID string) []string {
+	args := []string{
+		"-list", StdinFilePlaceholder,
+		"-j", "-silent",
+		"-d", strconv.Itoa(optionInt(ctx, moduleID, "depth", 3, 1, 10)),
+	}
+	if optionBool(ctx, moduleID, "javascript_crawl", true) {
+		args = append(args, "-jc")
+	}
+	if optionBool(ctx, moduleID, "xhr_capture", true) {
+		args = append(args, "-xhr")
+	}
+	if knownFiles := optionString(ctx, moduleID, "known_files", "all"); knownFiles != "none" {
+		args = append(args, "-kf", knownFiles)
+	}
+	args = append(args,
+		"-rl", strconv.Itoa(optionInt(ctx, moduleID, "rate_limit", rateLimitValue(ctx, 50), 1, 1000)),
+		"-c", strconv.Itoa(optionInt(ctx, moduleID, "concurrency", 10, 1, 100)),
+		"-timeout", strconv.Itoa(optionInt(ctx, moduleID, "timeout", 10, 2, 60)),
+		"-no-sandbox",
+	)
+	if optionBool(ctx, moduleID, "form_fill", true) {
+		args = append(args, "-aff")
+	}
+	if excluded := optionString(ctx, moduleID, "excluded_extensions", "png,jpg,jpeg,gif,svg,ico,woff,woff2,ttf,css,mp4,mp3,avi,mov"); excluded != "" {
+		args = append(args, "-ef", excluded)
+	}
+	args = append(args, "-retry", strconv.Itoa(optionInt(ctx, moduleID, "retry", 2, 0, 10)))
+	return args
 }
 
 func (m *KatanaModule) ParseLine(line string) (*Output, error) {
@@ -90,9 +109,16 @@ func (m *KatanaModule) ParseLine(line string) (*Output, error) {
 		if sc != 0 && sc != 200 && sc != 201 && sc != 204 {
 			return nil, nil
 		}
-		// Descarta soft 404: body curto com palavras típicas de página de erro.
-		if sc == 200 && isSoftBody(kl.Response.Body) {
-			return nil, nil
+		if sc == 200 {
+			// classifyBody usa análise multi-sinal: marcadores de erro, anti-bot, auth wall
+			// e razão conteúdo/HTML — mais preciso que isSoftBody simples.
+			if soft, _ := classifyBody(kl.Response.Body, nil); soft {
+				return nil, nil
+			}
+			// Auth wall separada: katana pode crawlear forms de login (200 + conteúdo de auth).
+			if isAuthWall("", kl.Response.Body) {
+				return nil, nil
+			}
 		}
 	}
 	// Marca URLs com parâmetros de query — prioritários para arjun/dalfox

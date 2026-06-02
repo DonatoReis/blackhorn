@@ -2,6 +2,7 @@ package modules
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -106,15 +107,19 @@ func (m *SensitiveModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	if ctx == nil || len(ctx.WebEndpoints) == 0 {
 		return nil
 	}
+	moduleID := m.ID()
+	timeout := optionInt(ctx, moduleID, "timeout", 8, 2, 60)
+	maxHosts := optionInt(ctx, moduleID, "max_hosts", 10, 1, 200)
+	includeLow := optionBool(ctx, moduleID, "include_low", true)
 
 	client := &http.Client{
-		Timeout: 8 * time.Second,
+		Timeout: time.Duration(timeout) * time.Second,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
 
-	roots := hostRoots(ctx.WebEndpoints, 10)
+	roots := hostRoots(ctx.WebEndpoints, maxHosts)
 	if len(roots) == 0 && ctx.RootDomain != "" {
 		roots = []string{"https://" + ctx.RootDomain, "http://" + ctx.RootDomain}
 	}
@@ -122,31 +127,72 @@ func (m *SensitiveModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	var findings []Output
 	seen := make(map[string]struct{})
 
+	// prober: detecta hosts wildcard-200 antes de testar paths sensíveis.
+	// Reutiliza o mesmo prober para todos os paths de um dado host.
+	prober := NewSoft404Prober(time.Duration(timeout) * time.Second)
+
 	for _, base := range roots {
+		// Verifica se o host retorna 200 para qualquer path (wildcard).
+		// Se sim, qualquer finding deste host seria falso positivo.
+		dummyURL := strings.TrimSuffix(base, "/") + "/orbit-baseline-check"
+		_, isWildcard := prober.InvalidFingerprint(dummyURL)
+		invalidFP, _ := prober.InvalidFingerprint(dummyURL)
+		hostIsWildcard := isWildcard && invalidFP == wildcardSentinel
+
 		for _, entry := range sensitivePaths {
+			if entry.severity == "low" && !includeLow {
+				continue
+			}
 			testURL := strings.TrimSuffix(base, "/") + entry.path
 			key := testURL
 			if _, dup := seen[key]; dup {
 				continue
 			}
-			code := httpStatusCode(client, testURL)
+			body, headers, code := httpFetchBody(client, testURL)
 			if code != 200 {
 				continue
 			}
+
+			// Descarta soft-404 elegante que retorna 200 com página de erro.
+			if soft, _ := classifyBody(body, headers); soft {
+				continue
+			}
+
+			// Descarta auth wall (login page servida no path sensível = WAF redirect).
+			if isAuthWall("", body) {
+				continue
+			}
+
+			// Descarta se o conteúdo é similar ao sibling inválido do mesmo host.
+			// Isso captura CMS/frameworks que retornam 200 com template de "não encontrado".
+			if hostIsWildcard {
+				mainText := extractMainText(body)
+				targetFP := simhash64(mainText)
+				if prober.IsSimilarToInvalid(targetFP, testURL) {
+					continue
+				}
+			}
+
 			seen[key] = struct{}{}
 			host := hostOf(testURL)
+			// Confidence depende do tipo de arquivo: binários/configs = confirmed; HTML = high
+			confidence := "confirmed"
+			if strings.HasSuffix(strings.ToLower(entry.path), ".html") ||
+				strings.HasSuffix(strings.ToLower(entry.path), "/") {
+				confidence = "high"
+			}
 			remediation := fmt.Sprintf("Restrict access to %q or remove it from public exposure.", entry.path)
 			findings = append(findings, Output{
 				Type: OutputFinding,
 				Finding: &RawFinding{
 					Title: entry.title,
 					Description: fmt.Sprintf(
-						"%s is publicly accessible at %s (HTTP 200).",
-						entry.title, testURL,
+						"%s is publicly accessible at %s (HTTP 200, %d bytes).",
+						entry.title, testURL, len(body),
 					),
 					Severity:    entry.severity,
 					Host:        host,
-					Confidence:  "confirmed", // HTTP 200 = confirmed
+					Confidence:  confidence,
 					Tags:        sensitiveTag(entry.path),
 					Remediation: remediation,
 				},
@@ -156,7 +202,25 @@ func (m *SensitiveModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return findings
 }
 
+// httpFetchBody faz GET e retorna (body, headers, statusCode).
+// Usado pelos módulos que precisam validar o conteúdo, não só o status.
+func httpFetchBody(client *http.Client, rawURL string) (string, http.Header, int) {
+	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", nil, 0
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", nil, 0
+	}
+	defer resp.Body.Close()
+	bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 32*1024))
+	return string(bodyBytes), resp.Header, resp.StatusCode
+}
+
 // httpStatusCode faz HEAD (fallback GET) e retorna o status code.
+// Para validação de existência quando o conteúdo não importa (ex: sourcemaps, probes simples).
 func httpStatusCode(client *http.Client, rawURL string) int {
 	for _, method := range []string{http.MethodHead, http.MethodGet} {
 		req, err := http.NewRequest(method, rawURL, nil)

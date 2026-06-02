@@ -2,6 +2,7 @@ package modules
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 )
 
@@ -40,24 +41,34 @@ func (m *HttpxModule) Preconditions() []ContextKey { return []ContextKey{KeySubd
 func (m *HttpxModule) Produces() []ContextKey      { return []ContextKey{KeyWebEndpoints, KeyTechnologies} }
 
 func (m *HttpxModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	moduleID := m.ID()
+	args := []string{
+		"-json", "-silent",
+		"-title", "-tech-detect", "-status-code", "-web-server",
+		"-content-length",
+		"-ip",
+		"-location",
+	}
+	if optionBool(ctx, moduleID, "follow_redirects", true) {
+		args = append(args, "-follow-redirects")
+	}
+	args = append(args,
+		"-tls-grab",
+		"-hash", "md5",
+		"-word-count",
+	)
+	if optionBool(ctx, moduleID, "random_agent", true) {
+		args = append(args, "-random-agent")
+	}
+	args = append(args,
+		"-timeout", strconv.Itoa(optionInt(ctx, moduleID, "timeout", 10, 2, 60)),
+		"-rate-limit", strconv.Itoa(optionInt(ctx, moduleID, "rate_limit", rateLimitValue(ctx, 50), 1, 1000)),
+		"-threads", strconv.Itoa(optionInt(ctx, moduleID, "threads", 25, 1, 200)),
+		"-retries", strconv.Itoa(optionInt(ctx, moduleID, "retries", 1, 0, 10)),
+	)
 	return &Command{
-		Binary: "httpx",
-		Args: []string{
-			"-json", "-silent",
-			"-title", "-tech-detect", "-status-code", "-web-server",
-			"-content-length", // tamanho da resposta (diferencia páginas)
-			"-ip",             // IP resolvido (útil quando há CDN)
-			"-location",       // header Location em redirects
-			"-follow-redirects",
-			"-tls-grab",       // captura detalhes do certificado TLS
-			"-hash", "md5",    // hash do body para dedup de páginas idênticas
-			"-word-count",
-			"-random-agent",   // user-agent aleatório reduz bloqueios por WAF baseados em UA
-			"-timeout", "10",
-			"-rate-limit", rateLimitArg(ctx, 50),
-			"-threads", "25",
-			"-retries", "1",
-		},
+		Binary:       "httpx",
+		Args:         args,
 		Timeout:      4 * time.Minute,
 		RateLimitKey: ctx.RootDomain,
 	}, nil
@@ -76,6 +87,11 @@ func (m *HttpxModule) ParseLine(line string) (*Output, error) {
 	}
 	// Descarta soft 404s antes de promover ao contexto — reduz falsos positivos downstream.
 	if isSoft404(hl.Title, hl.Words, hl.ContentLength) {
+		return nil, nil
+	}
+	// Descarta auth walls (páginas de login com status 200) — não são recursos úteis para recon.
+	// httpx não captura body por padrão; a verificação é feita apenas pelo título.
+	if isAuthWall(hl.Title, "") {
 		return nil, nil
 	}
 	// usa final_url quando httpx seguiu redirects
