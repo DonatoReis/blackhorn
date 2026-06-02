@@ -1,0 +1,112 @@
+{
+  "title": "Настройки",
+  "tabs": {
+    "general": "ОБЩИЕ",
+    "appearance": "ВНЕШНИЙ ВИД",
+    "font": "ШРИФТ",
+    "workflow": "РАБОЧИЙ ПРОЦЕСС",
+    "integrations": "ИНТЕГР.",
+    "shortcuts": "ГОРЯЧИЕ КЛ.",
+    "diagnostics": "ДИАГН."
+  },
+  "general": {
+    "title": "Общие",
+    "language": "Язык",
+    "languageAuto": "Авто (Система)",
+    "bootAnimation": "Анимация загрузки",
+    "bootAnimationDesc": "Показывать анимацию при запуске приложения",
+    "reduceMotion": "Уменьшить движение",
+    "reduceMotionDesc": "Минимизировать или убрать анимации",
+    "reduceEffects": "Уменьшить эффекты",
+    "reduceEffectsDesc": "Отключить эффекты стекла и размытия",
+    "showNotifications": "Уведомления",
+    "showNotificationsDesc": "Показывать системные уведомления",
+    "compactMode": "Компактный режим",
+    "compactModeDesc": "Более плотный и компактный интерфейс",
+    "uiScale": "Масштаб интерфейса",
+    "resetSettings": "Сбросить настройки по умолчанию",
+    "resetConfirm": "Сбросить все настройки по умолчанию?",
+    "firstRunComplete": "Введение завершено"
+  },
+  "appearance": {
+    "title": "Внешний вид",
+    "theme": "Тема",
+    "themePresets": "Пресеты тем",
+    "customColors": "Пользовательские цвета",
+    "glassEffect": "Эффект стекла",
+    "glassOpacity": "Непрозрачность стекла",
+    "glassBlur": "Интенсивность размытия",
+    "glassBlurSubtle": "Слабое",
+    "glassBlurMedium": "Среднее",
+    "glassBlurStrong": "Сильное",
+    "importTheme": "Импорт темы",
+    "exportTheme": "Экспорт темы",
+    "groups": {
+      "SURFACE": "ПОВЕРХНОСТЬ",
+      "TEXT": "ТЕКСТ",
+      "ACCENT": "АКЦЕНТ",
+      "SEVERITY": "СЕРЬЁЗНОСТЬ"
+    }
+  },
+  "font": {
+    "title": "Шрифт",
+    "family": "Семейство шрифтов",
+    "monoFamily": "Моноширинный шрифт",
+    "baseSize": "Базовый размер",
+    "lineHeight": "Высота строки"
+  },
+  "workflow": {
+    "title": "Рабочий процесс",
+    "globalRateLimit": "Глобальный лимит запросов",
+    "disabledModules": "Отключённые модули",
+    "customProfiles": "Пользовательские профили",
+    "toolsDir": "Директория инструментов",
+    "evidenceDir": "Директория доказательств",
+    "reportsDir": "Директория отчётов",
+    "moduleTimeouts": "Таймауты модулей",
+    "reqPerSec": "зап/с"
+  },
+  "integrations": {
+    "title": "Интеграции",
+    "webhook": "Webhook",
+    "webhookUrl": "URL Webhook",
+    "webhookEnabled": "Webhook включён",
+    "proxy": "Прокси",
+    "proxyUrl": "URL прокси",
+    "proxyEnabled": "Прокси включён",
+    "notifications": "Уведомления"
+  },
+  "shortcuts": {
+    "title": "Горячие клавиши",
+    "commandPalette": "Палитра команд",
+    "settings": "Настройки",
+    "target": "Ввод цели",
+    "progress": "Прогресс",
+    "findings": "Находки",
+    "report": "Отчёт",
+    "tools": "Инструменты",
+    "recent": "Последние сканы"
+  },
+  "diagnostics": {
+    "title": "Диагностика",
+    "version": "Версия",
+    "coreStatus": "Статус ядра",
+    "logs": "Журналы интерфейса",
+    "checkUpdate": "Проверить обновления",
+    "updateAvailable": "Доступно обновление",
+    "upToDate": "Приложение обновлено",
+    "updating": "Обновление...",
+    "copyLogs": "Копировать журналы",
+    "exportSettings": "Экспорт настроек",
+    "importSettings": "Импорт настроек"
+  },
+  "branding": {
+    "title": "Брендинг",
+    "companyName": "Название компании",
+    "analystName": "Имя аналитика",
+    "reportFooter": "Нижний колонтитул отчёта",
+    "primaryColor": "Основной цвет"
+  },
+  "savedAt": "Сохранено в {{time}}",
+  "unsavedChanges": "Несохранённые изменения"
+}

@@ -1,0 +1,59 @@
+{
+  "target": {
+    "placeholder": "target autorizado...",
+    "authNotePlaceholder": "nota de autorização  ·  ex: domínio próprio",
+    "ariaLabel": "Alvo autorizado",
+    "authNoteLabel": "Nota de autorização",
+    "clearLabel": "Limpar alvo",
+    "analyzing": "ANALISANDO",
+    "analyzeButton": "ANALISAR ALVO",
+    "coreOfflineButton": "CORE OFFLINE",
+    "recentScans": "Scans recentes",
+    "targets": "targets",
+    "findings": "achados",
+    "legalFooter": "use apenas em targets autorizados · orbit v0.1.0"
+  },
+  "targetTypes": {
+    "DOMAIN": "DOMÍNIO",
+    "IP": "IP",
+    "CIDR": "CIDR",
+    "REPOSITORY": "REPOSITÓRIO"
+  },
+  "profiles": {
+    "passive":     { "label": "PASSIVO",    "desc": "Apenas OSINT" },
+    "stealth":     { "label": "FURTIVO",    "desc": "1 req/s" },
+    "fast":        { "label": "RÁPIDO",     "desc": "seguro e rápido" },
+    "safe_active": { "label": "SEGURO",     "desc": "2 req/s" },
+    "standard":    { "label": "PADRÃO",     "desc": "10 req/s" },
+    "deep":        { "label": "PROFUNDO",   "desc": "auditoria completa" },
+    "aggressive":  { "label": "AGRESSIVO",  "desc": "50 req/s" }
+  },
+  "progress": {
+    "title": "Progresso do Scan",
+    "modules": "Módulos",
+    "elapsed": "Decorrido",
+    "stage": "Estágio",
+    "running": "Executando",
+    "completed": "Concluído",
+    "failed": "Falhou",
+    "skipped": "Ignorado",
+    "timedOut": "Tempo esgotado",
+    "pending": "Aguardando",
+    "noActiveScan": "Nenhum scan ativo.",
+    "startNewScan": "Iniciar novo scan",
+    "viewFindings": "Ver achados",
+    "stopScan": "Parar scan",
+    "scanComplete": "Scan concluído",
+    "scanFailed": "Scan falhou",
+    "outputLog": "Log de saída",
+    "noOutput": "Sem saída ainda..."
+  },
+  "plan": {
+    "title": "Plano de Execução",
+    "stages": "Estágios",
+    "modules": "Módulos",
+    "estimatedDuration": "Duração estimada",
+    "startScan": "Iniciar scan",
+    "cancelPlan": "Cancelar"
+  }
+}

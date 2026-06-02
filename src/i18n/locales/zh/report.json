@@ -1,0 +1,47 @@
+{
+  "title": "报告",
+  "generate": "生成报告",
+  "export": "导出",
+  "formats": {
+    "html": "HTML",
+    "pdf": "PDF",
+    "json": "JSON",
+    "csv": "CSV",
+    "sarif": "SARIF",
+    "markdown": "Markdown"
+  },
+  "sections": {
+    "executive": "执行摘要",
+    "findings": "发现",
+    "assets": "资产清单",
+    "timeline": "时间线",
+    "methodology": "方法论",
+    "remediation": "修复计划"
+  },
+  "meta": {
+    "target": "目标",
+    "profile": "配置文件",
+    "date": "日期",
+    "duration": "时长",
+    "analyst": "分析师",
+    "company": "公司",
+    "classification": "分类",
+    "confidential": "机密 — 仅供授权使用"
+  },
+  "stats": {
+    "critical": "严重",
+    "high": "高",
+    "medium": "中",
+    "low": "低",
+    "info": "信息",
+    "totalFindings": "发现总数",
+    "totalAssets": "资产总数",
+    "riskScore": "风险评分"
+  },
+  "noData": "没有可用的扫描数据来生成报告。",
+  "generating": "正在生成报告...",
+  "ready": "报告已就绪",
+  "copyMarkdown": "复制 Markdown",
+  "download": "下载",
+  "preview": "预览"
+}

@@ -1,0 +1,59 @@
+{
+  "target": {
+    "placeholder": "objetivo autorizado...",
+    "authNotePlaceholder": "nota de autorización  ·  ej: dominio propio",
+    "ariaLabel": "Objetivo autorizado",
+    "authNoteLabel": "Nota de autorización",
+    "clearLabel": "Limpiar objetivo",
+    "analyzing": "ANALIZANDO",
+    "analyzeButton": "ANALIZAR OBJETIVO",
+    "coreOfflineButton": "CORE DESCONECTADO",
+    "recentScans": "Scans recientes",
+    "targets": "objetivos",
+    "findings": "hallazgos",
+    "legalFooter": "usar solo en objetivos autorizados · orbit v0.1.0"
+  },
+  "targetTypes": {
+    "DOMAIN": "DOMINIO",
+    "IP": "IP",
+    "CIDR": "CIDR",
+    "REPOSITORY": "REPOSITORIO"
+  },
+  "profiles": {
+    "passive":     { "label": "PASIVO",     "desc": "Solo OSINT" },
+    "stealth":     { "label": "SIGILOSO",   "desc": "1 req/s" },
+    "fast":        { "label": "RÁPIDO",     "desc": "seguro y rápido" },
+    "safe_active": { "label": "SEGURO",     "desc": "2 req/s" },
+    "standard":    { "label": "ESTÁNDAR",   "desc": "10 req/s" },
+    "deep":        { "label": "PROFUNDO",   "desc": "auditoría completa" },
+    "aggressive":  { "label": "AGRESIVO",   "desc": "50 req/s" }
+  },
+  "progress": {
+    "title": "Progreso del Scan",
+    "modules": "Módulos",
+    "elapsed": "Transcurrido",
+    "stage": "Etapa",
+    "running": "Ejecutando",
+    "completed": "Completado",
+    "failed": "Falló",
+    "skipped": "Omitido",
+    "timedOut": "Tiempo agotado",
+    "pending": "Pendiente",
+    "noActiveScan": "Sin scan activo.",
+    "startNewScan": "Iniciar nuevo scan",
+    "viewFindings": "Ver hallazgos",
+    "stopScan": "Detener scan",
+    "scanComplete": "Scan completado",
+    "scanFailed": "Scan falló",
+    "outputLog": "Registro de salida",
+    "noOutput": "Sin salida todavía..."
+  },
+  "plan": {
+    "title": "Plan de Ejecución",
+    "stages": "Etapas",
+    "modules": "Módulos",
+    "estimatedDuration": "Duración estimada",
+    "startScan": "Iniciar scan",
+    "cancelPlan": "Cancelar"
+  }
+}

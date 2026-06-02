@@ -1,0 +1,47 @@
+{
+  "title": "Relatório",
+  "generate": "Gerar relatório",
+  "export": "Exportar",
+  "formats": {
+    "html": "HTML",
+    "pdf": "PDF",
+    "json": "JSON",
+    "csv": "CSV",
+    "sarif": "SARIF",
+    "markdown": "Markdown"
+  },
+  "sections": {
+    "executive": "Sumário executivo",
+    "findings": "Achados",
+    "assets": "Inventário de assets",
+    "timeline": "Timeline",
+    "methodology": "Metodologia",
+    "remediation": "Plano de remediação"
+  },
+  "meta": {
+    "target": "Alvo",
+    "profile": "Perfil",
+    "date": "Data",
+    "duration": "Duração",
+    "analyst": "Analista",
+    "company": "Empresa",
+    "classification": "Classificação",
+    "confidential": "Confidencial — Uso autorizado apenas"
+  },
+  "stats": {
+    "critical": "CRÍTICO",
+    "high": "ALTO",
+    "medium": "MÉDIO",
+    "low": "BAIXO",
+    "info": "INFO",
+    "totalFindings": "Total de achados",
+    "totalAssets": "Total de assets",
+    "riskScore": "Score de risco"
+  },
+  "noData": "Nenhum dado de scan disponível para gerar relatório.",
+  "generating": "Gerando relatório...",
+  "ready": "Relatório pronto",
+  "copyMarkdown": "Copiar Markdown",
+  "download": "Baixar",
+  "preview": "Visualizar"
+}

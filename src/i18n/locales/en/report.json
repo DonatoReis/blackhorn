@@ -1,0 +1,47 @@
+{
+  "title": "Report",
+  "generate": "Generate report",
+  "export": "Export",
+  "formats": {
+    "html": "HTML",
+    "pdf": "PDF",
+    "json": "JSON",
+    "csv": "CSV",
+    "sarif": "SARIF",
+    "markdown": "Markdown"
+  },
+  "sections": {
+    "executive": "Executive summary",
+    "findings": "Findings",
+    "assets": "Asset inventory",
+    "timeline": "Timeline",
+    "methodology": "Methodology",
+    "remediation": "Remediation plan"
+  },
+  "meta": {
+    "target": "Target",
+    "profile": "Profile",
+    "date": "Date",
+    "duration": "Duration",
+    "analyst": "Analyst",
+    "company": "Company",
+    "classification": "Classification",
+    "confidential": "Confidential — For authorized use only"
+  },
+  "stats": {
+    "critical": "CRITICAL",
+    "high": "HIGH",
+    "medium": "MEDIUM",
+    "low": "LOW",
+    "info": "INFO",
+    "totalFindings": "Total findings",
+    "totalAssets": "Total assets",
+    "riskScore": "Risk score"
+  },
+  "noData": "No scan data available to generate a report.",
+  "generating": "Generating report...",
+  "ready": "Report ready",
+  "copyMarkdown": "Copy Markdown",
+  "download": "Download",
+  "preview": "Preview"
+}

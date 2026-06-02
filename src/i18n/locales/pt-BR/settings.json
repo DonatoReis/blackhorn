@@ -1,0 +1,112 @@
+{
+  "title": "Configurações",
+  "tabs": {
+    "general": "GERAL",
+    "appearance": "APARÊNCIA",
+    "font": "FONTE",
+    "workflow": "FLUXO",
+    "integrations": "INTEGR.",
+    "shortcuts": "ATALHOS",
+    "diagnostics": "DIAG"
+  },
+  "general": {
+    "title": "Geral",
+    "language": "Idioma",
+    "languageAuto": "Automático (Sistema)",
+    "bootAnimation": "Animação de inicialização",
+    "bootAnimationDesc": "Exibir animação ao abrir o app",
+    "reduceMotion": "Reduzir movimento",
+    "reduceMotionDesc": "Diminui ou elimina animações",
+    "reduceEffects": "Reduzir efeitos",
+    "reduceEffectsDesc": "Desativa efeitos de vidro e blur",
+    "showNotifications": "Notificações",
+    "showNotificationsDesc": "Mostrar notificações do sistema",
+    "compactMode": "Modo compacto",
+    "compactModeDesc": "Interface mais densa e compacta",
+    "uiScale": "Escala da interface",
+    "resetSettings": "Restaurar configurações padrão",
+    "resetConfirm": "Restaurar todas as configurações para o padrão?",
+    "firstRunComplete": "Introdução concluída"
+  },
+  "appearance": {
+    "title": "Aparência",
+    "theme": "Tema",
+    "themePresets": "Presets de tema",
+    "customColors": "Cores personalizadas",
+    "glassEffect": "Efeito de vidro",
+    "glassOpacity": "Opacidade do vidro",
+    "glassBlur": "Intensidade do blur",
+    "glassBlurSubtle": "Sutil",
+    "glassBlurMedium": "Médio",
+    "glassBlurStrong": "Forte",
+    "importTheme": "Importar tema",
+    "exportTheme": "Exportar tema",
+    "groups": {
+      "SURFACE": "SUPERFÍCIE",
+      "TEXT": "TEXTO",
+      "ACCENT": "DESTAQUE",
+      "SEVERITY": "SEVERIDADE"
+    }
+  },
+  "font": {
+    "title": "Fonte",
+    "family": "Família de fonte",
+    "monoFamily": "Fonte monoespaçada",
+    "baseSize": "Tamanho base",
+    "lineHeight": "Altura de linha"
+  },
+  "workflow": {
+    "title": "Fluxo de trabalho",
+    "globalRateLimit": "Limite de taxa global",
+    "disabledModules": "Módulos desativados",
+    "customProfiles": "Perfis customizados",
+    "toolsDir": "Diretório de ferramentas",
+    "evidenceDir": "Diretório de evidências",
+    "reportsDir": "Diretório de relatórios",
+    "moduleTimeouts": "Timeouts dos módulos",
+    "reqPerSec": "req/s"
+  },
+  "integrations": {
+    "title": "Integrações",
+    "webhook": "Webhook",
+    "webhookUrl": "URL do webhook",
+    "webhookEnabled": "Webhook ativo",
+    "proxy": "Proxy",
+    "proxyUrl": "URL do proxy",
+    "proxyEnabled": "Proxy ativo",
+    "notifications": "Notificações"
+  },
+  "shortcuts": {
+    "title": "Atalhos de teclado",
+    "commandPalette": "Paleta de comandos",
+    "settings": "Configurações",
+    "target": "Entrada de alvo",
+    "progress": "Progresso",
+    "findings": "Achados",
+    "report": "Relatório",
+    "tools": "Ferramentas",
+    "recent": "Scans recentes"
+  },
+  "diagnostics": {
+    "title": "Diagnósticos",
+    "version": "Versão",
+    "coreStatus": "Status do core",
+    "logs": "Logs do frontend",
+    "checkUpdate": "Verificar atualizações",
+    "updateAvailable": "Atualização disponível",
+    "upToDate": "App atualizado",
+    "updating": "Atualizando...",
+    "copyLogs": "Copiar logs",
+    "exportSettings": "Exportar configurações",
+    "importSettings": "Importar configurações"
+  },
+  "branding": {
+    "title": "Identidade",
+    "companyName": "Nome da empresa",
+    "analystName": "Nome do analista",
+    "reportFooter": "Rodapé do relatório",
+    "primaryColor": "Cor principal"
+  },
+  "savedAt": "Salvo às {{time}}",
+  "unsavedChanges": "Alterações não salvas"
+}

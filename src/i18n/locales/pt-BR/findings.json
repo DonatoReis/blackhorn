@@ -1,0 +1,108 @@
+{
+  "title": "Achados",
+  "empty": {
+    "noFindings": "Nenhum achado",
+    "reconComplete": "Recon concluído",
+    "reconData": "Dados de recon",
+    "assetsDiscovered": "{{count}} assets descobertos, 0 vulnerabilidades normalizadas.",
+    "noVulnerabilities": "Nenhuma vulnerabilidade encontrada neste scan.",
+    "assetsPreserved": "O recon foi preservado como inventário. Achados aparecem aqui quando um módulo gera uma vulnerabilidade normalizada.",
+    "noNormalizedFindings": "Os módulos executados não retornaram achados normalizados para este alvo.",
+    "noMatches": "Nenhuma correspondência",
+    "noMatchesDesc": "Nenhuma vulnerabilidade corresponde aos filtros atuais."
+  },
+  "assetTypes": {
+    "subdomain": "SUBDOMÍNIOS",
+    "ip": "IPS",
+    "port": "PORTAS",
+    "url": "URLS",
+    "dns_record": "DNS",
+    "certificate": "CERTS",
+    "tech": "TECNOLOGIAS",
+    "bucket": "BUCKETS",
+    "repository": "REPOSITÓRIOS"
+  },
+  "severity": {
+    "CRITICAL": "CRÍTICO",
+    "HIGH": "ALTO",
+    "MEDIUM": "MÉDIO",
+    "LOW": "BAIXO",
+    "INFO": "INFO"
+  },
+  "status": {
+    "OPEN": "ABERTO",
+    "CONFIRMED": "CONFIRMADO",
+    "FALSE POSITIVE": "FALSO POSITIVO",
+    "ACCEPTED RISK": "RISCO ACEITO",
+    "FIXED": "CORRIGIDO"
+  },
+  "columns": {
+    "sev": "SEV",
+    "risk": "RISCO",
+    "finding": "ACHADO",
+    "asset": "ASSET",
+    "status": "STATUS"
+  },
+  "table": {
+    "type": "TIPO",
+    "criticality": "CRITICIDADE",
+    "lastSeen": "ÚLTIMA VEZ"
+  },
+  "stats": {
+    "assets": "ASSETS",
+    "findings": "ACHADOS",
+    "modules": "MÓDULOS",
+    "duration": "DURAÇÃO"
+  },
+  "sort": {
+    "risk": "RISCO",
+    "severity": "SEV",
+    "date": "DATA",
+    "module": "MÓD",
+    "asset": "ASSET"
+  },
+  "filter": {
+    "allModules": "TODOS OS MÓDULOS",
+    "searchPlaceholder": "buscar...",
+    "clearFilters": "LIMPAR FILTROS",
+    "clear": "LIMPAR",
+    "changeStatus": "Alterar status…",
+    "selected": "SELECIONADOS"
+  },
+  "detail": {
+    "module": "MÓDULO",
+    "confidence": "CONFIANÇA",
+    "riskScore": "PONTUAÇÃO DE RISCO",
+    "evidence": "EVIDÊNCIAS",
+    "evidenceIntegrity": "INTEGRIDADE DA EVIDÊNCIA",
+    "integrity": "Integridade",
+    "fingerprint": "Impressão digital",
+    "integrityDesc": "Score baseado em confiança, quantidade de evidências, referências/tags e peso de risco.",
+    "status": "STATUS",
+    "description": "DESCRIÇÃO",
+    "remediation": "REMEDIAÇÃO",
+    "cves": "CVEs",
+    "analystNotes": "NOTAS DO ANALISTA",
+    "addNotesPlaceholder": "Adicionar notas do analista...",
+    "tags": "TAGS",
+    "addTagPlaceholder": "Adicionar tag...",
+    "reasonPlaceholder": "Motivo para {{status}}...",
+    "copyMd": "MD",
+    "progress": "PROGRESSO",
+    "report": "RELATÓRIO"
+  },
+  "evidenceQuality": {
+    "title": "QUALIDADE DA EVIDÊNCIA",
+    "subtitle": "Rastreamento técnico dos achados antes de virar relatório.",
+    "integrity": "Integridade",
+    "coverage": "Cobertura",
+    "strong": "Forte",
+    "weak": "Fraca"
+  },
+  "bulkActions": {
+    "selected": "{{count}} SELECIONADOS",
+    "changeStatus": "Alterar status…",
+    "apply": "APLICAR",
+    "clear": "LIMPAR"
+  }
+}

@@ -19,6 +19,7 @@ import {
   saveAppSettings,
   type AppSettings,
 } from './store/settings'
+import { changeLanguage } from './i18n'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
 type ExportFormat = 'html' | 'pdf' | 'json' | 'zip' | 'csv' | 'sarif' | 'markdown'
@@ -285,6 +286,10 @@ export default function App() {
         skipNextSettingsSaveRef.current = true
         settingsCanPersistRef.current = true
         setAppSettings(settings)
+        // Sincronizar idioma salvo nas settings com o i18n ao carregar o app
+        if (settings.general.language && settings.general.language !== 'auto') {
+          void changeLanguage(settings.general.language as Parameters<typeof changeLanguage>[0])
+        }
       })
       .catch(err => {
         if (!active) return

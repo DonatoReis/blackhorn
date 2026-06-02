@@ -1,0 +1,108 @@
+{
+  "title": "Находки",
+  "empty": {
+    "noFindings": "Нет находок",
+    "reconComplete": "Разведка завершена",
+    "reconData": "Данные разведки",
+    "assetsDiscovered": "Обнаружено {{count}} активов, 0 нормализованных уязвимостей.",
+    "noVulnerabilities": "В этом скане уязвимостей не найдено.",
+    "assetsPreserved": "Данные разведки сохранены как инвентарь. Находки появятся здесь, когда модуль сгенерирует нормализованную уязвимость.",
+    "noNormalizedFindings": "Выполненные модули не вернули нормализованных находок для этой цели.",
+    "noMatches": "Совпадений нет",
+    "noMatchesDesc": "Ни одна уязвимость не соответствует текущим фильтрам."
+  },
+  "assetTypes": {
+    "subdomain": "ПОДДОМЕНЫ",
+    "ip": "IP",
+    "port": "ПОРТЫ",
+    "url": "URL",
+    "dns_record": "DNS",
+    "certificate": "СЕРТ.",
+    "tech": "ТЕХНОЛ.",
+    "bucket": "БАКЕТЫ",
+    "repository": "РЕПОЗ."
+  },
+  "severity": {
+    "CRITICAL": "КРИТИЧ.",
+    "HIGH": "ВЫСОКИЙ",
+    "MEDIUM": "СРЕДНИЙ",
+    "LOW": "НИЗКИЙ",
+    "INFO": "ИНФО"
+  },
+  "status": {
+    "OPEN": "ОТКРЫТ",
+    "CONFIRMED": "ПОДТВЕРЖДЁН",
+    "FALSE POSITIVE": "ЛОЖН. СРАБ.",
+    "ACCEPTED RISK": "ПРИНЯТЫЙ РИСК",
+    "FIXED": "ИСПРАВЛЕН"
+  },
+  "columns": {
+    "sev": "СЕРЬЁЗН.",
+    "risk": "РИСК",
+    "finding": "НАХОДКА",
+    "asset": "АКТИВ",
+    "status": "СТАТУС"
+  },
+  "table": {
+    "type": "ТИП",
+    "criticality": "КРИТИЧ.",
+    "lastSeen": "ПОСЛЕДНИЙ РАЗ"
+  },
+  "stats": {
+    "assets": "АКТИВЫ",
+    "findings": "НАХОДКИ",
+    "modules": "МОДУЛИ",
+    "duration": "ДЛИТЕЛЬНОСТЬ"
+  },
+  "sort": {
+    "risk": "РИСК",
+    "severity": "СЕРЬЁЗН.",
+    "date": "ДАТА",
+    "module": "МОДУЛЬ",
+    "asset": "АКТИВ"
+  },
+  "filter": {
+    "allModules": "ВСЕ МОДУЛИ",
+    "searchPlaceholder": "поиск...",
+    "clearFilters": "СБРОСИТЬ ФИЛЬТРЫ",
+    "clear": "ОЧИСТИТЬ",
+    "changeStatus": "Изменить статус…",
+    "selected": "ВЫБРАНО"
+  },
+  "detail": {
+    "module": "МОДУЛЬ",
+    "confidence": "УВЕРЕННОСТЬ",
+    "riskScore": "ОЦЕНКА РИСКА",
+    "evidence": "ДОКАЗАТЕЛЬСТВА",
+    "evidenceIntegrity": "ЦЕЛОСТНОСТЬ ДОКАЗАТЕЛЬСТВ",
+    "integrity": "Целостность",
+    "fingerprint": "Отпечаток",
+    "integrityDesc": "Оценка на основе уверенности, количества доказательств, ссылок/тегов и веса риска.",
+    "status": "СТАТУС",
+    "description": "ОПИСАНИЕ",
+    "remediation": "ИСПРАВЛЕНИЕ",
+    "cves": "CVE",
+    "analystNotes": "ЗАМЕТКИ АНАЛИТИКА",
+    "addNotesPlaceholder": "Добавить заметки аналитика...",
+    "tags": "ТЕГИ",
+    "addTagPlaceholder": "Добавить тег...",
+    "reasonPlaceholder": "Причина для {{status}}...",
+    "copyMd": "MD",
+    "progress": "ПРОГРЕСС",
+    "report": "ОТЧЁТ"
+  },
+  "evidenceQuality": {
+    "title": "КАЧЕСТВО ДОКАЗАТЕЛЬСТВ",
+    "subtitle": "Техническое отслеживание находок перед созданием отчёта.",
+    "integrity": "Целостность",
+    "coverage": "Охват",
+    "strong": "Сильные",
+    "weak": "Слабые"
+  },
+  "bulkActions": {
+    "selected": "{{count}} ВЫБРАНО",
+    "changeStatus": "Изменить статус…",
+    "apply": "ПРИМЕНИТЬ",
+    "clear": "ОЧИСТИТЬ"
+  }
+}

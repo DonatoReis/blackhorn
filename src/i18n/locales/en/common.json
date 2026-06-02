@@ -1,0 +1,88 @@
+{
+  "nav": {
+    "target": "Target",
+    "progress": "Progress",
+    "plan": "Plan",
+    "findings": "Findings",
+    "report": "Report",
+    "tools": "Tools",
+    "recent": "Recent Scans",
+    "settings": "Settings"
+  },
+  "nav_tooltip": {
+    "target": "TARGET INPUT",
+    "progress": "SCAN PROGRESS",
+    "plan": "SCAN PLAN",
+    "findings": "FINDINGS",
+    "report": "REPORT",
+    "tools": "TOOLS",
+    "recent": "RECENT SCANS",
+    "settings": "SETTINGS",
+    "activeScan": "ACTIVE SCAN"
+  },
+  "core": {
+    "online": "CORE ONLINE",
+    "offline": "CORE OFFLINE"
+  },
+  "actions": {
+    "start": "Start Scan",
+    "stop": "Stop",
+    "export": "Export",
+    "cancel": "Cancel",
+    "confirm": "CONFIRM",
+    "clear": "CLEAR",
+    "apply": "APPLY",
+    "save": "Save",
+    "reset": "Reset to default",
+    "copy": "Copy",
+    "copied": "COPIED",
+    "close": "Close",
+    "import": "Import",
+    "add": "Add",
+    "remove": "Remove",
+    "search": "Search"
+  },
+  "status": {
+    "running": "Running",
+    "complete": "Complete",
+    "error": "Error",
+    "idle": "Idle",
+    "loading": "Loading",
+    "saving": "Saving",
+    "saved": "Saved"
+  },
+  "commandPalette": {
+    "placeholder": "Search commands...",
+    "navigation": "Navigation",
+    "commands": "Commands",
+    "target": "Open target input",
+    "progress": "View scan progress",
+    "findings": "View findings",
+    "report": "View report",
+    "tools": "View tools",
+    "recent": "Recent scans",
+    "settings": "Open settings",
+    "noResults": "No commands found"
+  },
+  "onboarding": {
+    "welcome": "Welcome to ORBIT",
+    "subtitle": "Authorized offensive security orchestration platform",
+    "step1_title": "Define the target",
+    "step1_desc": "Enter a domain, IP, CIDR, or repository you are authorized to test.",
+    "step2_title": "Choose a profile",
+    "step2_desc": "Select scan intensity according to your authorization.",
+    "step3_title": "Monitor in real time",
+    "step3_desc": "Track progress and findings as modules execute.",
+    "legalNotice": "Use only on authorized targets. Unauthorized use is a crime.",
+    "getStarted": "Get Started",
+    "skip": "Skip intro"
+  },
+  "errors": {
+    "generic": "An unexpected error occurred.",
+    "coreOffline": "Core is offline. Check installation.",
+    "clipboard": "Could not access clipboard.",
+    "saveNotes": "Failed to save notes",
+    "saveTags": "Failed to save tags",
+    "updateStatus": "Failed to update status"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "title": "Отчёт",
+  "generate": "Создать отчёт",
+  "export": "Экспорт",
+  "formats": {
+    "html": "HTML",
+    "pdf": "PDF",
+    "json": "JSON",
+    "csv": "CSV",
+    "sarif": "SARIF",
+    "markdown": "Markdown"
+  },
+  "sections": {
+    "executive": "Резюме для руководства",
+    "findings": "Находки",
+    "assets": "Инвентарь активов",
+    "timeline": "Хронология",
+    "methodology": "Методология",
+    "remediation": "План исправления"
+  },
+  "meta": {
+    "target": "Цель",
+    "profile": "Профиль",
+    "date": "Дата",
+    "duration": "Длительность",
+    "analyst": "Аналитик",
+    "company": "Компания",
+    "classification": "Классификация",
+    "confidential": "Конфиденциально — только для авторизованного использования"
+  },
+  "stats": {
+    "critical": "КРИТИЧ.",
+    "high": "ВЫСОКИЙ",
+    "medium": "СРЕДНИЙ",
+    "low": "НИЗКИЙ",
+    "info": "ИНФО",
+    "totalFindings": "Всего находок",
+    "totalAssets": "Всего активов",
+    "riskScore": "Оценка риска"
+  },
+  "noData": "Нет данных скана для создания отчёта.",
+  "generating": "Создание отчёта...",
+  "ready": "Отчёт готов",
+  "copyMarkdown": "Копировать Markdown",
+  "download": "Скачать",
+  "preview": "Предпросмотр"
+}

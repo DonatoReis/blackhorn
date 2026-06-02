@@ -1,0 +1,59 @@
+{
+  "target": {
+    "placeholder": "authorized target...",
+    "authNotePlaceholder": "authorization note  ·  e.g. own domain",
+    "ariaLabel": "Authorized target",
+    "authNoteLabel": "Authorization note",
+    "clearLabel": "Clear target",
+    "analyzing": "ANALYZING",
+    "analyzeButton": "ANALYZE TARGET",
+    "coreOfflineButton": "CORE OFFLINE",
+    "recentScans": "Recent scans",
+    "targets": "targets",
+    "findings": "findings",
+    "legalFooter": "use only on authorized targets · orbit v0.1.0"
+  },
+  "targetTypes": {
+    "DOMAIN": "DOMAIN",
+    "IP": "IP",
+    "CIDR": "CIDR",
+    "REPOSITORY": "REPOSITORY"
+  },
+  "profiles": {
+    "passive":     { "label": "PASSIVE",    "desc": "OSINT only" },
+    "stealth":     { "label": "STEALTH",    "desc": "1 req/s" },
+    "fast":        { "label": "FAST",       "desc": "quick safe" },
+    "safe_active": { "label": "SAFE",       "desc": "2 req/s" },
+    "standard":    { "label": "STANDARD",   "desc": "10 req/s" },
+    "deep":        { "label": "DEEP",       "desc": "full audit" },
+    "aggressive":  { "label": "AGGRESSIVE", "desc": "50 req/s" }
+  },
+  "progress": {
+    "title": "Scan Progress",
+    "modules": "Modules",
+    "elapsed": "Elapsed",
+    "stage": "Stage",
+    "running": "Running",
+    "completed": "Completed",
+    "failed": "Failed",
+    "skipped": "Skipped",
+    "timedOut": "Timed Out",
+    "pending": "Pending",
+    "noActiveScan": "No active scan.",
+    "startNewScan": "Start new scan",
+    "viewFindings": "View findings",
+    "stopScan": "Stop scan",
+    "scanComplete": "Scan complete",
+    "scanFailed": "Scan failed",
+    "outputLog": "Output log",
+    "noOutput": "No output yet..."
+  },
+  "plan": {
+    "title": "Execution Plan",
+    "stages": "Stages",
+    "modules": "Modules",
+    "estimatedDuration": "Estimated duration",
+    "startScan": "Start scan",
+    "cancelPlan": "Cancel"
+  }
+}

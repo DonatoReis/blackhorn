@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Screen } from './navigation'
 
 function IconTarget() {
@@ -84,13 +85,13 @@ function IconSettings() {
   )
 }
 
-const NAV: Array<{ screen: Screen; Icon: React.FC; tooltip: string }> = [
-  { screen: 'target',   Icon: IconTarget,   tooltip: 'TARGET INPUT' },
-  { screen: 'progress', Icon: IconScan,     tooltip: 'SCAN PROGRESS' },
-  { screen: 'findings', Icon: IconFindings, tooltip: 'FINDINGS' },
-  { screen: 'report',   Icon: IconReport,   tooltip: 'REPORT' },
-  { screen: 'tools',    Icon: IconTools,    tooltip: 'TOOLS' },
-  { screen: 'recent',   Icon: IconRecent,   tooltip: 'RECENT SCANS' },
+const NAV_SCREENS: Array<{ screen: Screen; Icon: React.FC; tooltipKey: string }> = [
+  { screen: 'target',   Icon: IconTarget,   tooltipKey: 'target' },
+  { screen: 'progress', Icon: IconScan,     tooltipKey: 'progress' },
+  { screen: 'findings', Icon: IconFindings, tooltipKey: 'findings' },
+  { screen: 'report',   Icon: IconReport,   tooltipKey: 'report' },
+  { screen: 'tools',    Icon: IconTools,    tooltipKey: 'tools' },
+  { screen: 'recent',   Icon: IconRecent,   tooltipKey: 'recent' },
 ]
 
 interface AppSidebarProps {
@@ -103,6 +104,7 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActiveScan, coreOnline }: AppSidebarProps) {
+  const { t } = useTranslation('common')
   return (
     <div className="glass-surface" style={{
       width: 48, height: '100%', flexShrink: 0,
@@ -114,8 +116,8 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
     }}>
       <button
         type="button"
-        aria-label="Go to target input"
-        title="TARGET INPUT"
+        aria-label={t('nav.target')}
+        title={t('nav_tooltip.target')}
         onClick={() => onNav('target')}
         style={{
           width: 36,
@@ -140,8 +142,8 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
       {hasActiveScan && (
         <button
           type="button"
-          aria-label="Active scan"
-          title="ACTIVE SCAN"
+          aria-label={t('nav_tooltip.activeScan')}
+          title={t('nav_tooltip.activeScan')}
           onClick={() => onNav('progress')}
           style={{
             width: 36,
@@ -168,9 +170,10 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
         </button>
       )}
 
-      {NAV.map(({ screen, Icon, tooltip }) => {
+      {NAV_SCREENS.map(({ screen, Icon, tooltipKey }) => {
         const isActive = current === screen || (screen === 'progress' && current === 'plan')
         const isDisabled = !hasActiveScan && (screen === 'progress' || screen === 'findings' || screen === 'report')
+        const tooltip = t(`nav_tooltip.${tooltipKey}`)
 
         return (
           <button
@@ -203,10 +206,10 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
 
       <button
         type="button"
-        aria-label={settingsOpen ? 'Close app settings' : 'Open app settings'}
+        aria-label={t('nav_tooltip.settings')}
         aria-pressed={settingsOpen}
         onClick={onSettings}
-        title="SETTINGS"
+        title={t('nav_tooltip.settings')}
         className={!settingsOpen ? 'sidebar-btn' : ''}
         style={{
           width: 36, height: 36, borderRadius: 6,
@@ -228,7 +231,7 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
         boxShadow: `0 0 6px ${coreOnline ? 'var(--accent-teal)' : 'var(--critical)'}`,
         animation: coreOnline ? 'pulse-dot 2s ease-in-out infinite' : 'pulse-orange 1.5s ease-in-out infinite',
         marginBottom: 8,
-      }} title={coreOnline ? 'CORE ONLINE' : 'CORE OFFLINE'} />
+      }} title={t(coreOnline ? 'core.online' : 'core.offline')} />
     </div>
   )
 }

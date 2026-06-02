@@ -1,0 +1,88 @@
+{
+  "nav": {
+    "target": "Objetivo",
+    "progress": "Progreso",
+    "plan": "Plan",
+    "findings": "Hallazgos",
+    "report": "Informe",
+    "tools": "Herramientas",
+    "recent": "Scans Recientes",
+    "settings": "Configuración"
+  },
+  "nav_tooltip": {
+    "target": "ENTRADA DE OBJETIVO",
+    "progress": "PROGRESO DEL SCAN",
+    "plan": "PLAN DE SCAN",
+    "findings": "HALLAZGOS",
+    "report": "INFORME",
+    "tools": "HERRAMIENTAS",
+    "recent": "SCANS RECIENTES",
+    "settings": "CONFIGURACIÓN",
+    "activeScan": "SCAN ACTIVO"
+  },
+  "core": {
+    "online": "CORE EN LÍNEA",
+    "offline": "CORE DESCONECTADO"
+  },
+  "actions": {
+    "start": "Iniciar Scan",
+    "stop": "Detener",
+    "export": "Exportar",
+    "cancel": "Cancelar",
+    "confirm": "CONFIRMAR",
+    "clear": "LIMPIAR",
+    "apply": "APLICAR",
+    "save": "Guardar",
+    "reset": "Restaurar predeterminado",
+    "copy": "Copiar",
+    "copied": "COPIADO",
+    "close": "Cerrar",
+    "import": "Importar",
+    "add": "Añadir",
+    "remove": "Eliminar",
+    "search": "Buscar"
+  },
+  "status": {
+    "running": "Ejecutando",
+    "complete": "Completado",
+    "error": "Error",
+    "idle": "En espera",
+    "loading": "Cargando",
+    "saving": "Guardando",
+    "saved": "Guardado"
+  },
+  "commandPalette": {
+    "placeholder": "Buscar comandos...",
+    "navigation": "Navegación",
+    "commands": "Comandos",
+    "target": "Abrir entrada de objetivo",
+    "progress": "Ver progreso del scan",
+    "findings": "Ver hallazgos",
+    "report": "Ver informe",
+    "tools": "Ver herramientas",
+    "recent": "Scans recientes",
+    "settings": "Abrir configuración",
+    "noResults": "No se encontraron comandos"
+  },
+  "onboarding": {
+    "welcome": "Bienvenido a ORBIT",
+    "subtitle": "Plataforma de orquestación de seguridad ofensiva autorizada",
+    "step1_title": "Define el objetivo",
+    "step1_desc": "Ingresa un dominio, IP, CIDR o repositorio que estés autorizado a probar.",
+    "step2_title": "Elige un perfil",
+    "step2_desc": "Selecciona la intensidad del scan según tu autorización.",
+    "step3_title": "Monitorea en tiempo real",
+    "step3_desc": "Sigue el progreso y hallazgos conforme se ejecutan los módulos.",
+    "legalNotice": "Usar solo en objetivos autorizados. El uso no autorizado es un delito.",
+    "getStarted": "Comenzar",
+    "skip": "Saltar introducción"
+  },
+  "errors": {
+    "generic": "Ocurrió un error inesperado.",
+    "coreOffline": "El core está desconectado. Verifica la instalación.",
+    "clipboard": "No se pudo acceder al portapapeles.",
+    "saveNotes": "Error al guardar notas",
+    "saveTags": "Error al guardar etiquetas",
+    "updateStatus": "Error al actualizar estado"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "title": "Informe",
+  "generate": "Generar informe",
+  "export": "Exportar",
+  "formats": {
+    "html": "HTML",
+    "pdf": "PDF",
+    "json": "JSON",
+    "csv": "CSV",
+    "sarif": "SARIF",
+    "markdown": "Markdown"
+  },
+  "sections": {
+    "executive": "Resumen ejecutivo",
+    "findings": "Hallazgos",
+    "assets": "Inventario de activos",
+    "timeline": "Cronología",
+    "methodology": "Metodología",
+    "remediation": "Plan de remediación"
+  },
+  "meta": {
+    "target": "Objetivo",
+    "profile": "Perfil",
+    "date": "Fecha",
+    "duration": "Duración",
+    "analyst": "Analista",
+    "company": "Empresa",
+    "classification": "Clasificación",
+    "confidential": "Confidencial — Solo para uso autorizado"
+  },
+  "stats": {
+    "critical": "CRÍTICO",
+    "high": "ALTO",
+    "medium": "MEDIO",
+    "low": "BAJO",
+    "info": "INFO",
+    "totalFindings": "Total de hallazgos",
+    "totalAssets": "Total de activos",
+    "riskScore": "Puntuación de riesgo"
+  },
+  "noData": "No hay datos de scan disponibles para generar un informe.",
+  "generating": "Generando informe...",
+  "ready": "Informe listo",
+  "copyMarkdown": "Copiar Markdown",
+  "download": "Descargar",
+  "preview": "Vista previa"
+}

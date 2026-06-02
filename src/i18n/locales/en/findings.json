@@ -1,0 +1,108 @@
+{
+  "title": "Findings",
+  "empty": {
+    "noFindings": "No findings",
+    "reconComplete": "Recon complete",
+    "reconData": "Recon data",
+    "assetsDiscovered": "{{count}} assets discovered, 0 normalized vulnerabilities.",
+    "noVulnerabilities": "No vulnerabilities found in this scan.",
+    "assetsPreserved": "Recon was preserved as inventory. Findings appear here when a module generates a normalized vulnerability.",
+    "noNormalizedFindings": "Modules executed did not return normalized findings for this target.",
+    "noMatches": "No matches",
+    "noMatchesDesc": "No vulnerabilities match the current filters."
+  },
+  "assetTypes": {
+    "subdomain": "SUBDOMAINS",
+    "ip": "IPS",
+    "port": "PORTS",
+    "url": "URLS",
+    "dns_record": "DNS",
+    "certificate": "CERTS",
+    "tech": "TECH",
+    "bucket": "BUCKETS",
+    "repository": "REPOS"
+  },
+  "severity": {
+    "CRITICAL": "CRITICAL",
+    "HIGH": "HIGH",
+    "MEDIUM": "MEDIUM",
+    "LOW": "LOW",
+    "INFO": "INFO"
+  },
+  "status": {
+    "OPEN": "OPEN",
+    "CONFIRMED": "CONFIRMED",
+    "FALSE POSITIVE": "FALSE POSITIVE",
+    "ACCEPTED RISK": "ACCEPTED RISK",
+    "FIXED": "FIXED"
+  },
+  "columns": {
+    "sev": "SEV",
+    "risk": "RISK",
+    "finding": "FINDING",
+    "asset": "ASSET",
+    "status": "STATUS"
+  },
+  "table": {
+    "type": "TYPE",
+    "criticality": "CRITICALITY",
+    "lastSeen": "LAST SEEN"
+  },
+  "stats": {
+    "assets": "ASSETS",
+    "findings": "FINDINGS",
+    "modules": "MODULES",
+    "duration": "DURATION"
+  },
+  "sort": {
+    "risk": "RISK",
+    "severity": "SEV",
+    "date": "DATE",
+    "module": "MOD",
+    "asset": "ASSET"
+  },
+  "filter": {
+    "allModules": "ALL MODULES",
+    "searchPlaceholder": "search...",
+    "clearFilters": "CLEAR FILTERS",
+    "clear": "CLEAR",
+    "changeStatus": "Change status…",
+    "selected": "SELECTED"
+  },
+  "detail": {
+    "module": "MODULE",
+    "confidence": "CONFIDENCE",
+    "riskScore": "RISK SCORE",
+    "evidence": "EVIDENCE",
+    "evidenceIntegrity": "EVIDENCE INTEGRITY",
+    "integrity": "Integrity",
+    "fingerprint": "Fingerprint",
+    "integrityDesc": "Score based on confidence, evidence count, references/tags and risk weight.",
+    "status": "STATUS",
+    "description": "DESCRIPTION",
+    "remediation": "REMEDIATION",
+    "cves": "CVEs",
+    "analystNotes": "ANALYST NOTES",
+    "addNotesPlaceholder": "Add analyst notes...",
+    "tags": "TAGS",
+    "addTagPlaceholder": "Add tag...",
+    "reasonPlaceholder": "Reason for {{status}}...",
+    "copyMd": "MD",
+    "progress": "PROGRESS",
+    "report": "REPORT"
+  },
+  "evidenceQuality": {
+    "title": "EVIDENCE QUALITY",
+    "subtitle": "Technical tracking of findings before generating a report.",
+    "integrity": "Integrity",
+    "coverage": "Coverage",
+    "strong": "Strong",
+    "weak": "Weak"
+  },
+  "bulkActions": {
+    "selected": "{{count}} SELECTED",
+    "changeStatus": "Change status…",
+    "apply": "APPLY",
+    "clear": "CLEAR"
+  }
+}

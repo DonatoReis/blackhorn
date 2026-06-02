@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { formatTauriError, orbit } from '@/lib/tauri'
+import { changeLanguage, SUPPORTED_LANGUAGES } from '@/i18n'
 import {
   COLOR_FIELDS,
   DEFAULT_APP_SETTINGS,
@@ -29,14 +31,15 @@ interface SettingsPanelProps {
   onClose: () => void
 }
 
-const TABS: Array<{ id: SettingsTab; label: string }> = [
-  { id: 'general', label: 'GERAL' },
-  { id: 'appearance', label: 'APPEARANCE' },
-  { id: 'font', label: 'FONTE' },
-  { id: 'workflow', label: 'WORKFLOW' },
-  { id: 'integrations', label: 'INTEGR.' },
-  { id: 'shortcuts', label: 'SHORTCUTS' },
-  { id: 'diagnostics', label: 'DIAG' },
+// Labels traduzidos via useTranslation dentro do componente
+const TABS: Array<{ id: SettingsTab; labelKey: string }> = [
+  { id: 'general',      labelKey: 'general' },
+  { id: 'appearance',   labelKey: 'appearance' },
+  { id: 'font',         labelKey: 'font' },
+  { id: 'workflow',     labelKey: 'workflow' },
+  { id: 'integrations', labelKey: 'integrations' },
+  { id: 'shortcuts',    labelKey: 'shortcuts' },
+  { id: 'diagnostics',  labelKey: 'diagnostics' },
 ]
 
 const SCAN_MODULE_OPTIONS = [
@@ -416,6 +419,7 @@ function CoreHealthViewer() {
 }
 
 export function SettingsPanel({ open, settings, savedAt, onChange, onClose }: SettingsPanelProps) {
+  const { t } = useTranslation('settings')
   const [tab, setTab] = useState<SettingsTab>('general')
   const [importText, setImportText] = useState('')
   const [importError, setImportError] = useState<string | null>(null)
@@ -711,7 +715,7 @@ export function SettingsPanel({ open, settings, savedAt, onChange, onClose }: Se
                 textTransform: 'uppercase',
               }}
             >
-              {item.label}
+              {t(`tabs.${item.labelKey}`)}
             </button>
           ))}
         </nav>
@@ -719,6 +723,36 @@ export function SettingsPanel({ open, settings, savedAt, onChange, onClose }: Se
         <div style={{ flex: 1, overflowY: 'auto', padding: '18px 22px 24px' }}>
           {tab === 'general' && (
             <div>
+              <SectionLabel>{t('general.language')}</SectionLabel>
+              <label style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                gap: 16, padding: '10px 0', borderBottom: '1px solid var(--border)',
+              }}>
+                <span style={{ fontSize: 10, letterSpacing: '0.12em', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                  {t('general.language')}
+                </span>
+                <select
+                  value={settings.general.language}
+                  onChange={async (e) => {
+                    const lang = e.currentTarget.value
+                    patchGeneral('language', lang)
+                    await changeLanguage(lang as 'auto' | 'pt-BR' | 'en' | 'es' | 'zh' | 'ru')
+                  }}
+                  style={{
+                    padding: '4px 8px', borderRadius: 6,
+                    background: 'var(--app-bg-elevated, var(--bg-elevated))',
+                    border: '1px solid var(--border)', color: 'var(--text-primary)',
+                    fontFamily: 'inherit', fontSize: 9, cursor: 'pointer', outline: 'none',
+                    minWidth: 160,
+                  }}
+                >
+                  <option value="auto">{t('general.languageAuto')}</option>
+                  {SUPPORTED_LANGUAGES.map(lang => (
+                    <option key={lang.code} value={lang.code}>{lang.nativeLabel}</option>
+                  ))}
+                </select>
+              </label>
+
               <SectionLabel>Runtime</SectionLabel>
               <Toggle
                 label="Boot animation"

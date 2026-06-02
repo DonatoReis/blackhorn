@@ -1,0 +1,112 @@
+{
+  "title": "Settings",
+  "tabs": {
+    "general": "GENERAL",
+    "appearance": "APPEARANCE",
+    "font": "FONT",
+    "workflow": "WORKFLOW",
+    "integrations": "INTEGR.",
+    "shortcuts": "SHORTCUTS",
+    "diagnostics": "DIAG"
+  },
+  "general": {
+    "title": "General",
+    "language": "Language",
+    "languageAuto": "Auto (System)",
+    "bootAnimation": "Boot animation",
+    "bootAnimationDesc": "Show animation on app launch",
+    "reduceMotion": "Reduce motion",
+    "reduceMotionDesc": "Minimize or remove animations",
+    "reduceEffects": "Reduce effects",
+    "reduceEffectsDesc": "Disable glass and blur effects",
+    "showNotifications": "Notifications",
+    "showNotificationsDesc": "Show system notifications",
+    "compactMode": "Compact mode",
+    "compactModeDesc": "Denser, more compact interface",
+    "uiScale": "UI scale",
+    "resetSettings": "Reset to default settings",
+    "resetConfirm": "Reset all settings to default?",
+    "firstRunComplete": "Intro completed"
+  },
+  "appearance": {
+    "title": "Appearance",
+    "theme": "Theme",
+    "themePresets": "Theme presets",
+    "customColors": "Custom colors",
+    "glassEffect": "Glass effect",
+    "glassOpacity": "Glass opacity",
+    "glassBlur": "Blur intensity",
+    "glassBlurSubtle": "Subtle",
+    "glassBlurMedium": "Medium",
+    "glassBlurStrong": "Strong",
+    "importTheme": "Import theme",
+    "exportTheme": "Export theme",
+    "groups": {
+      "SURFACE": "SURFACE",
+      "TEXT": "TEXT",
+      "ACCENT": "ACCENT",
+      "SEVERITY": "SEVERITY"
+    }
+  },
+  "font": {
+    "title": "Font",
+    "family": "Font family",
+    "monoFamily": "Monospace font",
+    "baseSize": "Base size",
+    "lineHeight": "Line height"
+  },
+  "workflow": {
+    "title": "Workflow",
+    "globalRateLimit": "Global rate limit",
+    "disabledModules": "Disabled modules",
+    "customProfiles": "Custom profiles",
+    "toolsDir": "Tools directory",
+    "evidenceDir": "Evidence directory",
+    "reportsDir": "Reports directory",
+    "moduleTimeouts": "Module timeouts",
+    "reqPerSec": "req/s"
+  },
+  "integrations": {
+    "title": "Integrations",
+    "webhook": "Webhook",
+    "webhookUrl": "Webhook URL",
+    "webhookEnabled": "Webhook enabled",
+    "proxy": "Proxy",
+    "proxyUrl": "Proxy URL",
+    "proxyEnabled": "Proxy enabled",
+    "notifications": "Notifications"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "commandPalette": "Command palette",
+    "settings": "Settings",
+    "target": "Target input",
+    "progress": "Progress",
+    "findings": "Findings",
+    "report": "Report",
+    "tools": "Tools",
+    "recent": "Recent scans"
+  },
+  "diagnostics": {
+    "title": "Diagnostics",
+    "version": "Version",
+    "coreStatus": "Core status",
+    "logs": "Frontend logs",
+    "checkUpdate": "Check for updates",
+    "updateAvailable": "Update available",
+    "upToDate": "App is up to date",
+    "updating": "Updating...",
+    "copyLogs": "Copy logs",
+    "exportSettings": "Export settings",
+    "importSettings": "Import settings"
+  },
+  "branding": {
+    "title": "Branding",
+    "companyName": "Company name",
+    "analystName": "Analyst name",
+    "reportFooter": "Report footer",
+    "primaryColor": "Primary color"
+  },
+  "savedAt": "Saved at {{time}}",
+  "unsavedChanges": "Unsaved changes"
+}

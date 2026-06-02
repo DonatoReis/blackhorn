@@ -1,0 +1,112 @@
+{
+  "title": "设置",
+  "tabs": {
+    "general": "常规",
+    "appearance": "外观",
+    "font": "字体",
+    "workflow": "工作流",
+    "integrations": "集成",
+    "shortcuts": "快捷键",
+    "diagnostics": "诊断"
+  },
+  "general": {
+    "title": "常规",
+    "language": "语言",
+    "languageAuto": "自动（系统）",
+    "bootAnimation": "启动动画",
+    "bootAnimationDesc": "打开应用时显示动画",
+    "reduceMotion": "减少动效",
+    "reduceMotionDesc": "最小化或消除动画",
+    "reduceEffects": "减少效果",
+    "reduceEffectsDesc": "禁用玻璃和模糊效果",
+    "showNotifications": "通知",
+    "showNotificationsDesc": "显示系统通知",
+    "compactMode": "紧凑模式",
+    "compactModeDesc": "更密集紧凑的界面",
+    "uiScale": "界面缩放",
+    "resetSettings": "恢复默认设置",
+    "resetConfirm": "将所有设置恢复为默认值？",
+    "firstRunComplete": "引导已完成"
+  },
+  "appearance": {
+    "title": "外观",
+    "theme": "主题",
+    "themePresets": "主题预设",
+    "customColors": "自定义颜色",
+    "glassEffect": "玻璃效果",
+    "glassOpacity": "玻璃不透明度",
+    "glassBlur": "模糊强度",
+    "glassBlurSubtle": "轻微",
+    "glassBlurMedium": "中等",
+    "glassBlurStrong": "强烈",
+    "importTheme": "导入主题",
+    "exportTheme": "导出主题",
+    "groups": {
+      "SURFACE": "表面",
+      "TEXT": "文字",
+      "ACCENT": "强调",
+      "SEVERITY": "严重性"
+    }
+  },
+  "font": {
+    "title": "字体",
+    "family": "字体系列",
+    "monoFamily": "等宽字体",
+    "baseSize": "基础大小",
+    "lineHeight": "行高"
+  },
+  "workflow": {
+    "title": "工作流",
+    "globalRateLimit": "全局速率限制",
+    "disabledModules": "禁用的模块",
+    "customProfiles": "自定义配置文件",
+    "toolsDir": "工具目录",
+    "evidenceDir": "证据目录",
+    "reportsDir": "报告目录",
+    "moduleTimeouts": "模块超时",
+    "reqPerSec": "请求/秒"
+  },
+  "integrations": {
+    "title": "集成",
+    "webhook": "Webhook",
+    "webhookUrl": "Webhook URL",
+    "webhookEnabled": "启用 Webhook",
+    "proxy": "代理",
+    "proxyUrl": "代理 URL",
+    "proxyEnabled": "启用代理",
+    "notifications": "通知"
+  },
+  "shortcuts": {
+    "title": "键盘快捷键",
+    "commandPalette": "命令面板",
+    "settings": "设置",
+    "target": "目标输入",
+    "progress": "进度",
+    "findings": "发现",
+    "report": "报告",
+    "tools": "工具",
+    "recent": "近期扫描"
+  },
+  "diagnostics": {
+    "title": "诊断",
+    "version": "版本",
+    "coreStatus": "核心状态",
+    "logs": "前端日志",
+    "checkUpdate": "检查更新",
+    "updateAvailable": "有可用更新",
+    "upToDate": "应用已是最新",
+    "updating": "更新中...",
+    "copyLogs": "复制日志",
+    "exportSettings": "导出设置",
+    "importSettings": "导入设置"
+  },
+  "branding": {
+    "title": "品牌标识",
+    "companyName": "公司名称",
+    "analystName": "分析师名称",
+    "reportFooter": "报告页脚",
+    "primaryColor": "主色调"
+  },
+  "savedAt": "保存于 {{time}}",
+  "unsavedChanges": "有未保存的更改"
+}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { DotCircle } from '../components/orbit/DotCircle'
 import { useVisualEffectsEnabled } from '../hooks/useVisualEffectsEnabled'
 import type { RecentScan } from '../store/recentScans'
@@ -11,17 +12,8 @@ interface TargetInputProps {
   prefill?: { target: string; profile: ScanProfile; nonce: number } | null
 }
 
-const PROFILES = [
-  { id: 'passive',     label: 'PASSIVE',    desc: 'OSINT only' },
-  { id: 'stealth',     label: 'STEALTH',    desc: '1 req/s' },
-  { id: 'fast',        label: 'FAST',       desc: 'quick safe' },
-  { id: 'safe_active', label: 'SAFE',       desc: '2 req/s' },
-  { id: 'standard',   label: 'STANDARD',   desc: '10 req/s' },
-  { id: 'deep',        label: 'DEEP',       desc: 'full audit' },
-  { id: 'aggressive', label: 'AGGRESSIVE',  desc: '50 req/s' },
-]
-
-const TARGET_TYPES = ['DOMAIN', 'IP', 'CIDR', 'REPOSITORY']
+const PROFILE_IDS = ['passive', 'stealth', 'fast', 'safe_active', 'standard', 'deep', 'aggressive'] as const
+const TARGET_TYPE_KEYS = ['DOMAIN', 'IP', 'CIDR', 'REPOSITORY'] as const
 
 // Logo: triângulos aninhados inspirados nas referências
 function OrbitLogo() {
@@ -77,6 +69,7 @@ function OrbitLogo() {
 }
 
 export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }: TargetInputProps) {
+  const { t } = useTranslation('scan')
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const [target, setTarget] = useState('')
   const [profile, setProfile] = useState('standard')
@@ -194,12 +187,12 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
             <input
               ref={inputRef}
               type="text"
-              aria-label="Authorized target"
+              aria-label={t('target.ariaLabel')}
               value={target}
               onChange={e => setTarget(e.target.value)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              placeholder="target autorizado..."
+              placeholder={t('target.placeholder')}
               autoFocus
               autoCapitalize="none"
               autoCorrect="off"
@@ -215,8 +208,8 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
             {target && (
               <button
                 type="button"
-                aria-label="Clear target"
-                title="Clear target"
+                aria-label={t('target.clearLabel')}
+                title={t('target.clearLabel')}
                 onClick={() => setTarget('')}
                 style={{
                   position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
@@ -230,8 +223,8 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
 
           {/* tipos aceitos */}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {TARGET_TYPES.map(t => (
-              <span key={t} style={{
+            {TARGET_TYPE_KEYS.map(key => (
+              <span key={key} style={{
                 padding: '4px 12px', borderRadius: 100,
                 background: 'var(--app-bg-muted, var(--bg-muted))',
                 border: '1px solid var(--border)',
@@ -239,7 +232,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
                 color: 'var(--text-secondary)',
                 textTransform: 'uppercase',
               }}>
-                {t}
+                {t(`targetTypes.${key}`)}
               </span>
             ))}
           </div>
@@ -250,38 +243,42 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
             gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
             gap: 6,
           }}>
-            {PROFILES.map(p => (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={profile === p.id}
-                title={`${p.label} · ${p.desc}`}
-                onClick={() => setProfile(p.id)}
-                style={{
-                  padding: '8px 6px', borderRadius: 6,
-                  border: `1px solid ${profile === p.id ? 'var(--accent-orange)' : 'var(--border)'}`,
-                  background: profile === p.id ? 'rgba(230,92,0,0.1)' : 'var(--app-bg-elevated, var(--bg-elevated))',
-                  cursor: 'pointer', transition: 'all 0.15s',
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-                }}
-              >
-                <span style={{
-                  fontSize: 9, letterSpacing: '0.12em', fontWeight: 500,
-                  color: profile === p.id ? 'var(--accent-orange)' : 'var(--text-secondary)',
-                  textTransform: 'uppercase',
-                }}>{p.label}</span>
-                <span style={{ fontSize: 8, color: 'var(--text-muted)' }}>{p.desc}</span>
-              </button>
-            ))}
+            {PROFILE_IDS.map(id => {
+              const label = t(`profiles.${id}.label`)
+              const desc = t(`profiles.${id}.desc`)
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={profile === id}
+                  title={`${label} · ${desc}`}
+                  onClick={() => setProfile(id)}
+                  style={{
+                    padding: '8px 6px', borderRadius: 6,
+                    border: `1px solid ${profile === id ? 'var(--accent-orange)' : 'var(--border)'}`,
+                    background: profile === id ? 'rgba(230,92,0,0.1)' : 'var(--app-bg-elevated, var(--bg-elevated))',
+                    cursor: 'pointer', transition: 'all 0.15s',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
+                  }}
+                >
+                  <span style={{
+                    fontSize: 9, letterSpacing: '0.12em', fontWeight: 500,
+                    color: profile === id ? 'var(--accent-orange)' : 'var(--text-secondary)',
+                    textTransform: 'uppercase',
+                  }}>{label}</span>
+                  <span style={{ fontSize: 8, color: 'var(--text-muted)' }}>{desc}</span>
+                </button>
+              )
+            })}
           </div>
 
           {/* nota de autorização */}
           <input
             type="text"
-            aria-label="Authorization note"
+            aria-label={t('target.authNoteLabel')}
             value={authNote}
             onChange={e => setAuthNote(e.target.value)}
-            placeholder="nota de autorização  ·  ex: domínio próprio"
+            placeholder={t('target.authNotePlaceholder')}
             disabled={scanning}
             style={{
               width: '100%', padding: '10px 16px',
@@ -310,7 +307,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
               transition: 'background 0.2s, box-shadow 0.2s',
             }}
           >
-            {scanning ? `ANALYZING${dots}` : coreOnline ? 'ANALYZE TARGET' : 'CORE OFFLINE'}
+            {scanning ? `${t('target.analyzing')}${dots}` : coreOnline ? t('target.analyzeButton') : t('target.coreOfflineButton')}
           </button>
         </form>
 
@@ -333,8 +330,8 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
               color: 'var(--text-muted)',
               textTransform: 'uppercase',
             }}>
-              <span>Recent scans</span>
-              <span>{recentScans.length} targets</span>
+              <span>{t('target.recentScans')}</span>
+              <span>{recentScans.length} {t('target.targets')}</span>
             </div>
             <div style={{
               display: 'grid',
@@ -385,7 +382,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
                     textTransform: 'uppercase',
                   }}>
                     <span>{scan.profile}</span>
-                    <span>{scan.findingsCount} findings</span>
+                    <span>{scan.findingsCount} {t('target.findings')}</span>
                   </span>
                 </button>
               ))}
@@ -398,7 +395,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
           fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.1em',
           textAlign: 'center',
         }}>
-          use apenas em targets autorizados · orbit v0.1.0
+          {t('target.legalFooter')}
         </div>
       </div>
 
@@ -425,7 +422,8 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
           color: coreOnline ? 'var(--accent-teal)' : 'var(--accent-orange)',
           textTransform: 'uppercase', fontWeight: 500,
         }}>
-          CORE {coreOnline ? 'ONLINE' : 'OFFLINE'}
+          {/* status "CORE ONLINE/OFFLINE" usa as chaves do namespace common */}
+          {coreOnline ? 'CORE ONLINE' : 'CORE OFFLINE'}
         </span>
       </div>
     </div>

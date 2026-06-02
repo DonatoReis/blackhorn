@@ -1,0 +1,108 @@
+{
+  "title": "发现",
+  "empty": {
+    "noFindings": "无发现",
+    "reconComplete": "侦察完成",
+    "reconData": "侦察数据",
+    "assetsDiscovered": "发现 {{count}} 个资产，0 个已规范化漏洞。",
+    "noVulnerabilities": "本次扫描未发现漏洞。",
+    "assetsPreserved": "侦察数据已作为清单保存。当模块生成规范化漏洞时，发现将显示在此处。",
+    "noNormalizedFindings": "已执行的模块未对此目标返回规范化发现。",
+    "noMatches": "无匹配",
+    "noMatchesDesc": "没有漏洞与当前过滤条件匹配。"
+  },
+  "assetTypes": {
+    "subdomain": "子域名",
+    "ip": "IP",
+    "port": "端口",
+    "url": "URL",
+    "dns_record": "DNS",
+    "certificate": "证书",
+    "tech": "技术",
+    "bucket": "存储桶",
+    "repository": "仓库"
+  },
+  "severity": {
+    "CRITICAL": "严重",
+    "HIGH": "高",
+    "MEDIUM": "中",
+    "LOW": "低",
+    "INFO": "信息"
+  },
+  "status": {
+    "OPEN": "开放",
+    "CONFIRMED": "已确认",
+    "FALSE POSITIVE": "误报",
+    "ACCEPTED RISK": "已接受风险",
+    "FIXED": "已修复"
+  },
+  "columns": {
+    "sev": "严重性",
+    "risk": "风险",
+    "finding": "发现",
+    "asset": "资产",
+    "status": "状态"
+  },
+  "table": {
+    "type": "类型",
+    "criticality": "关键性",
+    "lastSeen": "最后发现"
+  },
+  "stats": {
+    "assets": "资产",
+    "findings": "发现",
+    "modules": "模块",
+    "duration": "时长"
+  },
+  "sort": {
+    "risk": "风险",
+    "severity": "严重性",
+    "date": "日期",
+    "module": "模块",
+    "asset": "资产"
+  },
+  "filter": {
+    "allModules": "所有模块",
+    "searchPlaceholder": "搜索...",
+    "clearFilters": "清除过滤",
+    "clear": "清除",
+    "changeStatus": "更改状态…",
+    "selected": "已选择"
+  },
+  "detail": {
+    "module": "模块",
+    "confidence": "置信度",
+    "riskScore": "风险评分",
+    "evidence": "证据",
+    "evidenceIntegrity": "证据完整性",
+    "integrity": "完整性",
+    "fingerprint": "指纹",
+    "integrityDesc": "基于置信度、证据数量、引用/标签和风险权重的评分。",
+    "status": "状态",
+    "description": "描述",
+    "remediation": "修复建议",
+    "cves": "CVE",
+    "analystNotes": "分析师备注",
+    "addNotesPlaceholder": "添加分析师备注...",
+    "tags": "标签",
+    "addTagPlaceholder": "添加标签...",
+    "reasonPlaceholder": "{{status}} 的原因...",
+    "copyMd": "MD",
+    "progress": "进度",
+    "report": "报告"
+  },
+  "evidenceQuality": {
+    "title": "证据质量",
+    "subtitle": "生成报告前对发现的技术追踪。",
+    "integrity": "完整性",
+    "coverage": "覆盖率",
+    "strong": "强",
+    "weak": "弱"
+  },
+  "bulkActions": {
+    "selected": "已选择 {{count}} 个",
+    "changeStatus": "更改状态…",
+    "apply": "应用",
+    "clear": "清除"
+  }
+}

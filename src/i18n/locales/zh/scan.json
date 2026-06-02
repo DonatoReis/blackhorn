@@ -1,0 +1,59 @@
+{
+  "target": {
+    "placeholder": "已授权目标...",
+    "authNotePlaceholder": "授权说明  ·  例如：自有域名",
+    "ariaLabel": "已授权目标",
+    "authNoteLabel": "授权说明",
+    "clearLabel": "清除目标",
+    "analyzing": "分析中",
+    "analyzeButton": "分析目标",
+    "coreOfflineButton": "核心离线",
+    "recentScans": "近期扫描",
+    "targets": "个目标",
+    "findings": "个发现",
+    "legalFooter": "仅在已授权目标上使用 · orbit v0.1.0"
+  },
+  "targetTypes": {
+    "DOMAIN": "域名",
+    "IP": "IP",
+    "CIDR": "CIDR",
+    "REPOSITORY": "仓库"
+  },
+  "profiles": {
+    "passive":     { "label": "被动",   "desc": "仅OSINT" },
+    "stealth":     { "label": "隐蔽",   "desc": "1 请求/秒" },
+    "fast":        { "label": "快速",   "desc": "安全快速" },
+    "safe_active": { "label": "安全",   "desc": "2 请求/秒" },
+    "standard":    { "label": "标准",   "desc": "10 请求/秒" },
+    "deep":        { "label": "深度",   "desc": "完整审计" },
+    "aggressive":  { "label": "激进",   "desc": "50 请求/秒" }
+  },
+  "progress": {
+    "title": "扫描进度",
+    "modules": "模块",
+    "elapsed": "已用时间",
+    "stage": "阶段",
+    "running": "运行中",
+    "completed": "已完成",
+    "failed": "失败",
+    "skipped": "已跳过",
+    "timedOut": "超时",
+    "pending": "待处理",
+    "noActiveScan": "无活跃扫描。",
+    "startNewScan": "开始新扫描",
+    "viewFindings": "查看发现",
+    "stopScan": "停止扫描",
+    "scanComplete": "扫描完成",
+    "scanFailed": "扫描失败",
+    "outputLog": "输出日志",
+    "noOutput": "暂无输出..."
+  },
+  "plan": {
+    "title": "执行计划",
+    "stages": "阶段",
+    "modules": "模块",
+    "estimatedDuration": "预计时长",
+    "startScan": "开始扫描",
+    "cancelPlan": "取消"
+  }
+}

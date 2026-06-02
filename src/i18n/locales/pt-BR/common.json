@@ -1,0 +1,88 @@
+{
+  "nav": {
+    "target": "Alvo",
+    "progress": "Progresso",
+    "plan": "Plano",
+    "findings": "Achados",
+    "report": "Relatório",
+    "tools": "Ferramentas",
+    "recent": "Scans Recentes",
+    "settings": "Configurações"
+  },
+  "nav_tooltip": {
+    "target": "ENTRADA DE ALVO",
+    "progress": "PROGRESSO DO SCAN",
+    "plan": "PLANO DO SCAN",
+    "findings": "ACHADOS",
+    "report": "RELATÓRIO",
+    "tools": "FERRAMENTAS",
+    "recent": "SCANS RECENTES",
+    "settings": "CONFIGURAÇÕES",
+    "activeScan": "SCAN ATIVO"
+  },
+  "core": {
+    "online": "CORE ONLINE",
+    "offline": "CORE OFFLINE"
+  },
+  "actions": {
+    "start": "Iniciar Scan",
+    "stop": "Parar",
+    "export": "Exportar",
+    "cancel": "Cancelar",
+    "confirm": "CONFIRMAR",
+    "clear": "LIMPAR",
+    "apply": "APLICAR",
+    "save": "Salvar",
+    "reset": "Restaurar padrão",
+    "copy": "Copiar",
+    "copied": "COPIADO",
+    "close": "Fechar",
+    "import": "Importar",
+    "add": "Adicionar",
+    "remove": "Remover",
+    "search": "Buscar"
+  },
+  "status": {
+    "running": "Executando",
+    "complete": "Concluído",
+    "error": "Erro",
+    "idle": "Aguardando",
+    "loading": "Carregando",
+    "saving": "Salvando",
+    "saved": "Salvo"
+  },
+  "commandPalette": {
+    "placeholder": "Buscar comando...",
+    "navigation": "Navegação",
+    "commands": "Comandos",
+    "target": "Abrir entrada de alvo",
+    "progress": "Ver progresso do scan",
+    "findings": "Ver achados",
+    "report": "Ver relatório",
+    "tools": "Ver ferramentas",
+    "recent": "Scans recentes",
+    "settings": "Abrir configurações",
+    "noResults": "Nenhum comando encontrado"
+  },
+  "onboarding": {
+    "welcome": "Bem-vindo ao ORBIT",
+    "subtitle": "Plataforma de orquestração de segurança ofensiva autorizada",
+    "step1_title": "Defina o alvo",
+    "step1_desc": "Insira um domínio, IP, CIDR ou repositório que você está autorizado a testar.",
+    "step2_title": "Escolha o perfil",
+    "step2_desc": "Selecione a intensidade do scan de acordo com a autorização concedida.",
+    "step3_title": "Acompanhe em tempo real",
+    "step3_desc": "Monitore o progresso e os achados conforme os módulos executam.",
+    "legalNotice": "Use apenas em targets autorizados. Uso não autorizado é crime.",
+    "getStarted": "Começar",
+    "skip": "Pular introdução"
+  },
+  "errors": {
+    "generic": "Ocorreu um erro inesperado.",
+    "coreOffline": "O core está offline. Verifique a instalação.",
+    "clipboard": "Não foi possível acessar a área de transferência.",
+    "saveNotes": "Falha ao salvar notas",
+    "saveTags": "Falha ao salvar tags",
+    "updateStatus": "Falha ao atualizar status"
+  }
+}

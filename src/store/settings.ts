@@ -30,6 +30,8 @@ export interface AppSettings {
     compactMode: boolean;
     uiScale: number;
     firstRunComplete: boolean;
+    /** Código de idioma ('pt-BR' | 'en' | 'es' | 'zh' | 'ru') ou 'auto' para detectar pelo SO. */
+    language: string;
   };
   appearance: {
     colors: AppearanceColors;
@@ -156,6 +158,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     compactMode: false,
     uiScale: 1,
     firstRunComplete: false,
+    language: 'auto', // 'auto' = detectar pelo locale do SO via navigator.language
   },
   appearance: {
     glassEnabled: true,
@@ -617,6 +620,10 @@ export function mergeSettings(raw: unknown): AppSettings {
   next.general.compactMode = cleanBool(general.compactMode, next.general.compactMode);
   next.general.firstRunComplete = cleanBool(general.firstRunComplete, next.general.firstRunComplete);
   next.general.uiScale = cleanNumber(general.uiScale, next.general.uiScale, 0.85, 1.25);
+  const VALID_LANGS = ['pt-BR', 'en', 'es', 'zh', 'ru', 'auto']
+  if (typeof general.language === 'string' && VALID_LANGS.includes(general.language)) {
+    next.general.language = general.language
+  }
   for (const field of COLOR_FIELDS) {
     next.appearance.colors[field.key] = cleanHex(colors[field.key], next.appearance.colors[field.key]);
   }
@@ -860,6 +867,7 @@ export function settingsToYaml(settings: AppSettings) {
     `  showNotifications: ${settings.general.showNotifications}`,
     `  compactMode: ${settings.general.compactMode}`,
     `  uiScale: ${settings.general.uiScale}`,
+    `  language: ${quoteYaml(settings.general.language)}`,
     "appearance:",
     `  glassEnabled: ${settings.appearance.glassEnabled}`,
     `  glassOpacity: ${settings.appearance.glassOpacity}`,

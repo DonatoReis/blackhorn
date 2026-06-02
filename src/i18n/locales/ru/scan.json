@@ -1,0 +1,59 @@
+{
+  "target": {
+    "placeholder": "авторизованная цель...",
+    "authNotePlaceholder": "примечание об авторизации  ·  напр. собственный домен",
+    "ariaLabel": "Авторизованная цель",
+    "authNoteLabel": "Примечание об авторизации",
+    "clearLabel": "Очистить цель",
+    "analyzing": "АНАЛИЗ",
+    "analyzeButton": "АНАЛИЗИРОВАТЬ ЦЕЛЬ",
+    "coreOfflineButton": "ЯДРО ОФЛАЙН",
+    "recentScans": "Последние сканы",
+    "targets": "целей",
+    "findings": "находок",
+    "legalFooter": "использовать только на авторизованных целях · orbit v0.1.0"
+  },
+  "targetTypes": {
+    "DOMAIN": "ДОМЕН",
+    "IP": "IP",
+    "CIDR": "CIDR",
+    "REPOSITORY": "РЕПОЗИТОРИЙ"
+  },
+  "profiles": {
+    "passive":     { "label": "ПАССИВНЫЙ",  "desc": "Только OSINT" },
+    "stealth":     { "label": "СКРЫТНЫЙ",   "desc": "1 зап/с" },
+    "fast":        { "label": "БЫСТРЫЙ",    "desc": "быстро и безопасно" },
+    "safe_active": { "label": "БЕЗОПАСНЫЙ", "desc": "2 зап/с" },
+    "standard":    { "label": "СТАНДАРТ",   "desc": "10 зап/с" },
+    "deep":        { "label": "ГЛУБОКИЙ",   "desc": "полный аудит" },
+    "aggressive":  { "label": "АКТИВНЫЙ",   "desc": "50 зап/с" }
+  },
+  "progress": {
+    "title": "Прогресс сканирования",
+    "modules": "Модули",
+    "elapsed": "Прошло",
+    "stage": "Этап",
+    "running": "Выполняется",
+    "completed": "Завершено",
+    "failed": "Ошибка",
+    "skipped": "Пропущено",
+    "timedOut": "Таймаут",
+    "pending": "Ожидание",
+    "noActiveScan": "Нет активного скана.",
+    "startNewScan": "Начать новый скан",
+    "viewFindings": "Просмотр находок",
+    "stopScan": "Остановить скан",
+    "scanComplete": "Скан завершён",
+    "scanFailed": "Скан завершился с ошибкой",
+    "outputLog": "Журнал вывода",
+    "noOutput": "Вывод отсутствует..."
+  },
+  "plan": {
+    "title": "План выполнения",
+    "stages": "Этапы",
+    "modules": "Модули",
+    "estimatedDuration": "Расчётная продолжительность",
+    "startScan": "Начать скан",
+    "cancelPlan": "Отмена"
+  }
+}
