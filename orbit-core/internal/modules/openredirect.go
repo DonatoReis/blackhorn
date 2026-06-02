@@ -2,6 +2,7 @@ package modules
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -46,9 +47,13 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	if ctx == nil || (len(ctx.WebEndpoints) == 0 && ctx.RootDomain == "") {
 		return nil
 	}
+	moduleID := m.ID()
+	timeout := optionInt(ctx, moduleID, "timeout", 8, 2, 60)
+	maxHosts := optionInt(ctx, moduleID, "max_hosts", 15, 1, 200)
+	payloadURL := optionString(ctx, moduleID, "payload_url", orEvil)
 
 	client := &http.Client{
-		Timeout: 8 * time.Second,
+		Timeout: time.Duration(timeout) * time.Second,
 		// Não segue redirects — queremos o Location header direto
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -59,17 +64,18 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	seen := make(map[string]struct{})
 
 	// Modo 1: testa parâmetros conhecidos na raiz de cada host
-	hosts := hostRoots(ctx.WebEndpoints, 15)
+	hosts := hostRoots(ctx.WebEndpoints, maxHosts)
 	for _, base := range hosts {
 		for _, param := range redirectParams {
-			testURL := base + "?" + param + "=" + url.QueryEscape(orEvil)
-			if loc := probeRedirect(client, testURL); isEvil(loc) {
+			testURL := base + "?" + param + "=" + url.QueryEscape(payloadURL)
+			loc, code := probeRedirect(client, testURL)
+			if code >= 300 && code < 400 && isEvil(loc, payloadURL) {
 				key := base + ":" + param
 				if _, dup := seen[key]; dup {
 					continue
 				}
 				seen[key] = struct{}{}
-				findings = append(findings, orFinding(base, param, testURL, loc, "query_param"))
+				findings = append(findings, orFinding(base, param, testURL, loc, code, "query_param"))
 			}
 		}
 	}
@@ -92,12 +98,13 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 			if _, dup := seen[key]; dup {
 				continue
 			}
-			params.Set(rp, orEvil)
+			params.Set(rp, payloadURL)
 			u.RawQuery = params.Encode()
 			testURL := u.String()
-			if loc := probeRedirect(client, testURL); isEvil(loc) {
+			loc, code := probeRedirect(client, testURL)
+			if code >= 300 && code < 400 && isEvil(loc, payloadURL) {
 				seen[key] = struct{}{}
-				findings = append(findings, orFinding(rawURL, rp, testURL, loc, "existing_param"))
+				findings = append(findings, orFinding(rawURL, rp, testURL, loc, code, "existing_param"))
 			}
 		}
 	}
@@ -105,19 +112,19 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return findings
 }
 
-func orFinding(original, param, testURL, location, source string) Output {
+func orFinding(original, param, testURL, location string, statusCode int, source string) Output {
 	return Output{
 		Type: OutputFinding,
 		Finding: &RawFinding{
 			Title: "Open Redirect",
 			Description: fmt.Sprintf(
-				"Parameter %q on %s redirects to an attacker-controlled URL (Location: %s). "+
+				"Parameter %q on %s triggers a %d redirect to an attacker-controlled URL (Location: %s). "+
 					"Source: %s.",
-				param, original, location, source,
+				param, original, statusCode, location, source,
 			),
 			Severity:   "medium",
 			Host:       hostOf(original),
-			Confidence: "high",
+			Confidence: "confirmed", // 3xx com Location para domínio externo é confirmado
 			Tags:       []string{"open-redirect", "redirect", "client-side"},
 			Remediation: fmt.Sprintf(
 				"Validate and whitelist the redirect target for parameter %q. "+
@@ -128,24 +135,48 @@ func orFinding(original, param, testURL, location, source string) Output {
 	}
 }
 
-// probeRedirect faz GET e retorna o valor do header Location (vazio se ausente).
-func probeRedirect(client *http.Client, rawURL string) string {
+// probeRedirect faz GET e retorna (location, statusCode).
+// Só retorna Location quando o status é realmente 3xx (redirect canônico).
+// Ignorar Location em respostas 200 evita FPs de frameworks que incluem
+// "Location" como metadado de resource em respostas bem-sucedidas.
+func probeRedirect(client *http.Client, rawURL string) (string, int) {
 	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
 	if err != nil {
-		return ""
+		return "", 0
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
-		return ""
+		return "", 0
 	}
-	resp.Body.Close()
-	return resp.Header.Get("Location")
+	defer resp.Body.Close()
+	// Drena o body para reutilizar conexão
+	_, _ = io.ReadAll(io.LimitReader(resp.Body, 4*1024))
+	if resp.StatusCode < 300 || resp.StatusCode >= 400 {
+		return "", resp.StatusCode
+	}
+	return resp.Header.Get("Location"), resp.StatusCode
 }
 
-// isEvil verifica se o Location header aponta para o domínio de teste.
-func isEvil(location string) bool {
-	return strings.Contains(location, "evil-openredirect-test.orbit")
+// isEvil verifica se o Location header aponta DIRETAMENTE para o domínio de teste.
+// Usa parse de URL para evitar FPs por coincidência de substring
+// (ex: "https://acme.com/redirect?next=evil-openredirect-test.orbit" não é um open redirect).
+func isEvil(location, payloadURL string) bool {
+	if location == "" {
+		return false
+	}
+	payloadHost := hostOf(payloadURL)
+	if payloadHost == "" {
+		return false
+	}
+	// Parse preciso: só confirma se o HOST do Location é o payload host,
+	// não apenas uma substring no path ou query string.
+	locURL, err := url.Parse(location)
+	if err != nil {
+		return false
+	}
+	locHost := locURL.Hostname()
+	return locHost == payloadHost || strings.HasSuffix(locHost, "."+payloadHost)
 }
 
 // hostRoots extrai as URLs raiz (scheme+host) sem duplicatas, limite n.

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -48,16 +49,20 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	if ctx == nil || len(ctx.WebEndpoints) == 0 {
 		return nil
 	}
+	moduleID := m.ID()
+	timeout := optionInt(ctx, moduleID, "timeout", 10, 2, 60)
+	maxURLs := optionInt(ctx, moduleID, "max_urls", 40, 1, 500)
+	maxBodyKB := optionInt(ctx, moduleID, "max_body_kb", 4, 1, 128)
 
 	client := &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout: time.Duration(timeout) * time.Second,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
 
 	// Limita a 40 endpoints com parâmetros de query para não sobrecarregar.
-	targets := paramURLs(ctx.WebEndpoints, 40)
+	targets := paramURLs(ctx.WebEndpoints, maxURLs)
 	if len(targets) == 0 {
 		return nil
 	}
@@ -72,7 +77,21 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 		}
 		params := u.Query()
 		tested := false
+
 		for paramName := range params {
+			// Baseline: captura a resposta original SEM payload.
+			// Se "49" já está presente na resposta base, qualquer detecção seria FP.
+			baseParams := url.Values{}
+			for k, v := range params {
+				baseParams[k] = v
+			}
+			u.RawQuery = baseParams.Encode()
+			baseBody, baseCode := fetchBody(client, u.String(), maxBodyKB*1024)
+			if baseCode <= 0 || containsEval(baseBody) {
+				// Resposta base já contém "49" ou endpoint não responde — skip.
+				continue
+			}
+
 			for _, p := range sstiPayloads {
 				// Monta URL com payload no parâmetro
 				testParams := url.Values{}
@@ -83,12 +102,18 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				u.RawQuery = testParams.Encode()
 				testURL := u.String()
 
-				body, code := fetchBody(client, testURL, 4096)
+				body, code := fetchBody(client, testURL, maxBodyKB*1024)
 				if code <= 0 {
 					continue
 				}
-				// "49" como token isolado na resposta = expressão avaliada
-				if containsEval(body) {
+
+				// Descarta soft-404 — resposta de erro com "49" natural (ex: "Error 404 on port 4900")
+				if soft, _ := classifyBody(body, nil); soft {
+					continue
+				}
+
+				// "49" isolado na resposta após payload + ausente na base = avaliação confirmada.
+				if !containsEval(baseBody) && containsEval(body) {
 					key := u.Host + u.Path + paramName
 					if _, dup := seen[key]; dup {
 						break
@@ -100,8 +125,9 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 						Finding: &RawFinding{
 							Title: "Server-Side Template Injection (SSTI)",
 							Description: fmt.Sprintf(
-								"Parameter %q on %s reflects template evaluation result (payload: %q → engine: %s). "+
-									"This may allow remote code execution.",
+								"Parameter %q on %s reflects template evaluation result "+
+									"(payload: %q → result contains '49', engine: %s). "+
+									"The base response did not contain '49'. This may allow remote code execution.",
 								paramName, rawURL, p.payload, p.engine,
 							),
 							Severity:   "high",
@@ -137,16 +163,14 @@ func paramURLs(endpoints []string, n int) []string {
 	return out
 }
 
-// containsEval detecta se "49" aparece isolado na resposta (resultado de 7*7).
+// evalResultRe detecta "49" como token numérico isolado — não pode ser precedido ou seguido
+// por dígito, letra ou underscore. Isso evita FPs com "490", "v49", "API49", "1492" etc.
+var evalResultRe = regexp.MustCompile(`(?:^|[^0-9a-zA-Z_])49(?:[^0-9a-zA-Z_]|$)`)
+
+// containsEval detecta se "49" (resultado de 7*7) aparece como token numérico isolado.
+// Requer que "49" não faça parte de um número ou identificador maior.
 func containsEval(body string) bool {
-	for _, sep := range []string{" ", "\n", "\r", "<", ">", "\"", "'", ",", "}", "{", "]", "[", ":", ";", "\t"} {
-		if strings.Contains(body, sep+"49"+sep) ||
-			strings.HasPrefix(body, "49"+sep) ||
-			strings.HasSuffix(body, sep+"49") {
-			return true
-		}
-	}
-	return body == "49"
+	return evalResultRe.MatchString(body)
 }
 
 // fetchBody faz GET e retorna até maxBytes do corpo + status code.

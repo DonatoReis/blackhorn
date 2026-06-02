@@ -40,16 +40,21 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	if ctx == nil || len(ctx.WebEndpoints) == 0 {
 		return nil
 	}
+	moduleID := m.ID()
+	timeout := optionInt(ctx, moduleID, "timeout", 10, 2, 60)
+	maxURLs := optionInt(ctx, moduleID, "max_urls", 30, 1, 500)
+	testDestructive := optionBool(ctx, moduleID, "test_destructive", true)
+	testTrace := optionBool(ctx, moduleID, "test_trace", true)
 
 	client := &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout: time.Duration(timeout) * time.Second,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
 
 	// Seleciona endpoints representativos: API paths + parâmetros (max 30)
-	targets := selectVerbTargets(ctx.WebEndpoints, 30)
+	targets := selectVerbTargets(ctx.WebEndpoints, maxURLs)
 	if len(targets) == 0 {
 		return nil
 	}
@@ -62,10 +67,17 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 		if baseCode <= 0 {
 			continue
 		}
+
+		// Se a resposta baseline é um soft-404 ou anti-bot, o endpoint não é confiável
+		// para comparação de verbos — qualquer resultado seria ruído.
+		if soft, _ := classifyBody(baseBody, nil); soft {
+			continue
+		}
+
 		baseHash := bodyHash(baseBody)
 		baseLen := len(baseBody)
 
-		for _, verb := range testVerbs {
+		for _, verb := range configuredTestVerbs(testDestructive, testTrace) {
 			respBody, code := fetchBodyVerb(client, verb, endpoint)
 			if code <= 0 {
 				continue
@@ -78,7 +90,6 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 
 			switch {
 			case verb == "OPTIONS" && (code == 200 || code == 204):
-				// Extrai Allow header
 				allow := optionsAllow(client, endpoint)
 				if hasDangerousVerbs(allow) {
 					seen[key] = struct{}{}
@@ -100,9 +111,15 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				))
 
 			case (verb == "DELETE" || verb == "PUT" || verb == "PATCH") && code >= 200 && code <= 204:
+				// Descarta se a resposta ao verbo alternativo é um soft-404 ou page de erro:
+				// WAFs frequentemente retornam 200 + página de bloqueio para verbos inesperados.
+				if soft, _ := classifyBody(respBody, nil); soft {
+					continue
+				}
+
 				seen[key] = struct{}{}
 				if baseCode == 401 || baseCode == 403 || baseCode == 405 {
-					// Bypass de autorização — CRÍTICO
+					// Bypass de autorização confirmado — CRÍTICO
 					findings = append(findings, vtFinding(
 						"critical",
 						fmt.Sprintf(
@@ -113,14 +130,16 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 						"Enforce authorization checks for all HTTP methods, not only GET/POST.",
 					))
 				} else {
-					// Mesmo endpoint — resposta diferente indica efeito real
+					// Verifica se resposta é realmente diferente do baseline (não apenas um JSON de erro).
 					respHash := bodyHash(respBody)
 					diff := abs(baseLen - len(respBody))
-					if respHash != baseHash && diff >= 64 {
+					// Diferença mínima de 128 bytes e hash distinto evita falsos positivos
+					// por variações mínimas (timestamps, nonces, anti-CSRF tokens na resposta).
+					if respHash != baseHash && diff >= 128 {
 						findings = append(findings, vtFinding(
 							"high",
 							fmt.Sprintf(
-								"%s accepted on %s (HTTP %d) with a different response from GET (%d byte diff).",
+								"%s accepted on %s (HTTP %d) with a meaningfully different response from GET (%d byte diff).",
 								verb, endpoint, code, diff,
 							),
 							endpoint, verb, code,
@@ -132,6 +151,20 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 		}
 	}
 	return findings
+}
+
+func configuredTestVerbs(testDestructive, testTrace bool) []string {
+	verbs := make([]string, 0, len(testVerbs))
+	for _, verb := range testVerbs {
+		if !testDestructive && (verb == "PUT" || verb == "DELETE" || verb == "PATCH") {
+			continue
+		}
+		if !testTrace && verb == "TRACE" {
+			continue
+		}
+		verbs = append(verbs, verb)
+	}
+	return verbs
 }
 
 func vtFinding(severity, desc, endpoint, verb string, code int, remediation string) Output {

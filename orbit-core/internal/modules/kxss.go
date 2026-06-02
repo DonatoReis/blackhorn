@@ -1,6 +1,8 @@
 package modules
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -10,7 +12,7 @@ import (
 // Saída: "URL: <url> Param: <param> Unfiltered: [chars]"
 type KxssModule struct{}
 
-func (m *KxssModule) ID() string          { return "web.kxss" }
+func (m *KxssModule) ID() string           { return "web.kxss" }
 func (m *KxssModule) Name() string         { return "kxss" }
 func (m *KxssModule) BinaryName() string   { return "kxss" }
 func (m *KxssModule) Intensity() Intensity { return IntensitySafeActive }
@@ -18,11 +20,12 @@ func (m *KxssModule) Intensity() Intensity { return IntensitySafeActive }
 func (m *KxssModule) Preconditions() []ContextKey { return []ContextKey{KeyWebEndpoints} }
 func (m *KxssModule) Produces() []ContextKey      { return []ContextKey{KeyFindings} }
 
-func (m *KxssModule) BuildCommand(_ *ScanContext) (*Command, error) {
+func (m *KxssModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	moduleID := m.ID()
 	return &Command{
 		Binary: "kxss",
 		Args: []string{
-			"-c", "10", // 10 workers paralelos (padrão kxss=1, muito lento para listas grandes)
+			"-c", strconv.Itoa(optionInt(ctx, moduleID, "workers", 10, 1, 100)),
 		},
 		Timeout:      10 * time.Minute,
 		RateLimitKey: "kxss_global",
@@ -41,15 +44,24 @@ func (m *KxssModule) ParseLine(line string) (*Output, error) {
 		return nil, nil
 	}
 
+	// Confidence é low — kxss apenas detecta reflexão de chars sem filtro,
+	// não confirma exploitability. dalfox no stage seguinte fará a confirmação real.
+	// Severity medium para priorizar na fila do dalfox mas não alarmar como confirmed XSS.
 	return &Output{
 		Type: OutputFinding,
 		Finding: &RawFinding{
-			Title:       "Reflected Parameter — XSS Candidate",
-			Description: "Parameter '" + param + "' is reflected unfiltered (" + chars + "). Verify manually with dalfox.",
+			Title: "Unfiltered Reflection — XSS Candidate",
+			Description: fmt.Sprintf(
+				"Parameter %q on %s reflects the following characters without encoding: %s. "+
+					"This is a signal for further testing with dalfox, not a confirmed vulnerability.",
+				param, targetURL, chars,
+			),
 			Severity:    "medium",
 			Host:        targetURL,
-			Confidence:  "medium",
-			Tags:        []string{"xss", "reflected", "parameter"},
+			Confidence:  "low",
+			Tags:        []string{"xss", "reflected", "parameter", "needs-verification"},
+			Remediation: "Encode all user-supplied input before reflecting it in HTML responses. " +
+				"Verify exploitability with dalfox before treating as confirmed.",
 		},
 	}, nil
 }

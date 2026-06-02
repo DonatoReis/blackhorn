@@ -37,7 +37,10 @@ func (m *JWTAuditModule) BuildCommand(_ *ScanContext) (*Command, error) {
 
 func (m *JWTAuditModule) ParseLine(_ string) (*Output, error) { return nil, nil }
 
-func (m *JWTAuditModule) OnComplete(_ *ScanContext, outputs []Output) []Output {
+func (m *JWTAuditModule) OnComplete(ctx *ScanContext, outputs []Output) []Output {
+	moduleID := m.ID()
+	maxTokens := optionInt(ctx, moduleID, "max_tokens", 100, 1, 1000)
+	sensitiveKeys := splitCSV(optionString(ctx, moduleID, "sensitive_keys", "password,passwd,secret,key,private,token,api_key,apikey"))
 	// Extrai JWTs dos valores e properties dos outputs (URLs, findings, assets)
 	seen := make(map[string]struct{})
 	var tokens []string
@@ -48,7 +51,13 @@ func (m *JWTAuditModule) OnComplete(_ *ScanContext, outputs []Output) []Output {
 			if _, dup := seen[tok]; !dup {
 				seen[tok] = struct{}{}
 				tokens = append(tokens, tok)
+				if len(tokens) >= maxTokens {
+					break
+				}
 			}
+		}
+		if len(tokens) >= maxTokens {
+			break
 		}
 		// Busca em descriptions de findings
 		if o.Finding != nil {
@@ -56,8 +65,14 @@ func (m *JWTAuditModule) OnComplete(_ *ScanContext, outputs []Output) []Output {
 				if _, dup := seen[tok]; !dup {
 					seen[tok] = struct{}{}
 					tokens = append(tokens, tok)
+					if len(tokens) >= maxTokens {
+						break
+					}
 				}
 			}
+		}
+		if len(tokens) >= maxTokens {
+			break
 		}
 	}
 
@@ -67,7 +82,7 @@ func (m *JWTAuditModule) OnComplete(_ *ScanContext, outputs []Output) []Output {
 
 	var findings []Output
 	for _, token := range tokens {
-		findings = append(findings, analyzeJWT(token)...)
+		findings = append(findings, analyzeJWT(token, sensitiveKeys)...)
 	}
 	return findings
 }
@@ -77,7 +92,7 @@ type jwtClaims struct {
 	Exp *int64 `json:"exp"` // payload
 }
 
-func analyzeJWT(token string) []Output {
+func analyzeJWT(token string, sensitiveKeys []string) []Output {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
 		return nil
@@ -97,8 +112,20 @@ func analyzeJWT(token string) []Output {
 		Typ string `json:"typ"`
 	}
 	var claims map[string]json.RawMessage
-	_ = json.Unmarshal(header, &hdr)
-	_ = json.Unmarshal(payload, &claims)
+
+	// Ambos header e payload devem ser JSON válido — filtra falsos positivos
+	// onde jwtPattern capturou base64 que não é JWT (ex: imagens, blobs).
+	if errH := json.Unmarshal(header, &hdr); errH != nil {
+		return nil
+	}
+	if errP := json.Unmarshal(payload, &claims); errP != nil {
+		return nil
+	}
+
+	// Requer campo "alg" no header — sem ele provavelmente não é JWT real.
+	if hdr.Alg == "" {
+		return nil
+	}
 
 	var findings []Output
 	preview := token
@@ -125,28 +152,30 @@ func analyzeJWT(token string) []Output {
 		})
 	}
 
-	// HS* quando sistema provavelmente usa RS* — confusion attack
+	// HS* — emite como informational apenas, não como finding de severidade média.
+	// Confusion attack (RS→HS) requer evidências adicionais que um scan passivo não tem.
+	// Emitir "medium/low" para todo HS256 gera muitos FPs em sistemas legítimos.
 	alg := strings.ToUpper(hdr.Alg)
 	if strings.HasPrefix(alg, "HS") {
 		findings = append(findings, Output{
 			Type: OutputFinding,
 			Finding: &RawFinding{
-				Title: "JWT HS* Algorithm — Potential RS→HS Confusion Attack",
+				Title: "JWT Uses Symmetric Algorithm (" + hdr.Alg + ")",
 				Description: fmt.Sprintf(
-					"JWT uses %s (token: %s...). If the server accepts both RSA and HMAC, "+
-						"an attacker may sign a forged token using the public key as HMAC secret.",
+					"JWT uses %s (token: %s...). Verify that the server does not accept "+
+						"both RSA and HMAC tokens, which would enable algorithm confusion attacks.",
 					hdr.Alg, preview,
 				),
-				Severity:    "medium",
+				Severity:    "info",
 				Confidence:  "low",
-				Tags:        []string{"jwt", "algorithm-confusion", "auth"},
-				Remediation: "Enforce a single algorithm server-side and reject tokens with unexpected alg.",
+				Tags:        []string{"jwt", "algorithm", "auth"},
+				Remediation: "Enforce a single algorithm server-side. If using RS256/ES256, reject HS256 tokens.",
 			},
 		})
 	}
 
-	// Sem exp — token eterno
-	if _, hasExp := claims["exp"]; !hasExp && claims != nil {
+	// Sem exp — token eterno (apenas quando claims foi parseado com sucesso)
+	if _, hasExp := claims["exp"]; !hasExp && len(claims) > 0 {
 		findings = append(findings, Output{
 			Type: OutputFinding,
 			Finding: &RawFinding{
@@ -165,7 +194,6 @@ func analyzeJWT(token string) []Output {
 	}
 
 	// Dados sensíveis no payload
-	sensitiveKeys := []string{"password", "passwd", "secret", "key", "private", "token", "api_key", "apikey"}
 	for _, sk := range sensitiveKeys {
 		if _, found := claims[sk]; found {
 			findings = append(findings, Output{
@@ -188,6 +216,18 @@ func analyzeJWT(token string) []Output {
 	}
 
 	return findings
+}
+
+func splitCSV(value string) []string {
+	parts := strings.Split(value, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // decodeB64 decodifica base64url sem padding.

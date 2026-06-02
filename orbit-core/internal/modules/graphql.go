@@ -48,15 +48,19 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	if ctx == nil || len(ctx.WebEndpoints) == 0 {
 		return nil
 	}
+	moduleID := m.ID()
+	timeout := optionInt(ctx, moduleID, "timeout", 10, 2, 60)
+	maxHosts := optionInt(ctx, moduleID, "max_hosts", 10, 1, 200)
+	testCORS := optionBool(ctx, moduleID, "test_cors", true)
 
 	client := &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout: time.Duration(timeout) * time.Second,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
 
-	roots := hostRoots(ctx.WebEndpoints, 10)
+	roots := hostRoots(ctx.WebEndpoints, maxHosts)
 	var findings []Output
 	seen := make(map[string]struct{})
 
@@ -67,17 +71,25 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				continue
 			}
 
-			code, _ := gqlPost(client, endpoint, gqlTypenameQuery)
+			code, typenameBody := gqlPost(client, endpoint, gqlTypenameQuery)
 			if code != 200 {
+				continue
+			}
+			// Valida que a resposta é realmente GraphQL — deve conter "data" ou "__typename"
+			// e não ser um soft-404 ou página de erro do servidor.
+			if !strings.Contains(typenameBody, `"data"`) && !strings.Contains(typenameBody, `"__typename"`) {
+				continue
+			}
+			if soft, _ := classifyBody(typenameBody, nil); soft {
 				continue
 			}
 			seen[endpoint] = struct{}{}
 
-			// Endpoint ativo
+			// Endpoint ativo (confirmado pela resposta GraphQL válida)
 			findings = append(findings, Output{
-				Type: OutputAsset,
-				AssetType: "url",
-				Value: endpoint,
+				Type:       OutputAsset,
+				AssetType:  "url",
+				Value:      endpoint,
 				Properties: map[string]any{"source": "graphql", "type": "graphql_endpoint"},
 			})
 
@@ -123,9 +135,10 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				}
 			}
 
-			// Testa CORS com credentials
-			corsFindings := checkGraphQLCORS(client, endpoint, host)
-			findings = append(findings, corsFindings...)
+			if testCORS {
+				corsFindings := checkGraphQLCORS(client, endpoint, host)
+				findings = append(findings, corsFindings...)
+			}
 		}
 	}
 	return findings
@@ -191,7 +204,9 @@ func gqlUnmarshalTypes(body string) []string {
 	var result struct {
 		Data struct {
 			Schema struct {
-				Types []struct{ Name string `json:"name"` } `json:"types"`
+				Types []struct {
+					Name string `json:"name"`
+				} `json:"types"`
 			} `json:"__schema"`
 		} `json:"data"`
 	}
