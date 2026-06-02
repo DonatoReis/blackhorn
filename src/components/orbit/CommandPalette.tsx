@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { RecentScan } from "@/store/recentScans";
 import type { AppSettings } from "@/store/settings";
 
@@ -46,6 +47,7 @@ export function CommandPalette({
   onCancelScan,
   onUseRecent,
 }: CommandPaletteProps) {
+  const { t } = useTranslation("common");
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,70 +55,70 @@ export function CommandPalette({
   const commands = useMemo<Command[]>(() => [
     {
       id: "target",
-      label: "Open target input",
-      meta: "navigation",
+      label: t("commandPalette.target"),
+      meta: t("commandPalette.navigation"),
       shortcut: shortcuts.target,
       run: () => onNavigate("target"),
     },
     {
       id: "progress",
-      label: "Open scan progress",
-      meta: "navigation",
+      label: t("commandPalette.progress"),
+      meta: t("commandPalette.navigation"),
       shortcut: shortcuts.progress,
       disabled: !hasActiveScan,
       run: () => onNavigate("progress"),
     },
     {
       id: "findings",
-      label: "Open findings",
-      meta: "navigation",
+      label: t("commandPalette.findings"),
+      meta: t("commandPalette.navigation"),
       shortcut: shortcuts.findings,
       disabled: !hasActiveScan,
       run: () => onNavigate("findings"),
     },
     {
       id: "report",
-      label: "Open report",
-      meta: "navigation",
+      label: t("commandPalette.report"),
+      meta: t("commandPalette.navigation"),
       shortcut: shortcuts.report,
       disabled: !hasActiveScan,
       run: () => onNavigate("report"),
     },
     {
       id: "tools",
-      label: "Open tools",
-      meta: "navigation",
+      label: t("commandPalette.tools"),
+      meta: t("commandPalette.navigation"),
       shortcut: shortcuts.tools,
       run: () => onNavigate("tools"),
     },
     {
       id: "recent",
-      label: "Open recent scans",
-      meta: "navigation",
+      label: t("commandPalette.recent"),
+      meta: t("commandPalette.navigation"),
       shortcut: shortcuts.recent,
       run: () => onNavigate("recent"),
     },
     {
       id: "settings",
-      label: "Open app settings",
-      meta: "configuration",
+      label: t("commandPalette.settings"),
+      meta: t("commandPalette.commands"),
       shortcut: shortcuts.settings,
       run: onSettings,
     },
     {
       id: "cancel",
-      label: "Cancel active scan",
-      meta: "scan control",
+      label: t("actions.cancel"),
+      meta: t("commandPalette.commands"),
       disabled: !hasActiveScan || currentScreen === "target",
       run: onCancelScan,
     },
     ...recentScans.map((scan) => ({
       id: `recent-${scan.scanId}`,
-      label: `Use ${scan.target}`,
+      label: `${t("commandPalette.recent")}: ${scan.target}`,
       meta: `${scan.profile} · ${scan.status}`,
       run: () => onUseRecent(scan),
     })),
-  ], [currentScreen, hasActiveScan, onCancelScan, onNavigate, onSettings, onUseRecent, recentScans, shortcuts]);
+  ], [t, currentScreen, hasActiveScan, onCancelScan, onNavigate, onSettings, onUseRecent, recentScans, shortcuts]);
 
   const filtered = useMemo(() => commands
     .map(command => ({ command, score: scoreCommand(command, query) }))
@@ -155,14 +157,14 @@ export function CommandPalette({
     <>
       <button
         type="button"
-        aria-label="Close command palette"
+        aria-label={t("commandPalette.placeholder")}
         onClick={onClose}
         style={{ position: "fixed", inset: 0, zIndex: 70, border: "none", background: "rgba(0,0,0,0.42)" }}
       />
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label={t("commandPalette.placeholder")}
         className="animate-fade-in-up"
         style={{
           position: "fixed",
@@ -200,7 +202,7 @@ export function CommandPalette({
                 run(filtered[selectedIdx]);
               }
             }}
-            placeholder="command, target, screen..."
+            placeholder={t("commandPalette.placeholder")}
             spellCheck={false}
             style={{
               flex: 1,
@@ -221,7 +223,7 @@ export function CommandPalette({
         <div style={{ maxHeight: "min(420px, 58vh)", overflowY: "auto", padding: 6 }}>
           {filtered.length === 0 ? (
             <div style={{ padding: 18, color: "var(--text-muted)", fontSize: 10, letterSpacing: "0.12em" }}>
-              NO COMMANDS MATCH
+              {t("commandPalette.noResults").toUpperCase()}
             </div>
           ) : filtered.map((command, idx) => {
             const active = idx === selectedIdx;
