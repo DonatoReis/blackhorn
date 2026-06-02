@@ -1,0 +1,99 @@
+{
+  "target": "example.com",
+  "profile": "standard",
+  "plan": {
+    "scan_id": "fixture-scan-001",
+    "target_type": "domain",
+    "target_value": "example.com",
+    "estimated_duration_mins": 8,
+    "requires_approval": false,
+    "modules": [
+      {
+        "id": "recon.subfinder",
+        "name": "Subfinder",
+        "category": "SUBDOMAIN DISCOVERY",
+        "intensity": "safe_active",
+        "estimated_duration_secs": 120,
+        "depends_on": []
+      },
+      {
+        "id": "recon.dnsx",
+        "name": "dnsx",
+        "category": "DNS PROBING",
+        "intensity": "safe_active",
+        "estimated_duration_secs": 60,
+        "depends_on": ["recon.subfinder"]
+      },
+      {
+        "id": "web.httpx",
+        "name": "httpx",
+        "category": "WEB PROBING",
+        "intensity": "safe_active",
+        "estimated_duration_secs": 90,
+        "depends_on": ["recon.dnsx"]
+      }
+    ],
+    "stages": [["recon.subfinder"], ["recon.dnsx"], ["web.httpx"]],
+    "modules_blocked": []
+  },
+  "events": [
+    { "module_id": "recon.subfinder", "preview": "www.example.com", "ts": 1780333200000 },
+    { "module_id": "recon.dnsx", "preview": "93.184.216.34", "ts": 1780333205000 },
+    { "module_id": "web.httpx", "preview": "https://www.example.com", "ts": 1780333210000 }
+  ],
+  "assets": [
+    {
+      "id": "asset-1",
+      "type": "subdomain",
+      "value": "www.example.com",
+      "properties": {},
+      "criticality": 0.4,
+      "in_scope": true,
+      "first_seen": "2026-06-01T20:00:00Z",
+      "last_seen": "2026-06-01T20:00:00Z"
+    },
+    {
+      "id": "asset-2",
+      "type": "ip",
+      "value": "93.184.216.34",
+      "properties": {},
+      "criticality": 0.2,
+      "in_scope": true,
+      "first_seen": "2026-05-20T20:00:00Z",
+      "last_seen": "2026-06-01T20:00:05Z"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding-1",
+      "title": "Fixture informational exposure",
+      "description": "Fixture finding used for UI contract tests.",
+      "severity": "info",
+      "risk_score": 10,
+      "confidence": "high",
+      "asset_value": "www.example.com",
+      "asset_type": "subdomain",
+      "cve_ids": [],
+      "cwe_ids": [],
+      "status": "open",
+      "references": [],
+      "tags": ["fixture"],
+      "found_at": "2026-06-01T20:00:10Z",
+      "module_id": "web.httpx",
+      "evidence_count": 1
+    }
+  ],
+  "summary": {
+    "scan_id": "fixture-scan-001",
+    "status": "completed",
+    "target_value": "example.com",
+    "assets_found": 2,
+    "findings_count": 1,
+    "critical_count": 0,
+    "high_count": 0,
+    "medium_count": 0,
+    "low_count": 0,
+    "duration_secs": 14,
+    "completed_at": "2026-06-01T20:00:14Z"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ORBIT",
+  "version": "0.1.0",
+  "identifier": "dev.orbit.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run core:build && npm run build",
+    "removeUnusedCommands": true
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "title": "ORBIT — Security Orchestrator",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false,
+        "transparent": true,
+        "decorations": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' asset: http://asset.localhost data: blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:52834 http://localhost:1420 http://127.0.0.1:1420 ws://localhost:1420 ws://127.0.0.1:1420"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/orbit-core"
+    ],
+    "resources": {
+      "../tools/simplerecon/assets": "tools/simplerecon/assets",
+      "../tools/simplerecon/bruteforce": "tools/simplerecon/bruteforce",
+      "../tools/simplerecon/cli": "tools/simplerecon/cli",
+      "../tools/simplerecon/config": "tools/simplerecon/config",
+      "../tools/simplerecon/core": "tools/simplerecon/core",
+      "../tools/simplerecon/LICENSE": "tools/simplerecon/LICENSE",
+      "../tools/simplerecon/old": "tools/simplerecon/old",
+      "../tools/simplerecon/output": "tools/simplerecon/output",
+      "../tools/simplerecon/README.md": "tools/simplerecon/README.md",
+      "../tools/simplerecon/requirements.txt": "tools/simplerecon/requirements.txt",
+      "../tools/simplerecon/simplerecon.py": "tools/simplerecon/simplerecon.py",
+      "../tools/simplerecon/sources": "tools/simplerecon/sources",
+      "../tools/simplerecon/verify": "tools/simplerecon/verify"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc0ODU0MjgyMzJCRkY0RDgKUldUWTlMOHlna0tGZEdQcjlLT3dkL1hFZzlDb0M5Y0hNbHl6T2Fud01LQ1ZTQkF6V0VPeFFRcXQK",
+      "endpoints": [
+        "http://127.0.0.1:52834/updates/{{target}}/{{arch}}/{{current_version}}"
+      ],
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}

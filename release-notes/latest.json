@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0",
+  "notes": "ORBIT 0.1.0",
+  "pub_date": "2026-06-02T00:50:09.939Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "url": "http://127.0.0.1:52834/updates/download/ORBIT.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWTlMOHlna0tGZEsyUEd6dEEwL2RGa2VpbmZBbDZBZ0svU2Z3cVluemNEYTZzbE9nZm5QYnQ1Sno1ZktmS3pzWGpxdVpiaE9XdmwvUkxZdTVBa2FaVlZCbTBsZVN6b0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzgwMzYxNDAzCWZpbGU6T1JCSVQuYXBwLnRhci5negpHeTdUUXZkbVlKa29OM0xDZHEyWnYyVElxSGN1OHRHTy9LNmJONFhsOGtmVzZqOERUY0I1cUhLTUYwcjF3Z1lOV1dudkFyVGQzNTU4V2xhTERXa2xDdz09Cg=="
+    }
+  }
+}

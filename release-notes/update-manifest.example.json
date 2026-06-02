@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0",
+  "notes": "ORBIT 0.1.0",
+  "pub_date": "2026-06-01T00:00:00Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "url": "https://releases.example.com/orbit/ORBIT.app.tar.gz",
+      "signature": "BASE64_MINISIGN_SIGNATURE"
+    }
+  }
+}

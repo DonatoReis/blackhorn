@@ -1,0 +1,210 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"sync"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/orbit-security/orbit-core/internal/db"
+	"github.com/orbit-security/orbit-core/internal/executor"
+	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/process"
+	"github.com/orbit-security/orbit-core/internal/tools"
+	"github.com/orbit-security/orbit-core/internal/updater"
+)
+
+type Config struct {
+	Version     string
+	DB          *db.DB
+	ToolManager *tools.Manager
+	DataDir     string
+	Updater     *updater.Verifier // nil = sem verificação de assinatura
+}
+
+type Server struct {
+	cfg     Config
+	reg     *modules.Registry
+	runner  *process.Runner
+	emitter *SSEEmitter
+	exec    *executor.Executor
+
+	// scans em execução: scanID → cancelFunc
+	runningMu sync.Mutex
+	running   map[string]context.CancelFunc
+}
+
+func NewServer(cfg Config) *Server {
+	reg := modules.NewRegistry()
+	runner := process.NewRunner(cfg.DataDir)
+	emitter := NewSSEEmitter()
+	exec := &executor.Executor{
+		DB:      cfg.DB,
+		Runner:  runner,
+		Reg:     reg,
+		Emitter: emitter,
+		DataDir: cfg.DataDir,
+	}
+	return &Server{
+		cfg:     cfg,
+		reg:     reg,
+		runner:  runner,
+		emitter: emitter,
+		exec:    exec,
+		running: make(map[string]context.CancelFunc),
+	}
+}
+
+func (s *Server) Router() http.Handler {
+	r := chi.NewRouter()
+	r.Use(crashRecovery(s.cfg.DataDir))
+	r.Use(requestLogger)
+	r.Use(corsLocal)
+
+	// Health + diagnostics
+	r.Get("/health", s.handleHealth)
+	r.Get("/crash-log", s.handleCrashLog)
+	r.Get("/updates/{target}/{arch}/{current_version}", s.handleUpdateManifest)
+	r.Get("/updates/download/{file}", s.handleUpdateDownload)
+
+	// SSE — eventos em tempo real para o Tauri
+	r.Get("/events", s.handleSSE)
+
+	// API v1
+	r.Route("/api/v1", func(r chi.Router) {
+		// Projetos
+		r.Get("/projects", s.handleListProjects)
+		r.Post("/projects", s.handleCreateProject)
+		r.Delete("/projects/{id}", s.handleDeleteProject)
+
+		// Scans
+		r.Get("/scans", s.handleListScans)
+		r.Post("/scans/analyze", s.handleAnalyzeTarget)
+		r.Get("/scans/{id}", s.handleGetScan)
+		r.Get("/scans/{id}/jobs", s.handleGetScanJobs)
+		r.Get("/scans/{id}/metrics", s.handleGetScanMetrics)
+		r.Post("/scans/{id}/start", s.handleStartScan)
+		r.Post("/scans/{id}/module-policy/preview", s.handlePreviewScanModulePolicy)
+		r.Post("/scans/{id}/cancel", s.handleCancelScan)
+		r.Post("/scans/{id}/approve", s.handleApproveScan)
+		r.Post("/scans/{id}/pause", s.handlePauseScan)
+		r.Post("/scans/{id}/resume", s.handleResumeScan)
+		r.Post("/scans/{id}/retry-module", s.handleRetryModule)
+		r.Get("/scans/{id}/compare/{other_id}", s.handleCompareScans)
+		r.Get("/scans/{id}/assets", s.handleGetAssets)
+		r.Get("/scans/{id}/asset-relations", s.handleGetAssetRelations)
+		r.Get("/scans/{id}/findings", s.handleGetFindings)
+		r.Post("/scans/{id}/report", s.handleGenerateReport)
+		r.Get("/scans/{id}/assets/csv", s.handleExportAssetsCSV)
+		r.Get("/scans/{id}/reports", s.handleGetReportHistory)
+		r.Get("/scans/{id}/audit", s.handleGetScanAuditLog)
+
+		// Findings
+		r.Post("/findings/{id}/status", s.handleUpdateFindingStatus)
+		r.Post("/findings/{id}/notes", s.handleUpdateFindingNotes)
+		r.Post("/findings/{id}/tags", s.handleUpdateFindingTags)
+		r.Get("/findings/{id}/evidence", s.handleGetEvidence)
+		r.Post("/findings/{id}/export", s.handleExportEvidence)
+		r.Post("/findings/{id}/export/github", s.handleExportFindingGitHub)
+		r.Post("/findings/{id}/export/jira", s.handleExportFindingJira)
+
+		// Configurações de módulo
+		r.Get("/modules/timeouts", s.handleGetModuleTimeouts)
+		r.Post("/modules/timeouts", s.handleSetModuleTimeout)
+		r.Post("/modules/timeouts/batch", s.handleReplaceModuleTimeouts)
+
+		// Ferramentas
+		r.Get("/tools", s.handleListTools)
+		r.Get("/tools/diagnostic", s.handleToolDiagnostic)
+		r.Post("/tools/download", s.handleDownloadTools)
+		r.Post("/tools/update", s.handleUpdateTools)
+		r.Post("/tools/update/{id}", s.handleUpdateTool)
+		r.Post("/tools/repair", s.handleRepairTools)
+	})
+
+	return r
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		slog.Error("write json", "error", err)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// requestLogger loga apenas requests lentos (>500ms) ou com status >= 500.
+// Evita o ruído do middleware.Logger padrão que imprime cada request.
+func requestLogger(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// SSE: não loga (stream contínuo)
+		if r.URL.Path == "/events" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		start := time.Now()
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		next.ServeHTTP(ww, r)
+		elapsed := time.Since(start)
+		status := ww.Status()
+		if status >= 500 || elapsed > 500*time.Millisecond {
+			slog.Warn("http request",
+				"method", r.Method,
+				"path", r.URL.Path,
+				"status", status,
+				"duration_ms", elapsed.Milliseconds(),
+			)
+		}
+	})
+}
+
+// crashRecovery captura panics, loga no arquivo crash.log e retorna 500.
+func crashRecovery(dataDir string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() {
+				if rec := recover(); rec != nil {
+					stack := debug.Stack()
+					msg := fmt.Sprintf("[%s] PANIC: %v\n%s\n", time.Now().UTC().Format(time.RFC3339), rec, stack)
+					slog.Error("http panic", "path", r.URL.Path, "panic", rec)
+					if dataDir != "" {
+						logPath := filepath.Join(dataDir, "crash.log")
+						if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); err == nil {
+							_, _ = f.WriteString(msg)
+							f.Close()
+						}
+					}
+					http.Error(w, "internal server error", http.StatusInternalServerError)
+				}
+			}()
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func corsLocal(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:1420")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

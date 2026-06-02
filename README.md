@@ -1,0 +1,525 @@
+<div align="center">
+
+<br/>
+
+```
+ ██████╗ ██████╗ ██████╗ ██╗████████╗
+██╔═══██╗██╔══██╗██╔══██╗██║╚══██╔══╝
+██║   ██║██████╔╝██████╔╝██║   ██║
+██║   ██║██╔══██╗██╔══██╗██║   ██║
+╚██████╔╝██║  ██║██████╔╝██║   ██║
+ ╚═════╝ ╚═╝  ╚═╝╚═════╝ ╚═╝   ╚═╝
+```
+
+### Security Orchestrator
+
+**Authorized offensive-defensive security assessments, fully automated.**
+
+<br/>
+
+[![Version](https://img.shields.io/badge/version-0.1.0-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](https://github.com/DonatoReis/Orbit/releases)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](#installation)
+[![License](https://img.shields.io/badge/license-proprietary-0d0d0d?style=flat-square&labelColor=0d0d0d&color=444)](LICENSE)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-0d0d0d?style=flat-square&labelColor=0d0d0d&color=24c8db)](https://tauri.app)
+[![Go](https://img.shields.io/badge/Go-1.26-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00ADD8)](https://golang.org)
+[![React](https://img.shields.io/badge/React-19-0d0d0d?style=flat-square&labelColor=0d0d0d&color=61dafb)](https://react.dev)
+
+<br/>
+
+</div>
+
+---
+
+## Overview
+
+ORBIT is a **desktop security orchestrator** that chains industry-standard offensive tools into a single coherent pipeline — from passive recon to deep vulnerability scanning — with zero manual glue code.
+
+You pick a target, a scan profile, and ORBIT does the rest: it builds an execution plan, runs each tool in the right order, correlates findings, scores risk, and generates a professional pentest report. All locally, with full control over rate limits and scope.
+
+> **Authorized use only.** ORBIT requires explicit acknowledgment of authorization before executing any active scan. Offensive scanning against targets you don't own or have written permission to test is illegal in most jurisdictions.
+
+---
+
+## Screenshots
+
+<div align="center">
+<table>
+<tr>
+<td align="center"><b>Target Input & Scan Profiles</b></td>
+<td align="center"><b>Execution Plan — Module DAG</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/target.png" width="420" alt="Target Input"/></td>
+<td align="center"><img src="docs/screenshots/plan.png" width="420" alt="Scan Plan"/></td>
+</tr>
+<tr>
+<td align="center"><b>Live Scan Progress</b></td>
+<td align="center"><b>Security Assessment Report</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/progress.png" width="420" alt="Scan Progress"/></td>
+<td align="center"><img src="docs/screenshots/report.png" width="420" alt="Report"/></td>
+</tr>
+</table>
+</div>
+
+---
+
+## Features
+
+### Scan Profiles
+
+| Profile | Intensity | Description |
+|---------|-----------|-------------|
+| `passive` | ◼ Passive | DNS, WHOIS, certificates, Wayback — no active requests |
+| `stealth` | ◼ Passive | Same as passive, lower footprint |
+| `fast` | ◼◼ Safe Active | Quick HTTP probing + port scan |
+| `safe_active` | ◼◼ Safe Active | Full recon without intrusive probes |
+| `standard` | ◼◼◼ Standard | Complete pipeline: recon → crawl → vuln scan |
+| `deep` | ◼◼◼◼ Aggressive | All modules, maximum depth |
+| `aggressive` | ◼◼◼◼ Aggressive | Deep + no rate-limit caps — requires approval |
+
+### Module Pipeline
+
+ORBIT orchestrates **29+ security tools** across 5 stages. Each module declares what it consumes and produces; the planner builds a dependency DAG automatically.
+
+```
+Stage 0 — Passive Recon
+  subfinder · simplerecon · whois · dig · openssl · trufflehog · gitleaks
+
+Stage 1 — Active Probing
+  dnsx · naabu · httpx · waybackurls · paramspider · takeover
+
+Stage 2 — Fingerprinting & Enrichment
+  whatweb · uro · unfurl · testssl · corsy · arjun · sensitive · graphql
+
+Stage 3 — Crawling + URL Validation
+  katana → httpx-validate (anti-soft-404 filter)
+
+Stage 4 — Vulnerability Scanning
+  nuclei · kxss · dalfox · wpscan · ssti · openredirect · verbtamper · jwtaudit
+```
+
+### Anti-Soft-404 Engine
+
+ORBIT ships a three-layer false-positive reduction system for historical URLs:
+
+1. **Stage 1 filter** — `httpx` discards endpoints with soft-404 titles or near-empty bodies before they enter the context
+2. **Stage 3 filter** — `katana` discards non-200 responses and soft-404 bodies from inline crawl results
+3. **`httpx-validate` module** — a dedicated second httpx pass that validates all historical/crawled URLs before attack modules run
+
+### Reporting
+
+Export in 7 formats directly from the UI:
+
+| Format | Use case |
+|--------|----------|
+| **HTML** | Full interactive report with embedded styles |
+| **PDF** | Executive-ready printable version |
+| **JSON** | Machine-readable findings for integrations |
+| **CSV** | Spreadsheet import for tracking |
+| **Markdown** | Git-friendly, diff-able reports |
+| **SARIF** | GitHub Code Scanning / IDE integration |
+| **Evidence ZIP** | Raw request/response evidence bundle |
+
+Both **Technical** and **Executive** report types are supported.
+
+### Other Highlights
+
+- **Auto-updater** — signed update manifests (ed25519), in-app download and install
+- **Confidence scoring** — each finding gets a machine-confidence score before display
+- **Decision log** — every skip/discard decision emitted by the pipeline is recorded and viewable live
+- **Observability layer** — per-module metrics, asset counts, finding rates
+- **Risk scoring** — aggregated CVSS-style risk score (0–10) per scan
+- **Scope policy** — define allowed domains and blocked CIDRs; all modules respect it
+- **Rate limiting** — global and per-profile rate caps prevent accidental DoS
+- **Wildcard DNS detection** — permutation modules become conservative when `*.domain` resolves to anything
+- **Command palette** — keyboard-first navigation (`⌘K` by default)
+- **Focus mode** — fullscreen scan view with minimal chrome
+- **Custom keyboard shortcuts** — fully rebindable via settings
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                     ORBIT Desktop App                    │
+│                                                         │
+│  ┌──────────────┐    IPC/SSE     ┌──────────────────┐  │
+│  │  React 19 UI │◄──────────────►│   Tauri v2 Shell │  │
+│  │  (TypeScript)│                │     (Rust)       │  │
+│  └──────────────┘                └────────┬─────────┘  │
+│                                           │ spawn       │
+└───────────────────────────────────────────┼─────────────┘
+                                            │
+                          ┌─────────────────▼──────────────┐
+                          │         orbit-core (Go)         │
+                          │                                 │
+                          │  HTTP API (chi router)          │
+                          │  ┌─────────────────────────┐   │
+                          │  │        Planner           │   │
+                          │  │  Builds module DAG from  │   │
+                          │  │  target type + profile   │   │
+                          │  └───────────┬─────────────┘   │
+                          │              │                  │
+                          │  ┌───────────▼─────────────┐   │
+                          │  │        Executor          │   │
+                          │  │  Runs stages in order,   │   │
+                          │  │  feeds context between   │   │
+                          │  │  modules via ContextKey  │   │
+                          │  └───────────┬─────────────┘   │
+                          │              │                  │
+                          │  ┌───────────▼─────────────┐   │
+                          │  │  Modules (29+ wrappers)  │   │
+                          │  │  subfinder, httpx,       │   │
+                          │  │  nuclei, katana ...      │   │
+                          │  └───────────┬─────────────┘   │
+                          │              │                  │
+                          │  ┌───────────▼─────────────┐   │
+                          │  │  Risk · Confidence ·     │   │
+                          │  │  Reports · Evidence ·    │   │
+                          │  │  SQLite DB              │   │
+                          │  └─────────────────────────┘   │
+                          └─────────────────────────────────┘
+```
+
+### Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Desktop shell | Tauri v2 (Rust) |
+| Frontend | React 19, TypeScript, Vite 8, Zustand |
+| Backend core | Go 1.26 |
+| HTTP router | chi v5 |
+| Database | SQLite (via `mattn/go-sqlite3`) |
+| IPC | Tauri commands + Server-Sent Events |
+| Updates | Tauri Updater v2 + ed25519 signatures |
+| Build | Cargo + Go toolchain + Vite |
+
+---
+
+## Requirements
+
+### Runtime
+
+| Tool | Required by |
+|------|------------|
+| [subfinder](https://github.com/projectdiscovery/subfinder) | Subdomain discovery |
+| [dnsx](https://github.com/projectdiscovery/dnsx) | DNS resolution & probing |
+| [httpx](https://github.com/projectdiscovery/httpx) | Web probing & validation |
+| [naabu](https://github.com/projectdiscovery/naabu) | Port scanning |
+| [nuclei](https://github.com/projectdiscovery/nuclei) | Vulnerability detection |
+| [katana](https://github.com/projectdiscovery/katana) | Web crawling |
+| [waybackurls](https://github.com/tomnomnom/waybackurls) | Historical URL discovery |
+| [dalfox](https://github.com/hahwul/dalfox) | XSS scanning |
+| [kxss](https://github.com/tomnomnom/hacks/tree/master/kxss) | Reflected XSS detection |
+| [wpscan](https://github.com/wpscanteam/wpscan) | WordPress audit |
+| [testssl.sh](https://github.com/drwetter/testssl.sh) | TLS audit |
+| [whatweb](https://github.com/urbanadventurer/WhatWeb) | Web fingerprinting |
+| [trufflehog](https://github.com/trufflesecurity/trufflehog) | Secret detection |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | Git secret scanning |
+| [corsy](https://github.com/s0md3v/Corsy) | CORS misconfiguration |
+| [arjun](https://github.com/s0md3v/Arjun) | HTTP parameter discovery |
+| [uro](https://github.com/s0md3v/uro) | URL deduplication |
+| [unfurl](https://github.com/tomnomnom/unfurl) | URL parsing |
+| [simplerecon](https://github.com/storenth/simplerecon) | Recon framework |
+| [paramspider](https://github.com/devanshbatham/ParamSpider) | Parameter discovery |
+
+ORBIT's **Tools** screen shows which tools are installed and lets you install missing ones with one click.
+
+### Build Dependencies
+
+- [Go 1.22+](https://golang.org/dl/)
+- [Node.js 20+](https://nodejs.org)
+- [Rust + Cargo](https://rustup.rs/) (stable)
+- [Tauri CLI v2](https://tauri.app/start/prerequisites/) (`npm install -g @tauri-apps/cli`)
+
+---
+
+## Installation
+
+### Download (Recommended)
+
+Pre-built installers are available on the [Releases](https://github.com/DonatoReis/Orbit/releases) page.
+
+| Platform | File |
+|----------|------|
+| macOS (Apple Silicon) | `ORBIT_0.x.x_aarch64.dmg` |
+| macOS (Intel) | `ORBIT_0.x.x_x64.dmg` |
+| Linux (x86_64) | `orbit_0.x.x_amd64.AppImage` |
+
+### Build from Source
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/DonatoReis/Orbit.git
+cd Orbit
+
+# 2. Install Node.js dependencies
+npm install
+
+# 3. Build the Go core binary
+npm run core:build          # macOS Apple Silicon
+npm run core:build:linux    # Linux x86_64
+
+# 4. Build and package the desktop app
+npm run tauri build
+
+# The installer will be at: src-tauri/target/release/bundle/
+```
+
+### Development Mode
+
+```bash
+# Build core + start Tauri dev with hot-reload
+npm run dev:full
+
+# Or separately:
+npm run core:build          # build Go binary once
+npm run tauri dev            # start Tauri dev server
+```
+
+---
+
+## Updates
+
+ORBIT ships a signed auto-updater. When a new version is available, a notification appears in the app — click **Install Update** and ORBIT restarts with the new version.
+
+Updates are signed with **ed25519** keys. The public key is embedded at build time; the binary refuses to apply any update that fails signature verification.
+
+### Update Server
+
+The update endpoint follows the Tauri Updater v2 manifest format:
+
+```
+GET /updates/{target}/{arch}/{current_version}
+
+Response (JSON):
+{
+  "version": "0.2.0",
+  "notes": "Release notes...",
+  "pub_date": "2026-06-15T00:00:00Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "url": "https://releases.example.com/orbit/ORBIT.app.tar.gz",
+      "signature": "<base64-minisign-signature>"
+    }
+  }
+}
+```
+
+### Generating a Signed Release
+
+```bash
+# 1. Generate release notes
+npm run release:notes
+
+# 2. Generate and sign the update manifest
+npm run release:update-manifest
+
+# 3. Tag and push
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+---
+
+## Project Structure
+
+```
+orbit/
+├── src/                          # React frontend
+│   ├── screens/                  # Main app screens
+│   │   ├── TargetInput.tsx       # Target + profile selection
+│   │   ├── ScanPlan.tsx          # Module DAG visualization
+│   │   ├── ScanProgress.tsx      # Live scan monitoring
+│   │   ├── Findings.tsx          # Finding triage & review
+│   │   ├── Report.tsx            # Security assessment report
+│   │   ├── Tools.tsx             # Tool installation manager
+│   │   └── RecentScans.tsx       # Scan history
+│   ├── components/orbit/         # Shared UI components
+│   ├── store/                    # Zustand state (scan, settings)
+│   ├── hooks/                    # useScan, ...
+│   ├── lib/
+│   │   ├── tauri.ts              # Typed Tauri IPC bridge
+│   │   └── shortcuts.ts          # Keyboard shortcut engine
+│   └── App.tsx                   # Root with routing
+│
+├── orbit-core/                   # Go security engine
+│   ├── cmd/orbit-core/           # CLI entrypoint
+│   └── internal/
+│       ├── modules/              # 29+ tool wrappers
+│       │   ├── module.go         # Module interface + registry
+│       │   ├── soft404.go        # Anti-soft-404 helpers
+│       │   ├── httpx.go          # Web probing module
+│       │   ├── httpx_validate.go # Post-crawl URL validation
+│       │   ├── katana.go         # Web crawler
+│       │   ├── nuclei.go         # Vuln scanner
+│       │   └── ...               # All other modules
+│       ├── planner/              # DAG planner
+│       ├── executor/             # Stage executor + rate limiting
+│       ├── api/                  # HTTP API handlers (chi)
+│       ├── db/                   # SQLite persistence
+│       ├── risk/                 # Risk scoring engine
+│       ├── confidence/           # Finding confidence scoring
+│       ├── metrics/              # Per-module observability
+│       ├── reports/              # HTML/PDF/SARIF generation
+│       ├── evidence/             # Request/response capture
+│       ├── classifier/           # Finding dedup & classification
+│       ├── updater/              # ed25519 update verification
+│       └── tools/                # Tool detection utilities
+│
+├── src-tauri/                    # Tauri shell (Rust)
+│   ├── src/                      # Tauri commands + IPC
+│   └── tauri.conf.json           # App configuration
+│
+├── scripts/                      # Dev + release scripts
+│   ├── e2e-main-flow.mjs         # End-to-end tests
+│   ├── ui-contracts.mjs          # UI contract tests
+│   ├── smoke-tauri.mjs           # Smoke tests
+│   ├── release-notes.mjs         # Release note generator
+│   └── update-manifest.mjs       # Signed manifest generator
+│
+└── release-notes/                # Changelogs by version
+    ├── ORBIT-0.1.0.md
+    └── latest.json
+```
+
+---
+
+## Development
+
+### Running Tests
+
+```bash
+# Go unit tests (36+ tests)
+npm run core:test
+
+# TypeScript type checking
+npm run typecheck
+
+# UI contract tests
+npm run test:ui
+
+# End-to-end flow tests
+npm run test:e2e
+
+# Smoke tests (requires built binary)
+npm run test:smoke
+```
+
+### Adding a New Module
+
+1. Create `orbit-core/internal/modules/mymodule.go`:
+
+```go
+package modules
+
+type MyModule struct{}
+
+func (m *MyModule) ID() string           { return "web.mymodule" }
+func (m *MyModule) Name() string         { return "mymodule" }
+func (m *MyModule) BinaryName() string   { return "mymodule" }
+func (m *MyModule) Intensity() Intensity { return IntensityStandard }
+
+func (m *MyModule) Preconditions() []ContextKey { return []ContextKey{KeyWebEndpoints} }
+func (m *MyModule) Produces() []ContextKey      { return []ContextKey{KeyFindings} }
+
+func (m *MyModule) BuildCommand(ctx *ScanContext) (*Command, error) { ... }
+func (m *MyModule) ParseLine(line string) (*Output, error)          { ... }
+func (m *MyModule) OnComplete(ctx *ScanContext, outputs []Output) []Output { return nil }
+```
+
+2. Register in `allModules()` in `module.go`
+3. Add to relevant `relevantModuleIDs` switch cases in `module.go`
+4. Assign a stage in `stageAssignment` in `planner/planner.go`
+5. Add a category label in `stageCategory` in `planner/planner.go`
+
+### Context Key Flow
+
+Modules communicate through typed context keys. The executor feeds each module's output into the shared `ScanContext`, making it available to downstream modules via `Preconditions()`.
+
+```
+KeySubdomains  →  httpx         →  KeyWebEndpoints
+KeyWebEndpoints →  katana        →  KeyURLs
+KeyURLs         →  httpx_validate →  KeyWebEndpoints (validated)
+KeyWebEndpoints →  nuclei        →  KeyFindings
+```
+
+---
+
+## Changelog
+
+### v0.1.0 — 2026-06-01
+
+**Initial release.**
+
+- Full scan pipeline: passive recon → active probing → fingerprinting → crawling → vuln scanning
+- 29 security modules integrated
+- Anti-soft-404 three-layer false-positive reduction
+- HTML, PDF, JSON, CSV, Markdown, SARIF, Evidence ZIP export
+- Technical and Executive report types
+- Risk scoring, confidence scoring, decision log, observability metrics
+- Auto-updater with ed25519 signature verification
+- Tool installation manager
+- Command palette, Focus mode, custom shortcuts
+- Scan Plan with draggable DAG visualization
+- Recent scans history with snapshot restore
+
+See [release-notes/ORBIT-0.1.0.md](release-notes/ORBIT-0.1.0.md) for full details.
+
+---
+
+## Security
+
+ORBIT is a security tool — its own security matters.
+
+- **Scope enforcement**: all modules check `ScopePolicy` before sending requests; out-of-scope targets are blocked at the executor level
+- **Update signing**: every update artifact is verified against an embedded ed25519 public key; tampered or unsigned updates are rejected
+- **No telemetry**: ORBIT does not send any scan data, findings, or usage metrics to external servers
+- **Local-first**: all data is stored in a local SQLite database; nothing leaves your machine unless you explicitly export
+
+To report a vulnerability, open a [GitHub Security Advisory](https://github.com/DonatoReis/Orbit/security/advisories/new) — do not open a public issue.
+
+---
+
+## Contributing
+
+Pull requests are welcome. For significant changes, open an issue first to discuss the approach.
+
+### Guidelines
+
+- Keep modules self-contained: one Go file per tool wrapper
+- Every new module needs at least one test in `_test.go`
+- Run `npm run typecheck` and `npm run core:test` before submitting
+- Follow the existing code style — no external formatters required
+- Commit messages: imperative mood, present tense (`Add katana timeout option`)
+
+### Local Setup
+
+```bash
+git clone https://github.com/DonatoReis/Orbit.git
+cd Orbit
+npm install
+npm run core:build
+npm run tauri dev
+```
+
+---
+
+## License
+
+ORBIT is proprietary software. See [LICENSE](LICENSE) for terms.
+
+The bundled security tools (subfinder, nuclei, katana, etc.) are subject to their own respective licenses.
+
+---
+
+<div align="center">
+
+Built for authorized security professionals.
+
+**[Releases](https://github.com/DonatoReis/Orbit/releases) · [Issues](https://github.com/DonatoReis/Orbit/issues) · [Security](https://github.com/DonatoReis/Orbit/security)**
+
+</div>

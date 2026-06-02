@@ -1,0 +1,433 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { DotCircle } from '../components/orbit/DotCircle'
+import { useVisualEffectsEnabled } from '../hooks/useVisualEffectsEnabled'
+import type { RecentScan } from '../store/recentScans'
+import type { ScanProfile } from '../lib/tauri'
+
+interface TargetInputProps {
+  onAnalyze: (target: string, profile: string, authorizationNote: string) => void | Promise<void>
+  coreOnline: boolean
+  recentScans?: RecentScan[]
+  prefill?: { target: string; profile: ScanProfile; nonce: number } | null
+}
+
+const PROFILES = [
+  { id: 'passive',     label: 'PASSIVE',    desc: 'OSINT only' },
+  { id: 'stealth',     label: 'STEALTH',    desc: '1 req/s' },
+  { id: 'fast',        label: 'FAST',       desc: 'quick safe' },
+  { id: 'safe_active', label: 'SAFE',       desc: '2 req/s' },
+  { id: 'standard',   label: 'STANDARD',   desc: '10 req/s' },
+  { id: 'deep',        label: 'DEEP',       desc: 'full audit' },
+  { id: 'aggressive', label: 'AGGRESSIVE',  desc: '50 req/s' },
+]
+
+const TARGET_TYPES = ['DOMAIN', 'IP', 'CIDR', 'REPOSITORY']
+
+// Logo: triângulos aninhados inspirados nas referências
+function OrbitLogo() {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+      <svg width="56" height="56" viewBox="0 0 56 56">
+        {/* triângulo externo */}
+        <polygon
+          points="28,4 52,48 4,48"
+          fill="none"
+          stroke="var(--accent-orange)"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        {/* triângulo interno invertido */}
+        <polygon
+          points="28,46 10,18 46,18"
+          fill="none"
+          stroke="var(--accent-orange)"
+          strokeWidth="1"
+          strokeLinejoin="round"
+          opacity={0.6}
+        />
+        {/* triângulo pequeno no centro */}
+        <polygon
+          points="28,24 36,38 20,38"
+          fill="none"
+          stroke="var(--accent-teal)"
+          strokeWidth="1"
+          strokeLinejoin="round"
+          opacity={0.8}
+        />
+        {/* ponto central */}
+        <circle cx="28" cy="28" r="2" fill="var(--accent-orange)" opacity={0.9} />
+      </svg>
+
+      <div style={{ textAlign: 'center', lineHeight: 1 }}>
+        <div style={{
+          fontSize: 22, fontWeight: 600, letterSpacing: '0.35em',
+          color: 'var(--text-primary)', textTransform: 'uppercase',
+        }}>
+          ORBIT
+        </div>
+        <div style={{
+          fontSize: 9, fontWeight: 300, letterSpacing: '0.25em',
+          color: 'var(--text-secondary)', marginTop: 4, textTransform: 'uppercase',
+        }}>
+          Security Orchestrator
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }: TargetInputProps) {
+  const visualEffectsEnabled = useVisualEffectsEnabled()
+  const [target, setTarget] = useState('')
+  const [profile, setProfile] = useState('standard')
+  const [authNote, setAuthNote] = useState('')
+  const [focused, setFocused] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  const [dots, setDots] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const canAnalyze = coreOnline && !!target.trim() && !scanning
+
+  useEffect(() => {
+    if (!prefill) return
+    setTarget(prefill.target)
+    setProfile(prefill.profile)
+    inputRef.current?.focus()
+  }, [prefill?.nonce])
+
+  // animação "ANALYZING..."
+  useEffect(() => {
+    if (!scanning || !visualEffectsEnabled) return
+    const id = setInterval(() => {
+      setDots(d => d.length >= 3 ? '' : d + '.')
+    }, 400)
+    return () => clearInterval(id)
+  }, [visualEffectsEnabled, scanning])
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!canAnalyze) return
+    setScanning(true)
+    try {
+      await onAnalyze(target.trim(), profile, authNote.trim())
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  return (
+    <div
+      className="dot-grid"
+      style={{
+        flex: 1, display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center',
+        background: 'var(--app-bg-base, var(--bg-base))',
+        position: 'relative', overflow: 'hidden',
+      }}
+    >
+      {/* linha decorativa horizontal */}
+      <div style={{
+        position: 'absolute', top: '25%', left: 0, right: 0,
+        height: 1, background: 'linear-gradient(90deg, transparent, var(--border), transparent)', opacity: 0.55,
+      }} />
+      <div style={{
+        position: 'absolute', bottom: '25%', left: 0, right: 0,
+        height: 1, background: 'linear-gradient(90deg, transparent, var(--border), transparent)', opacity: 0.55,
+      }} />
+
+      {/* scanning overlay */}
+      {scanning && (
+        <div role="status" aria-live="polite" style={{
+          position: 'absolute', inset: 0, zIndex: 10,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: 'color-mix(in srgb, var(--app-bg-base, var(--bg-base)) 82%, transparent)',
+          backdropFilter: 'blur(2px)',
+        }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24 }}>
+            <DotCircle size={100} color="var(--accent-teal)" dotCount={32} />
+            <div style={{
+              fontSize: 11, letterSpacing: '0.3em', color: 'var(--accent-teal)',
+              textTransform: 'uppercase',
+            }}>
+              ANALYZING{dots}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div style={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center',
+        gap: 36, width: '100%', maxWidth: 560, padding: '0 24px',
+        animation: 'fade-in-up 0.5s ease-out',
+      }}>
+        <OrbitLogo />
+
+        <form
+          onSubmit={handleSubmit}
+          aria-busy={scanning}
+          style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
+          {/* input principal */}
+          <div style={{
+            position: 'relative',
+            borderRadius: 100, overflow: 'hidden',
+            border: `1px solid ${focused ? 'var(--border-active)' : 'var(--border)'}`,
+            background: 'var(--app-bg-elevated, var(--bg-elevated))',
+            transition: 'border-color 0.2s, box-shadow 0.2s',
+            boxShadow: focused ? '0 0 0 1px rgba(0,200,204,0.15), inset 0 0 20px rgba(0,200,204,0.03)' : 'none',
+          }}>
+            {/* ícone crosshair */}
+            <div style={{
+              position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)',
+              color: focused ? 'var(--accent-teal)' : 'var(--text-muted)',
+              transition: 'color 0.2s',
+            }}>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1"/>
+                <circle cx="7" cy="7" r="1.5" fill="currentColor"/>
+                <line x1="7" y1="0" x2="7" y2="3" stroke="currentColor" strokeWidth="1"/>
+                <line x1="7" y1="11" x2="7" y2="14" stroke="currentColor" strokeWidth="1"/>
+                <line x1="0" y1="7" x2="3" y2="7" stroke="currentColor" strokeWidth="1"/>
+                <line x1="11" y1="7" x2="14" y2="7" stroke="currentColor" strokeWidth="1"/>
+              </svg>
+            </div>
+
+            <input
+              ref={inputRef}
+              type="text"
+              aria-label="Authorized target"
+              value={target}
+              onChange={e => setTarget(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              placeholder="target autorizado..."
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              style={{
+                width: '100%', padding: '14px 20px 14px 44px',
+                background: 'transparent', border: 'none', outline: 'none',
+                fontFamily: 'inherit', fontSize: 13, fontWeight: 400,
+                color: 'var(--text-primary)',
+              }}
+            />
+
+            {target && (
+              <button
+                type="button"
+                aria-label="Clear target"
+                title="Clear target"
+                onClick={() => setTarget('')}
+                style={{
+                  position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+                  background: 'none', border: 'none', cursor: 'pointer',
+                  color: 'var(--text-muted)', fontSize: 14, lineHeight: 1,
+                  padding: 4,
+                }}
+              >✕</button>
+            )}
+          </div>
+
+          {/* tipos aceitos */}
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+            {TARGET_TYPES.map(t => (
+              <span key={t} style={{
+                padding: '4px 12px', borderRadius: 100,
+                background: 'var(--app-bg-muted, var(--bg-muted))',
+                border: '1px solid var(--border)',
+                fontSize: 9, letterSpacing: '0.15em',
+                color: 'var(--text-secondary)',
+                textTransform: 'uppercase',
+              }}>
+                {t}
+              </span>
+            ))}
+          </div>
+
+          {/* seleção de perfil */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
+            gap: 6,
+          }}>
+            {PROFILES.map(p => (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={profile === p.id}
+                title={`${p.label} · ${p.desc}`}
+                onClick={() => setProfile(p.id)}
+                style={{
+                  padding: '8px 6px', borderRadius: 6,
+                  border: `1px solid ${profile === p.id ? 'var(--accent-orange)' : 'var(--border)'}`,
+                  background: profile === p.id ? 'rgba(230,92,0,0.1)' : 'var(--app-bg-elevated, var(--bg-elevated))',
+                  cursor: 'pointer', transition: 'all 0.15s',
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
+                }}
+              >
+                <span style={{
+                  fontSize: 9, letterSpacing: '0.12em', fontWeight: 500,
+                  color: profile === p.id ? 'var(--accent-orange)' : 'var(--text-secondary)',
+                  textTransform: 'uppercase',
+                }}>{p.label}</span>
+                <span style={{ fontSize: 8, color: 'var(--text-muted)' }}>{p.desc}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* nota de autorização */}
+          <input
+            type="text"
+            aria-label="Authorization note"
+            value={authNote}
+            onChange={e => setAuthNote(e.target.value)}
+            placeholder="nota de autorização  ·  ex: domínio próprio"
+            disabled={scanning}
+            style={{
+              width: '100%', padding: '10px 16px',
+              background: 'var(--app-bg-elevated, var(--bg-elevated))',
+              border: '1px solid var(--border)',
+              borderRadius: 6, outline: 'none',
+              fontFamily: 'inherit', fontSize: 11,
+              color: 'var(--text-secondary)',
+            }}
+          />
+
+          {/* botão analyze */}
+          <button
+            type="submit"
+            disabled={!canAnalyze}
+            className={canAnalyze ? 'analyze-btn' : ''}
+            style={{
+              padding: '13px 32px', borderRadius: 100,
+              background: canAnalyze
+                ? 'var(--accent-orange)'
+                : 'var(--app-bg-muted, var(--bg-muted))',
+              border: 'none', cursor: canAnalyze ? 'pointer' : 'not-allowed',
+              fontFamily: 'inherit', fontSize: 11, fontWeight: 500,
+              letterSpacing: '0.25em', textTransform: 'uppercase',
+              color: canAnalyze ? '#fff' : 'var(--text-muted)',
+              transition: 'background 0.2s, box-shadow 0.2s',
+            }}
+          >
+            {scanning ? `ANALYZING${dots}` : coreOnline ? 'ANALYZE TARGET' : 'CORE OFFLINE'}
+          </button>
+        </form>
+
+        {recentScans.length > 0 && (
+          <div style={{
+            width: '100%',
+            borderTop: '1px solid var(--border)',
+            paddingTop: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              fontSize: 8,
+              letterSpacing: '0.18em',
+              color: 'var(--text-muted)',
+              textTransform: 'uppercase',
+            }}>
+              <span>Recent scans</span>
+              <span>{recentScans.length} targets</span>
+            </div>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+              gap: 8,
+            }}>
+              {recentScans.slice(0, 4).map(scan => (
+                <button
+                  key={scan.scanId}
+                  type="button"
+                  title={`${scan.target} · ${scan.status}`}
+                  onClick={() => {
+                    setTarget(scan.target)
+                    setProfile(scan.profile)
+                    inputRef.current?.focus()
+                  }}
+                  style={{
+                    minWidth: 0,
+                    minHeight: 58,
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--app-bg-elevated, var(--bg-elevated))',
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    padding: '10px 11px',
+                    textAlign: 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 5,
+                  }}
+                >
+                  <span style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    color: 'var(--text-primary)',
+                    fontSize: 9.5,
+                  }}>
+                    {scan.target}
+                  </span>
+                  <span style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    color: 'var(--text-muted)',
+                    fontSize: 7.5,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                  }}>
+                    <span>{scan.profile}</span>
+                    <span>{scan.findingsCount} findings</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* rodapé */}
+        <div style={{
+          fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.1em',
+          textAlign: 'center',
+        }}>
+          use apenas em targets autorizados · orbit v0.1.0
+        </div>
+      </div>
+
+      {/* status core — canto inferior direito */}
+      <div style={{
+        position: 'absolute', bottom: 20, right: 20,
+        display: 'flex', alignItems: 'center', gap: 8,
+        padding: '6px 14px', borderRadius: 100,
+        border: `1px solid ${coreOnline ? 'rgba(0,200,204,0.3)' : 'rgba(230,92,0,0.3)'}`,
+        background: coreOnline ? 'rgba(0,200,204,0.05)' : undefined,
+        ...(coreOnline ? {} : {
+          backgroundImage: 'repeating-linear-gradient(-45deg, transparent, transparent 6px, rgba(230,92,0,0.1) 6px, rgba(230,92,0,0.1) 12px)',
+        }),
+      }}>
+        <div style={{
+          width: 6, height: 6, borderRadius: '50%',
+          background: coreOnline ? 'var(--accent-teal)' : 'var(--accent-orange)',
+          boxShadow: coreOnline ? '0 0 6px var(--accent-teal)' : '0 0 6px var(--accent-orange)',
+          flexShrink: 0,
+          animation: coreOnline ? 'pulse-dot 2s ease-in-out infinite' : 'pulse-orange 1.5s ease-in-out infinite',
+        }} />
+        <span style={{
+          fontSize: 9, letterSpacing: '0.15em',
+          color: coreOnline ? 'var(--accent-teal)' : 'var(--accent-orange)',
+          textTransform: 'uppercase', fontWeight: 500,
+        }}>
+          CORE {coreOnline ? 'ONLINE' : 'OFFLINE'}
+        </span>
+      </div>
+    </div>
+  )
+}

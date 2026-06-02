@@ -1,0 +1,52 @@
+{
+  "name": "orbit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "lint": "npm run typecheck",
+    "check": "npm run typecheck && eslint .",
+    "format:check": "node scripts/check-format.mjs",
+    "test:e2e": "node scripts/e2e-main-flow.mjs",
+    "test:ui": "node scripts/ui-contracts.mjs",
+    "test:smoke": "node scripts/smoke-tauri.mjs",
+    "release:notes": "node scripts/release-notes.mjs",
+    "release:update-manifest": "node scripts/update-manifest.mjs",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "core:build": "cd orbit-core && go build -o ../src-tauri/binaries/orbit-core-aarch64-apple-darwin ./cmd/orbit-core",
+    "core:build:linux": "cd orbit-core && GOOS=linux GOARCH=amd64 go build -o ../src-tauri/binaries/orbit-core-x86_64-unknown-linux-gnu ./cmd/orbit-core",
+    "core:test": "cd orbit-core && go test ./...",
+    "dev:full": "concurrently \"npm run core:build\" \"npm run tauri dev\""
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.11.0",
+    "@tauri-apps/plugin-store": "^2.4.3",
+    "@tauri-apps/plugin-updater": "^2.9.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zustand": "^5.0.5"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@rolldown/plugin-babel": "^0.2.3",
+    "@tailwindcss/vite": "^4.3.0",
+    "@tauri-apps/cli": "^2.11.2",
+    "@types/babel__core": "^7.20.5",
+    "@types/node": "^25.9.1",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^6.0.2",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "concurrently": "^9.1.2",
+    "esbuild": "^0.28.0",
+    "eslint": "^10.4.1",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.60.1",
+    "vite": "^8.0.0"
+  }
+}

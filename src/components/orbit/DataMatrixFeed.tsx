@@ -1,0 +1,697 @@
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDocumentVisible } from '../../hooks/useDocumentVisible'
+
+interface MatrixEvent {
+  module_id: string
+  preview: string
+  ts: number
+}
+
+interface DataCell {
+  id: number
+  value: string
+  highlight: boolean
+  type: 'normal' | 'alert' | 'finding' | 'dim'
+  tooltip?: string
+}
+
+interface MatrixRow {
+  id: string
+  cells: DataCell[]
+  timestamp: string
+  module: string
+  preview: string
+}
+
+interface DataMatrixFeedProps {
+  events: MatrixEvent[]
+  active: boolean
+}
+
+const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*'
+const COLS = 18
+const MAX_ROWS = 1500
+const ANIMATED_ROWS = 36
+const ROW_HEIGHT = 19
+const ROW_OVERSCAN = 10
+
+function randomChar() {
+  return CHARS[Math.floor(Math.random() * CHARS.length)] ?? 'X'
+}
+
+function seedFromString(value: string) {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function mulberry32(seed: number) {
+  return () => {
+    let t = seed += 0x6D2B79F5
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function seededRandom(seed: string, salt: number) {
+  return mulberry32(seedFromString(`${seed}:${salt}`))()
+}
+
+function shuffledRevealSlots(rowId: string) {
+  const order = Array.from({ length: COLS }, (_, i) => i)
+  const rand = mulberry32(seedFromString(rowId))
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    const current = order[i]
+    const swap = order[j]
+    if (current == null || swap == null) continue
+    order[i] = swap
+    order[j] = current
+  }
+
+  const slots = Array.from({ length: COLS }, () => 0)
+  order.forEach((colIdx, slot) => {
+    slots[colIdx] = slot
+  })
+  return slots
+}
+
+function stableCipher(rowId: string, colIdx: number) {
+  let hash = colIdx * 17
+  for (let i = 0; i < rowId.length; i++) {
+    hash = (hash + rowId.charCodeAt(i) * (i + 3)) % CHARS.length
+  }
+  return CHARS[hash % CHARS.length]
+}
+
+function eventKey(event: MatrixEvent) {
+  return `${event.ts}:${event.module_id}:${event.preview}`
+}
+
+function formatMatrixTime(ts: number) {
+  if (!Number.isFinite(ts)) return '--:--:--'
+  return new Date(ts).toLocaleTimeString('pt-BR', { hour12: false })
+}
+
+function encodedPayload(value: string) {
+  const cleaned = value
+    .replace(/^https?:\/\//i, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9@#$%&*]/g, '')
+
+  if (cleaned.length > 0) return cleaned
+  return Array.from({ length: COLS }).map(randomChar).join('')
+}
+
+function makeMatrixRow(event: MatrixEvent): MatrixRow {
+  const value = event.preview || 'SIGNAL'
+  const lower = value.toLowerCase()
+  const isAlert = value.includes('[critical]') || value.includes('[CRITICAL]') || lower.includes('vuln')
+  const isFinding = value.startsWith('[') || lower.includes('finding')
+  const encoded = encodedPayload(value)
+
+  const cells: DataCell[] = Array.from({ length: COLS }).map((_, i) => {
+    const type: DataCell['type'] = isAlert
+      ? 'alert'
+      : isFinding
+        ? 'finding'
+        : i >= encoded.length
+          ? 'dim'
+          : 'normal'
+
+    return {
+      id: i,
+      value: encoded[i % encoded.length] ?? randomChar(),
+      highlight: isAlert || isFinding,
+      type,
+      ...(i === 0 ? { tooltip: value } : {}),
+    }
+  })
+
+  return {
+    id: eventKey(event),
+    cells,
+    timestamp: formatMatrixTime(event.ts),
+    module: event.module_id.split('.').pop()?.toUpperCase().slice(0, 10) ?? 'SYS',
+    preview: value,
+  }
+}
+
+const CELL_COLORS: Record<DataCell['type'], string> = {
+  normal:  'rgba(0,200,204,0.48)',
+  alert:   'var(--critical)',
+  finding: 'var(--accent-orange)',
+  dim:     'rgba(0,200,204,0.12)',
+}
+
+const HIGHLIGHT_COLORS: Record<DataCell['type'], string> = {
+  normal:  'rgba(0,200,204,0.9)',
+  alert:   'var(--critical)',
+  finding: 'var(--accent-orange)',
+  dim:     'rgba(0,200,204,0.25)',
+}
+
+const MatrixLine = React.memo(function MatrixLine({ row, active, paused, animate, cipherTick }: {
+  row: MatrixRow
+  active: boolean
+  paused: boolean
+  animate: boolean
+  cipherTick: number
+}) {
+  const revealSlots = useMemo(() => shuffledRevealSlots(row.id), [row.id])
+  const [progress, setProgress] = useState(() => animate ? 0 : COLS)
+
+  useEffect(() => {
+    setProgress(animate ? 0 : COLS)
+  }, [animate, row.id])
+
+  useEffect(() => {
+    if (!animate || paused || progress >= COLS) return
+    const delay = Math.round((active ? 70 : 130) + seededRandom(row.id, progress) * 120)
+    const reveal = window.setTimeout(() => {
+      setProgress(v => Math.min(COLS, v + 1))
+    }, delay)
+    return () => window.clearTimeout(reveal)
+  }, [active, animate, paused, progress, row.id])
+
+  return (
+    <div
+      className="animate-fade-in-up"
+      style={{
+        padding: '2.5px 16px',
+        display: 'grid',
+        gridTemplateColumns: `64px 72px repeat(${COLS}, 1fr)`,
+        gap: 2,
+        alignItems: 'center',
+        background: row.cells.some(c => c.type === 'alert')
+          ? 'rgba(255,59,48,0.04)'
+          : row.cells.some(c => c.type === 'finding')
+            ? 'rgba(230,92,0,0.04)'
+            : 'transparent',
+        borderLeft: row.cells.some(c => c.type === 'alert')
+          ? '2px solid rgba(255,59,48,0.5)'
+          : row.cells.some(c => c.type === 'finding')
+            ? '2px solid rgba(230,92,0,0.4)'
+            : '2px solid transparent',
+      }}
+    >
+      <span style={{ fontSize: 7.5, color: 'rgba(0,200,204,0.3)', fontVariantNumeric: 'tabular-nums' }}>
+        {row.timestamp}
+      </span>
+      <span
+        title={row.preview}
+        style={{
+          fontSize: 7, color: 'rgba(0,200,204,0.5)',
+          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          letterSpacing: '0.05em',
+        }}
+      >
+        {row.module}
+      </span>
+
+      {row.cells.map((cell, colIdx) => {
+        const revealSlot = revealSlots[colIdx] ?? colIdx
+        const isRevealed = !animate || revealSlot < progress
+        const isCursor = animate && !isRevealed && revealSlot === progress
+        const isNearCursor = animate && !isRevealed && revealSlot - progress <= 3 && revealSlot - progress >= 0
+        const color = cell.highlight
+          ? HIGHLIGHT_COLORS[cell.type]
+          : CELL_COLORS[cell.type]
+        const shouldFlicker = isCursor || (isNearCursor && seededRandom(row.id, colIdx + cipherTick) > 0.45)
+        const displayedValue = isRevealed
+          ? cell.value
+          : shouldFlicker
+            ? CHARS[Math.floor(seededRandom(row.id, colIdx * 97 + cipherTick) * CHARS.length) % CHARS.length]
+            : stableCipher(row.id, colIdx)
+
+        return (
+          <span
+            key={cell.id}
+            title={cell.tooltip}
+            style={{
+              fontSize: 8, textAlign: 'center',
+              color: isCursor
+                ? 'var(--text-primary)'
+                : isRevealed
+                  ? color
+                  : 'rgba(0,200,204,0.12)',
+              background: cell.highlight && isRevealed
+                ? cell.type === 'alert'
+                  ? 'rgba(255,59,48,0.18)'
+                  : cell.type === 'finding'
+                    ? 'rgba(230,92,0,0.18)'
+                    : 'rgba(0,200,204,0.08)'
+                : isCursor ? 'var(--app-bg-elevated, var(--bg-elevated))' : 'transparent',
+              borderRadius: 1,
+              transition: 'color 0.16s, background 0.16s',
+              cursor: cell.tooltip ? 'help' : 'default',
+              fontWeight: cell.highlight && isRevealed ? 700 : 400,
+              letterSpacing: 0,
+              lineHeight: '14px',
+            }}
+          >
+            {displayedValue}
+          </span>
+        )
+      })}
+    </div>
+  )
+})
+
+export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
+  const documentVisible = useDocumentVisible()
+  const [rows, setRows] = useState<MatrixRow[]>([])
+  const [follow, setFollow] = useState(true)
+  const [paused, setPaused] = useState(false)
+  const [query, setQuery] = useState('')
+  const [moduleFilter, setModuleFilter] = useState('all')
+  const [kindFilter, setKindFilter] = useState<'all' | 'normal' | 'finding' | 'alert'>('all')
+  const [cipherTick, setCipherTick] = useState(0)
+  const deferredQuery = useDeferredValue(query)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const seenEvents = useRef<Set<string>>(new Set())
+  const queueRef = useRef<MatrixRow[]>([])
+  const drainTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const scrollFrameRef = useRef<number | null>(null)
+  const pausedRef = useRef(false)
+  const autoScrollRef = useRef(false)
+  const [viewport, setViewport] = useState({ scrollTop: 0, height: 320 })
+
+  useEffect(() => {
+    pausedRef.current = paused
+  }, [paused])
+
+  useEffect(() => {
+    if (!active || paused || !documentVisible) return
+    const id = setInterval(() => {
+      setCipherTick(t => (t + 1) % 10_000)
+    }, 170)
+    return () => clearInterval(id)
+  }, [active, paused, documentVisible])
+
+  const clearDrainTimer = useCallback(() => {
+    if (!drainTimer.current) return
+    clearInterval(drainTimer.current)
+    drainTimer.current = null
+  }, [])
+
+  const startDrainTimer = useCallback(() => {
+    if (drainTimer.current != null || !documentVisible) return
+    drainTimer.current = setInterval(() => {
+      if (pausedRef.current) return
+      const next = queueRef.current.shift()
+      if (!next) {
+        clearDrainTimer()
+        return
+      }
+      setRows(prev => [...prev, next].slice(-MAX_ROWS))
+    }, active ? 145 : 70)
+  }, [active, clearDrainTimer, documentVisible])
+
+  const standbyRows = useMemo<MatrixRow[]>(() => (
+    Array.from({ length: 10 }).map((_, i) => ({
+      id: `standby-${i}`,
+      cells: Array.from({ length: COLS }).map((_, j) => ({
+        id: j,
+        value: randomChar(),
+        highlight: false,
+        type: 'dim' as const,
+      })),
+      timestamp: '--:--:--',
+      module: 'STANDBY',
+      preview: 'Waiting for discovery events',
+    }))
+  ), [])
+
+  useEffect(() => {
+    const incoming = events
+      .slice()
+      .sort((a, b) => a.ts - b.ts)
+      .map(makeMatrixRow)
+      .filter(row => {
+        if (seenEvents.current.has(row.id)) return false
+        seenEvents.current.add(row.id)
+        return true
+      })
+
+    if (incoming.length === 0) return
+    queueRef.current.push(...incoming)
+    startDrainTimer()
+  }, [events, startDrainTimer])
+
+  useEffect(() => {
+    if (!documentVisible) {
+      clearDrainTimer()
+      return
+    }
+    if (!paused && queueRef.current.length > 0) startDrainTimer()
+  }, [clearDrainTimer, documentVisible, paused, startDrainTimer])
+
+  useEffect(() => () => {
+    clearDrainTimer()
+  }, [clearDrainTimer])
+
+  const scrollToBottom = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return
+    autoScrollRef.current = true
+    el.scrollTop = el.scrollHeight
+    window.requestAnimationFrame(() => {
+      autoScrollRef.current = false
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!follow) return
+    window.requestAnimationFrame(scrollToBottom)
+  }, [follow, rows.length, scrollToBottom])
+
+  const handleMatrixScroll = useCallback(() => {
+    if (autoScrollRef.current) return
+    const el = containerRef.current
+    if (!el) return
+    if (scrollFrameRef.current == null) {
+      scrollFrameRef.current = window.requestAnimationFrame(() => {
+        scrollFrameRef.current = null
+        const current = containerRef.current
+        if (!current) return
+        setViewport(prev => {
+          if (Math.abs(prev.scrollTop - current.scrollTop) < ROW_HEIGHT && prev.height === current.clientHeight) return prev
+          return { scrollTop: current.scrollTop, height: current.clientHeight }
+        })
+      })
+    }
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    if (distanceFromBottom > 28 && follow) setFollow(false)
+    if (distanceFromBottom <= 8 && !follow) setFollow(true)
+  }, [follow])
+
+  useEffect(() => () => {
+    if (scrollFrameRef.current != null) window.cancelAnimationFrame(scrollFrameRef.current)
+  }, [])
+
+  const modules = useMemo(() => Array.from(new Set(rows.map(row => row.module))).sort(), [rows])
+  const filteredRows = useMemo(() => {
+    const needle = deferredQuery.trim().toLowerCase()
+    return rows.filter(row => {
+      const kind = row.cells.some(c => c.type === 'alert')
+        ? 'alert'
+        : row.cells.some(c => c.type === 'finding')
+          ? 'finding'
+          : 'normal'
+      if (moduleFilter !== 'all' && row.module !== moduleFilter) return false
+      if (kindFilter !== 'all' && kind !== kindFilter) return false
+      if (needle && !`${row.module} ${row.preview} ${row.timestamp}`.toLowerCase().includes(needle)) return false
+      return true
+    })
+  }, [deferredQuery, kindFilter, moduleFilter, rows])
+  const displayRows = rows.length > 0 ? filteredRows : standbyRows
+  const virtualRows = useMemo(() => {
+    const start = Math.max(0, Math.floor(viewport.scrollTop / ROW_HEIGHT) - ROW_OVERSCAN)
+    const visible = Math.ceil(viewport.height / ROW_HEIGHT) + ROW_OVERSCAN * 2
+    const end = Math.min(displayRows.length, start + visible)
+    return {
+      start,
+      end,
+      topPad: start * ROW_HEIGHT,
+      bottomPad: Math.max(0, (displayRows.length - end) * ROW_HEIGHT),
+      rows: displayRows.slice(start, end),
+    }
+  }, [displayRows, viewport])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    setViewport({ scrollTop: el.scrollTop, height: el.clientHeight })
+  }, [displayRows.length])
+
+  function exportVisibleRows() {
+    const payload = JSON.stringify(filteredRows.map(row => ({
+      timestamp: row.timestamp,
+      module: row.module,
+      preview: row.preview,
+      cells: row.cells.map(cell => cell.value).join(''),
+    })), null, 2)
+    const blob = new Blob([payload], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `orbit-data-matrix-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <div style={{
+      display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden',
+    }}>
+      {/* header */}
+      <div style={{
+        padding: '10px 16px 8px',
+        borderBottom: '1px solid rgba(0,200,204,0.12)',
+        display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap',
+      }}>
+        <span style={{
+          width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
+          background: active ? 'var(--accent-teal)' : '#333',
+          boxShadow: active ? '0 0 6px var(--accent-teal)' : 'none',
+          transition: 'all 0.3s',
+          animation: active ? 'pulse-dot 2s ease-in-out infinite' : 'none',
+        }} />
+        <span style={{
+          fontSize: 8, letterSpacing: '0.25em',
+          color: 'var(--accent-teal)', textTransform: 'uppercase',
+        }}>DATA MATRIX</span>
+        <div style={{ flex: 1 }} />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.currentTarget.value)}
+          placeholder="SEARCH"
+          spellCheck={false}
+          style={{
+            width: 92,
+            height: 22,
+            border: '1px solid var(--border)',
+            borderRadius: 4,
+            background: 'var(--app-bg-base, var(--bg-base))',
+            color: 'var(--accent-teal)',
+            fontFamily: 'inherit',
+            fontSize: 7,
+            letterSpacing: '0.1em',
+            padding: '0 6px',
+            outline: 'none',
+          }}
+        />
+        <select
+          value={moduleFilter}
+          onChange={(e) => setModuleFilter(e.currentTarget.value)}
+          style={{
+            maxWidth: 92,
+            height: 22,
+            border: '1px solid var(--border)',
+            borderRadius: 4,
+            background: 'var(--app-bg-base, var(--bg-base))',
+            color: 'var(--text-secondary)',
+            fontFamily: 'inherit',
+            fontSize: 7,
+          }}
+        >
+          <option value="all">ALL MOD</option>
+          {modules.map(module => (
+            <option key={module} value={module}>{module}</option>
+          ))}
+        </select>
+        <select
+          value={kindFilter}
+          onChange={(e) => setKindFilter(e.currentTarget.value as typeof kindFilter)}
+          style={{
+            width: 76,
+            height: 22,
+            border: '1px solid var(--border)',
+            borderRadius: 4,
+            background: 'var(--app-bg-base, var(--bg-base))',
+            color: 'var(--text-secondary)',
+            fontFamily: 'inherit',
+            fontSize: 7,
+          }}
+        >
+          <option value="all">ALL</option>
+          <option value="normal">NORMAL</option>
+          <option value="finding">FINDING</option>
+          <option value="alert">ALERT</option>
+        </select>
+        <button
+          type="button"
+          aria-pressed={paused}
+          onClick={() => setPaused(value => !value)}
+          style={{
+            border: '1px solid rgba(0,200,204,0.18)',
+            background: paused ? 'rgba(230,92,0,0.10)' : 'transparent',
+            color: paused ? 'var(--accent-orange)' : 'var(--text-muted)',
+            borderRadius: 4,
+            padding: '3px 6px',
+            fontSize: 7,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+          }}
+        >
+          {paused ? 'RESUME' : 'PAUSE'}
+        </button>
+        <button
+          type="button"
+          aria-pressed={follow}
+          onClick={() => {
+            setFollow(value => {
+              const next = !value
+              if (next) window.requestAnimationFrame(scrollToBottom)
+              return next
+            })
+          }}
+          style={{
+            border: '1px solid rgba(0,200,204,0.18)',
+            background: follow ? 'rgba(0,200,204,0.08)' : 'transparent',
+            color: follow ? 'var(--accent-teal)' : 'var(--text-muted)',
+            borderRadius: 4,
+            padding: '3px 6px',
+            fontSize: 7,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+          }}
+        >
+          FOLLOW
+        </button>
+        <button
+          type="button"
+          onClick={exportVisibleRows}
+          disabled={filteredRows.length === 0}
+          style={{
+            border: '1px solid var(--border)',
+            background: 'transparent',
+            color: filteredRows.length === 0 ? 'var(--text-muted)' : 'var(--text-secondary)',
+            borderRadius: 4,
+            padding: '3px 6px',
+            fontSize: 7,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            cursor: filteredRows.length === 0 ? 'not-allowed' : 'pointer',
+          }}
+        >
+          EXPORT
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            queueRef.current = []
+            setRows([])
+          }}
+          disabled={rows.length === 0}
+          style={{
+            border: '1px solid var(--border)',
+            background: 'transparent',
+            color: rows.length === 0 ? 'var(--text-muted)' : 'var(--text-secondary)',
+            borderRadius: 4,
+            padding: '3px 6px',
+            fontSize: 7,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            cursor: rows.length === 0 ? 'not-allowed' : 'pointer',
+          }}
+        >
+          CLEAR
+        </button>
+        <span style={{ fontSize: 7, color: 'rgba(0,200,204,0.3)', letterSpacing: '0.1em' }}>
+          {rows.length ? `${filteredRows.length}/${rows.length} FRAMES` : 'STANDBY'}
+        </span>
+      </div>
+
+      {/* column headers */}
+      <div style={{
+        padding: '4px 16px',
+        display: 'grid',
+        gridTemplateColumns: `64px 72px repeat(${COLS}, 1fr)`,
+        gap: 2,
+        borderBottom: '1px solid rgba(0,200,204,0.06)',
+        flexShrink: 0,
+      }}>
+        <span style={{ fontSize: 6.5, color: 'rgba(0,200,204,0.25)', letterSpacing: '0.1em' }}>TIME</span>
+        <span style={{ fontSize: 6.5, color: 'rgba(0,200,204,0.25)', letterSpacing: '0.1em' }}>MODULE</span>
+        {Array.from({ length: COLS }).map((_, i) => (
+          <span key={i} style={{
+            fontSize: 6, color: 'rgba(0,200,204,0.15)',
+            textAlign: 'center', letterSpacing: 0,
+          }}>{String(i).padStart(2, '0')}</span>
+        ))}
+      </div>
+
+      {/* matrix rows */}
+      <div
+        ref={containerRef}
+        onScroll={handleMatrixScroll}
+        onWheel={(event) => {
+          if (event.deltaY < 0 && follow) setFollow(false)
+        }}
+        onPointerDown={() => {
+          const el = containerRef.current
+          if (!el) return
+          const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+          if (distanceFromBottom > 8 && follow) setFollow(false)
+        }}
+        style={{ flex: 1, overflowY: 'auto', padding: '2px 0', overscrollBehavior: 'contain' }}
+      >
+        {displayRows.length === 0 ? (
+          <div style={{
+            padding: 18,
+            color: 'var(--text-muted)',
+            fontSize: 8,
+            letterSpacing: '0.14em',
+            textTransform: 'uppercase',
+          }}>
+            No frames match current filters
+          </div>
+        ) : (
+          <>
+            {virtualRows.topPad > 0 && <div style={{ height: virtualRows.topPad, flexShrink: 0 }} />}
+            {virtualRows.rows.map((row, offset) => {
+              const index = virtualRows.start + offset
+              const animate = active && !paused && rows.length > 0 && index >= displayRows.length - ANIMATED_ROWS
+              return (
+                <MatrixLine
+                  key={row.id}
+                  row={row}
+                  active={active && !paused && rows.length > 0}
+                  paused={paused}
+                  animate={animate}
+                  cipherTick={animate ? cipherTick : 0}
+                />
+              )
+            })}
+            {virtualRows.bottomPad > 0 && <div style={{ height: virtualRows.bottomPad, flexShrink: 0 }} />}
+          </>
+        )}
+      </div>
+
+      {/* alert tooltip strip */}
+      {rows.some(r => r.cells.some(c => c.type === 'alert')) && (
+        <div style={{
+          padding: '6px 16px',
+          borderTop: '1px solid rgba(255,59,48,0.2)',
+          display: 'flex', alignItems: 'center', gap: 8,
+          flexShrink: 0,
+          background: 'rgba(255,59,48,0.04)',
+        }}>
+          <span style={{
+            fontSize: 7.5, letterSpacing: '0.2em',
+            color: 'var(--critical)', textTransform: 'uppercase',
+            animation: 'pulse-orange 1s ease-in-out infinite',
+          }}>⚑ CRITICAL FRAME DETECTED</span>
+        </div>
+      )}
+    </div>
+  )
+}
