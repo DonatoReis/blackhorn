@@ -115,6 +115,7 @@ func (e *Executor) RetryModule(ctx context.Context, scan *db.Scan, moduleID stri
 
 	scanCtx := buildScanContext(scan, target, e.DataDir)
 	scanCtx.GlobalRateLimit = e.DB.GetScanRateLimit(ctx, scan.ID)
+	e.attachModuleSettings(ctx, scanCtx)
 	e.refreshContext(ctx, scan.ID, scanCtx)
 	seedDirectTarget(scanCtx)
 
@@ -173,6 +174,7 @@ func (e *Executor) Run(ctx context.Context, scanID string) error {
 
 	scanCtx := buildScanContext(scan, target, e.DataDir)
 	scanCtx.GlobalRateLimit = e.DB.GetScanRateLimit(ctx, scan.ID)
+	e.attachModuleSettings(ctx, scanCtx)
 
 	// Inicializa métricas
 	m := metrics.New(scanID)
@@ -712,6 +714,23 @@ func (e *Executor) updateContext(scanCtx *modules.ScanContext, output *modules.O
 		if _, exists := scanCtx.SeenSubdomains[v]; exists {
 			return
 		}
+		// Scope check: subdomínio deve pertencer ao root domain do alvo.
+		// Isso impede que third-party subdomains (CDN, analytics, 3rd-party scripts)
+		// entrem no contexto e alimentem módulos de ataque downstream.
+		if scanCtx.RootDomain != "" && !isSubdomainInScope(v, scanCtx.RootDomain) {
+			slog.Debug("subdomain out of scope — skipped from context",
+				"subdomain", v, "root", scanCtx.RootDomain)
+			return
+		}
+		// Wildcard DNS: se o domínio tem wildcard DNS ativo, qualquer subdomínio
+		// resolve — não podemos confiar em subdomínios sem confirmação DNS ativa (dnsx).
+		// Apenas bloqueia a promoção ao contexto; o asset ainda é persistido no DB
+		// para inspeção manual, mas não alimenta httpx/nuclei.
+		if scanCtx.WildcardDNS && !isWildcardConfirmed(v, output) {
+			slog.Debug("wildcard DNS active — subdomain not promoted to context without DNS confirmation",
+				"subdomain", v)
+			return
+		}
 		scanCtx.SeenSubdomains[v] = struct{}{}
 		scanCtx.Subdomains = append(scanCtx.Subdomains, v)
 	case "ip":
@@ -724,9 +743,58 @@ func (e *Executor) updateContext(scanCtx *modules.ScanContext, output *modules.O
 		if _, exists := scanCtx.SeenEndpoints[v]; exists {
 			return
 		}
+		// Scope check para URLs: o host deve pertencer ao root domain.
+		if scanCtx.RootDomain != "" && !isURLInScope(v, scanCtx.RootDomain) {
+			slog.Debug("url out of scope — skipped from context",
+				"url", v, "root", scanCtx.RootDomain)
+			return
+		}
 		scanCtx.SeenEndpoints[v] = struct{}{}
 		scanCtx.WebEndpoints = append(scanCtx.WebEndpoints, v)
 	}
+}
+
+// isSubdomainInScope verifica se o subdomínio pertence ao root domain do alvo.
+// Aceita: "api.acme.com" quando root="acme.com"; rejeita "evil.com".
+func isSubdomainInScope(subdomain, rootDomain string) bool {
+	sub := strings.ToLower(strings.TrimSpace(subdomain))
+	root := strings.ToLower(strings.TrimSpace(rootDomain))
+	if root == "" {
+		return true // sem root domain definido, aceita tudo
+	}
+	return sub == root || strings.HasSuffix(sub, "."+root)
+}
+
+// isURLInScope verifica se o host da URL pertence ao root domain.
+func isURLInScope(rawURL, rootDomain string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return true // URL inválida — deixa passar, será filtrada no módulo
+	}
+	host := strings.ToLower(u.Hostname()) // remove porta se houver
+	return isSubdomainInScope(host, rootDomain)
+}
+
+// isWildcardConfirmed retorna true se o output tem evidência de confirmação DNS ativa.
+// Módulos como dnsx e subfinder com IP resolvido têm essa confirmação;
+// módulos puramente passivos (simplerecon, openssl SANs) não têm.
+func isWildcardConfirmed(subdomain string, output *modules.Output) bool {
+	if output.Properties == nil {
+		return false
+	}
+	src, _ := output.Properties["source"].(string)
+	// Fontes que confirmam resolução DNS ativa
+	confirmedSources := []string{"dnsx", "dnsx_a", "dnsx_aaaa", "subfinder_resolved", "naabu"}
+	for _, s := range confirmedSources {
+		if src == s {
+			return true
+		}
+	}
+	// IP presente no output = subfinder com resolução inline
+	if ip, _ := output.Properties["ip"].(string); ip != "" {
+		return true
+	}
+	return false
 }
 
 func buildScanContext(scan *db.Scan, target *db.Target, dataDir string) *modules.ScanContext {
@@ -745,6 +813,39 @@ func buildScanContext(scan *db.Scan, target *db.Target, dataDir string) *modules
 	seedDirectTarget(scanCtx)
 
 	return scanCtx
+}
+
+func (e *Executor) attachModuleSettings(ctx context.Context, scanCtx *modules.ScanContext) {
+	if e == nil || e.DB == nil || scanCtx == nil {
+		return
+	}
+	settings, err := e.DB.GetAllModuleSettings(ctx)
+	if err != nil {
+		slog.Warn("load module settings", "error", err)
+		return
+	}
+	scanCtx.ModuleOptions = make(map[string]map[string]any, len(settings))
+	scanCtx.ModuleSecrets = make(map[string]map[string]string, len(settings))
+	for moduleID, value := range settings {
+		if len(value.Options) > 0 {
+			options := make(map[string]any, len(value.Options))
+			for key, option := range value.Options {
+				options[key] = option
+			}
+			scanCtx.ModuleOptions[moduleID] = options
+		}
+		if len(value.Secrets) > 0 {
+			secrets := make(map[string]string, len(value.Secrets))
+			for key, secret := range value.Secrets {
+				if strings.TrimSpace(secret) != "" {
+					secrets[key] = secret
+				}
+			}
+			if len(secrets) > 0 {
+				scanCtx.ModuleSecrets[moduleID] = secrets
+			}
+		}
+	}
 }
 
 func extractRootDomain(value, targetType string) string {
@@ -875,11 +976,23 @@ func containsString(values []string, want string) bool {
 }
 
 // detectWildcardDNS verifica se *.domain resolve para qualquer IP.
-// Resolve um subdomínio aleatório impossível — se retornar A records, é wildcard.
+// Usa dois probes com nomes aleatórios — se ambos resolverem para IPs,
+// é quase certo que há wildcard DNS ativo. Um único probe pode dar FP
+// se o host aleatório existir de fato (extremamente raro mas possível).
 func detectWildcardDNS(domain string) bool {
-	probe := fmt.Sprintf("orbit-wildcard-probe-xq7z.%s", domain)
-	addrs, err := net.LookupHost(probe)
-	return err == nil && len(addrs) > 0
+	probes := []string{
+		fmt.Sprintf("orbit-probe-a7f2x9.%s", domain),
+		fmt.Sprintf("orbit-probe-k3m8q1.%s", domain),
+	}
+	confirmed := 0
+	for _, probe := range probes {
+		addrs, err := net.LookupHost(probe)
+		if err == nil && len(addrs) > 0 {
+			confirmed++
+		}
+	}
+	// Ambos os probes resolveram → wildcard confirmado
+	return confirmed == 2
 }
 
 func mapKeys(values map[string]bool) []string {

@@ -49,16 +49,16 @@ func AssetScore(assetType, value string, sources []Source) int {
 		}
 	}
 
-	// Cada fonte adicional aumenta confiança
-	base += passiveCount * 5
-	base += activeCount * 12
-
-	// Bônus por ter pelo menos uma fonte ativa
+	// Cada fonte adicional aumenta confiança (decrescente — 3ª fonte vale menos que a 2ª)
+	if passiveCount > 0 {
+		base += min(passiveCount*5, 20)
+	}
 	if activeCount > 0 {
-		base += 15
+		base += min(activeCount*12, 36)
+		base += 15 // bônus flat por ter ao menos uma fonte ativa
 	}
 
-	// Penalidade para assets de inferência (ex: prefixo www.)
+	// Penalidade para assets de inferência (ex: prefixo www. por convenção)
 	if assetType == "subdomain" && (strings.HasPrefix(value, "www.") || strings.HasPrefix(value, "mail.")) {
 		base -= 5
 	}
@@ -73,40 +73,62 @@ func AssetScore(assetType, value string, sources []Source) int {
 }
 
 // FindingScore calcula confiança de um finding.
+//
+// Escala de confidence:
+//   - "confirmed" → evidência técnica direta e inequívoca (HTTP 3xx para host controlado,
+//     query GraphQL avaliada, file com conteúdo real em HTTP 200)
+//   - "high"      → forte evidência mas não 100% automática (CVE com CVSS alto, hash diferente)
+//   - "medium"    → evidência parcial ou requer contexto adicional
+//   - "low"       → sinal fraco, necessita verificação manual
+//   - "info"      → informativo, sem impacto de segurança direto
 func FindingScore(severity, confidence string, hasEvidence bool, cvssScore float64) int {
 	base := 0
 
 	switch strings.ToLower(confidence) {
+	case "confirmed":
+		base = 90 // evidência técnica direta — não há ambiguidade
 	case "high":
 		base = 75
 	case "medium":
 		base = 50
 	case "low":
 		base = 25
+	case "info":
+		base = 15 // informativo — não é risco direto
 	default:
 		base = 40
 	}
 
-	// Bônus por severidade (críticos têm mais certeza tipicamente)
+	// Bônus por severidade — críticos/high geralmente têm mais certeza
+	// mas o bônus é pequeno: severity não implica confidence
 	switch strings.ToLower(severity) {
 	case "critical":
-		base += 10
+		base += 8
 	case "high":
-		base += 5
+		base += 4
+	case "info":
+		base -= 10 // severity info reduz score: não é um finding acionável
 	}
 
-	// Bônus por evidência coletada
+	// Bônus por evidência coletada (request/response capturado)
 	if hasEvidence {
-		base += 15
+		base += 12
 	}
 
-	// Bônus por CVSS definido
-	if cvssScore > 0 {
+	// Bônus por CVSS definido (CVE conhecido)
+	if cvssScore >= 9.0 {
 		base += 10
+	} else if cvssScore >= 7.0 {
+		base += 7
+	} else if cvssScore > 0 {
+		base += 4
 	}
 
 	if base > 100 {
 		base = 100
+	}
+	if base < 0 {
+		base = 0
 	}
 	return base
 }
@@ -114,13 +136,22 @@ func FindingScore(severity, confidence string, hasEvidence bool, cvssScore float
 // Label retorna um label legível para um score.
 func Label(score int) string {
 	switch {
-	case score >= 80:
+	case score >= 85:
+		return "CONFIRMED"
+	case score >= 70:
 		return "HIGH"
-	case score >= 50:
+	case score >= 45:
 		return "MEDIUM"
-	case score >= 25:
+	case score >= 20:
 		return "LOW"
 	default:
 		return "VERY_LOW"
 	}
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

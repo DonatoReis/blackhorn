@@ -2,6 +2,7 @@ package modules
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,13 +40,14 @@ func (m *WhatwebModule) Produces() []ContextKey      { return []ContextKey{KeyTe
 
 func (m *WhatwebModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	targets := buildWhatwebTargets(ctx)
+	moduleID := m.ID()
 	args := []string{
 		"--log-json=-",
 		"--no-errors",
 		"-q",
-		"--max-threads", "10",
-		"--open-timeout", "10",
-		"--read-timeout", "10",
+		"--max-threads", strconv.Itoa(optionInt(ctx, moduleID, "max_threads", 10, 1, 100)),
+		"--open-timeout", strconv.Itoa(optionInt(ctx, moduleID, "open_timeout", 10, 1, 60)),
+		"--read-timeout", strconv.Itoa(optionInt(ctx, moduleID, "read_timeout", 10, 1, 60)),
 	}
 	args = append(args, targets...)
 	return &Command{
@@ -151,23 +153,31 @@ func (m *WhatwebModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return outputs
 }
 
+// knownEOLVersions: versão mínima suportada por tecnologia.
+// Versões ABAIXO do mínimo recebem finding "outdated".
+// Bootstrap atualizado: 4.0 → 5.0 (4.x ainda recebe patches de segurança ocasionais
+// mas não é mais mantido ativamente desde 2023).
 var knownEOLVersions = map[string]string{
-	"PHP":       "8.1",
-	"WordPress": "6.4",
-	"Drupal":    "10",
-	"Joomla":    "4",
-	"jQuery":    "3.0",
-	"Bootstrap": "4.0",
-	"Apache":    "2.4",
-	"nginx":     "1.24",
+	"PHP":       "8.1.0",
+	"WordPress": "6.4.0",
+	"Drupal":    "10.0.0",
+	"Joomla":    "4.0.0",
+	"jQuery":    "3.0.0",
+	"Bootstrap": "5.0.0",
+	"Apache":    "2.4.0",
+	"nginx":     "1.24.0",
 }
 
+// isVersionOlder compara versões semânticas (major.minor.patch).
+// Normaliza para 3 partes preenchendo com 0.
+// "2.4.58" vs "2.4" → false (2.4.58 >= 2.4.0)
+// "8.0.30" vs "8.1" → true (8.0 < 8.1)
 func isVersionOlder(detected, minimum string) bool {
-	dParts := strings.SplitN(detected, ".", 3)
-	mParts := strings.SplitN(minimum, ".", 3)
-	for i := 0; i < 2 && i < len(dParts) && i < len(mParts); i++ {
-		d := versionNum(dParts[i])
-		mn := versionNum(mParts[i])
+	dParts := versionParts(detected)
+	mParts := versionParts(minimum)
+	for i := 0; i < 3; i++ {
+		d := dParts[i]
+		mn := mParts[i]
 		if d < mn {
 			return true
 		}
@@ -175,7 +185,18 @@ func isVersionOlder(detected, minimum string) bool {
 			return false
 		}
 	}
-	return false
+	return false // versões iguais — não é older
+}
+
+// versionParts divide versão semântica em 3 inteiros (major, minor, patch).
+// Strings como "8.1" viram [8, 1, 0]; "3.6.4-rc1" → [3, 6, 4].
+func versionParts(version string) [3]int {
+	raw := strings.SplitN(version, ".", 4)
+	var out [3]int
+	for i := 0; i < 3 && i < len(raw); i++ {
+		out[i] = versionNum(raw[i])
+	}
+	return out
 }
 
 func versionNum(s string) int {
