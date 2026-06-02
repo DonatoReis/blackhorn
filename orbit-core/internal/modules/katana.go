@@ -38,15 +38,17 @@ func (m *KatanaModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		Args: []string{
 			"-list", StdinFilePlaceholder,
 			"-j", "-silent",
-			"-d", "3",
-			"-jc",        // JavaScript crawling (extrai URLs de JS)
-			"-kf", "all", // known files: robots.txt, sitemap.xml, etc.
-			"-rl", rateLimitArg(ctx, 50), // rate limit req/s
-			"-c", "10", // concurrency
-			"-timeout", "10",
-			"-no-sandbox",                                           // para ambientes sem display (CI/Docker)
-			"-aff",                                                  // automatic form fill para explorar endpoints POST
-			"-ef", "png,jpg,gif,svg,ico,woff,woff2,ttf,css,mp4,mp3", // filtro extensões estáticas no nível do katana
+			"-d", "3",             // profundidade de crawl (3 níveis)
+			"-jc",                 // JavaScript crawling (extrai URLs de scripts JS)
+			"-xhr",                // captura requisições XHR/Fetch — descobre APIs chamadas pelo frontend
+			"-kf", "all",         // known files: robots.txt, sitemap.xml, security.txt...
+			"-rl", rateLimitArg(ctx, 50), // rate limit global req/s
+			"-c", "10",           // concorrência de crawl
+			"-timeout", "10",     // timeout por request em segundos
+			"-no-sandbox",        // necessário em ambientes sem display (Tauri/Docker)
+			"-aff",               // automatic form fill: explora endpoints POST/formulários
+			"-ef", "png,jpg,jpeg,gif,svg,ico,woff,woff2,ttf,css,mp4,mp3,avi,mov", // filtro extensões sem valor para pentest
+			"-retry", "2",        // 2 retries para páginas instáveis
 		},
 		WorkDir:      moduleWorkDir(ctx, "katana"),
 		Timeout:      10 * time.Minute,

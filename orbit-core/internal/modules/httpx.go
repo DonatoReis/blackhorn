@@ -49,9 +49,10 @@ func (m *HttpxModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 			"-ip",             // IP resolvido (útil quando há CDN)
 			"-location",       // header Location em redirects
 			"-follow-redirects",
-			"-tls-grab",    // captura detalhes do certificado TLS
-			"-hash", "md5", // hash do body para dedup de páginas idênticas
+			"-tls-grab",       // captura detalhes do certificado TLS
+			"-hash", "md5",    // hash do body para dedup de páginas idênticas
 			"-word-count",
+			"-random-agent",   // user-agent aleatório reduz bloqueios por WAF baseados em UA
 			"-timeout", "10",
 			"-rate-limit", rateLimitArg(ctx, 50),
 			"-threads", "25",

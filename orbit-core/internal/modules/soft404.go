@@ -22,7 +22,8 @@ func isSoft404(title string, words, contentLength int) bool {
 		}
 	}
 	// Resposta quase vazia: words>0 garante que não é redirect sem body (content-length=0 válido).
-	if words > 0 && words < 8 && contentLength < 400 {
+	// Threshold conservador: words<5 evita descartar APIs JSON curtas (ex: {"status":"ok"} tem ~3 words).
+	if words > 0 && words < 5 && contentLength < 300 {
 		return true
 	}
 	return false

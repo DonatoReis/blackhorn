@@ -17,7 +17,9 @@ type subfinderLine struct {
 func (m *SubfinderModule) ID() string         { return "recon.subfinder" }
 func (m *SubfinderModule) Name() string        { return "Subfinder" }
 func (m *SubfinderModule) BinaryName() string  { return "subfinder" }
-func (m *SubfinderModule) Intensity() Intensity { return IntensitySafeActive }
+// Passive: subfinder consulta apenas APIs e bases de dados externas (crt.sh, Shodan, etc.)
+// sem enviar requisições diretamente ao alvo. Deve rodar em todos os perfis incluindo passive/stealth.
+func (m *SubfinderModule) Intensity() Intensity { return IntensityPassive }
 
 func (m *SubfinderModule) Preconditions() []ContextKey {
 	return []ContextKey{KeyRootDomain}

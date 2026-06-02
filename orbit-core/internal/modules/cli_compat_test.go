@@ -46,9 +46,15 @@ func TestNucleiUsesCurrentProjectDiscoveryFlags(t *testing.T) {
 			t.Fatalf("nuclei args contain unsupported %s: %#v", unsupported, cmd.Args)
 		}
 	}
-	for _, required := range []string{"-list", StdinFilePlaceholder, "-j", "-s", "-rl", "-nmhe", "-duc"} {
+	// nuclei v3+: -duc e -nmhe foram removidos; -up substitui -duc; -fr e -timeout adicionados
+	for _, required := range []string{"-list", StdinFilePlaceholder, "-j", "-s", "-rl", "-up", "-fr", "-timeout"} {
 		if !containsArg(cmd.Args, required) {
 			t.Fatalf("nuclei args = %#v, missing %s", cmd.Args, required)
+		}
+	}
+	for _, removed := range []string{"-nmhe", "-duc"} {
+		if containsArg(cmd.Args, removed) {
+			t.Fatalf("nuclei args contain removed flag %s (nuclei v3 incompatible): %#v", removed, cmd.Args)
 		}
 	}
 }

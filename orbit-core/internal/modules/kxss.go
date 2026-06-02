@@ -20,8 +20,10 @@ func (m *KxssModule) Produces() []ContextKey      { return []ContextKey{KeyFindi
 
 func (m *KxssModule) BuildCommand(_ *ScanContext) (*Command, error) {
 	return &Command{
-		Binary:       "kxss",
-		Args:         []string{},
+		Binary: "kxss",
+		Args: []string{
+			"-c", "10", // 10 workers paralelos (padrão kxss=1, muito lento para listas grandes)
+		},
 		Timeout:      10 * time.Minute,
 		RateLimitKey: "kxss_global",
 	}, nil

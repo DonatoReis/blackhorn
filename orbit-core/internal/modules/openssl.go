@@ -25,8 +25,9 @@ func (m *OpensslModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		Args: []string{
 			"s_client",
 			"-connect", host + ":443",
-			"-servername", host,
-			"-showcerts",
+			"-servername", host, // SNI: necessário para hosts com múltiplos certificados
+			// Sem -showcerts: só queremos o certificado leaf (o primeiro), não toda a chain.
+			// -showcerts adiciona overhead e duplica SANs do cert intermediário sem valor para nós.
 		},
 		ForceStdinEOF: true,
 		Timeout:       20 * time.Second,

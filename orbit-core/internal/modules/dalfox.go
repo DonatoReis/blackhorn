@@ -38,10 +38,11 @@ func (m *DalfoxModule) BuildCommand(_ *ScanContext) (*Command, error) {
 			"--format", "json",
 			"--silence",
 			"--no-spinner",
-			"--timeout", "15",    // segundos por request
-			"--delay", "150",     // ms entre requests por worker
-			"--worker", "5",      // menos workers → menos timeout por URL lotada
-			"--only-custom-payload",
+			"--timeout", "15",   // segundos por request
+			"--delay", "150",    // ms entre requests (respeita rate limit do servidor)
+			"--worker", "5",     // workers paralelos (conservador: evita saturar endpoints lentos)
+			"--skip-bav",        // pula BAV (blind audio/video) — muito lento sem ganho real em scans gerais
+			"--output-all",      // inclui todas as severidades no JSON (não só V/G)
 		},
 		Timeout:      30 * time.Minute, // 200 URLs × ~8s avg = ~27min worst-case
 		RateLimitKey: "dalfox_global",

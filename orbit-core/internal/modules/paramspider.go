@@ -44,11 +44,14 @@ func (m *ParamSpiderModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	// Se há subdomínios, usa -l para cobrir todos de uma só invocação.
 	// StdinFilePlaceholder é substituído pelo executor por um arquivo temporário
 	// contendo uma entrada por linha.
+	//
+	// --exclude-sources waybackmachine: evita duplicar resultados com waybackurls
+	// que já roda no mesmo stage e consulta a mesma fonte Wayback Machine.
 	if len(ctx.Subdomains) > 1 {
-		args = []string{"-l", StdinFilePlaceholder, "-s"}
+		args = []string{"-l", StdinFilePlaceholder, "-s", "--exclude-sources", "waybackmachine"}
 	} else {
 		// Sem lista: usa o root domain diretamente (sem stdin).
-		args = []string{"-d", ctx.RootDomain, "-s"}
+		args = []string{"-d", ctx.RootDomain, "-s", "--exclude-sources", "waybackmachine"}
 	}
 
 	return &Command{

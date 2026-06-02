@@ -58,15 +58,27 @@ func (m *WpscanModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		target = ctx.RootDomain
 	}
 	target = normalizeWpscanURL(target)
+	args := []string{
+		"--url", target,
+		"--format", "json",
+		"--no-banner",
+		"--no-update",
+		"--disable-tls-checks",
+		"-e", "vp,vt,tt,cb,dbe,u,m", // enumerate: vulnerable plugins, themes, timthumbs, config backups, db exports, users, media
+		"--plugins-detection", "passive", // passive detection evita requests barulhentos; aggresive no modo deep
+	}
+	// Perfil aggressive → detecção agressiva de plugins (mais requests, maior cobertura)
+	if ctx != nil && ctx.Profile == "aggressive" {
+		for i, a := range args {
+			if a == "passive" {
+				args[i] = "aggressive"
+				break
+			}
+		}
+	}
 	return &Command{
-		Binary: "wpscan",
-		Args: []string{
-			"--url", target,
-			"--format", "json",
-			"--no-banner",
-			"--no-update",
-			"--disable-tls-checks",
-		},
+		Binary:         "wpscan",
+		Args:           args,
 		WorkDir:        moduleWorkDir(ctx, "wpscan"),
 		Timeout:        15 * time.Minute,
 		AllowExitCodes: []int{4},

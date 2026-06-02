@@ -48,13 +48,33 @@ func (m *TrufflehogModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		return nil, fmt.Errorf("trufflehog: not applicable for target type %s", ctx.TargetType)
 	}
 	target := ctx.RawInput
-	return &Command{
-		Binary: "trufflehog",
-		Args: []string{
+
+	// Target pode ser uma URL de repositório individual (https://github.com/org/repo)
+	// ou um nome de organização (org). Detecta pelo prefixo.
+	isRepo := len(target) > 8 && (target[:8] == "https://" || target[:7] == "http://")
+
+	var args []string
+	if isRepo {
+		// Repositório individual: usa subcomando "git" com a URL completa
+		args = []string{
+			"git", target,
+			"--json", "--no-update",
+			"--only-verified",
+			"--concurrency", "4",
+		}
+	} else {
+		// Organização GitHub: usa subcomando "github --org"
+		args = []string{
 			"github", "--org", target,
 			"--json", "--no-update",
 			"--only-verified",
-		},
+			"--concurrency", "4",  // 4 repos paralelos (default é 8, reduzido para rate limits)
+		}
+	}
+
+	return &Command{
+		Binary:       "trufflehog",
+		Args:         args,
 		Timeout:      15 * time.Minute,
 		RateLimitKey: "trufflehog_global",
 	}, nil

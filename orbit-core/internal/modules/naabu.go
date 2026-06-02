@@ -48,7 +48,10 @@ var sensitivePorts = map[int]struct {
 func (m *NaabuModule) ID() string           { return "scan.naabu" }
 func (m *NaabuModule) Name() string         { return "naabu" }
 func (m *NaabuModule) BinaryName() string   { return "naabu" }
-func (m *NaabuModule) Intensity() Intensity { return IntensityStandard }
+// SafeActive: naabu usa TCP connect scan (não SYN raw) no modo padrão — não requer root
+// e é seguro o suficiente para perfis safe_active. O scan SYN (requer root) só é ativado
+// no perfil aggressive via -s flag abaixo.
+func (m *NaabuModule) Intensity() Intensity { return IntensitySafeActive }
 
 func (m *NaabuModule) Preconditions() []ContextKey { return []ContextKey{KeySubdomains} }
 
@@ -56,17 +59,28 @@ func (m *NaabuModule) Preconditions() []ContextKey { return []ContextKey{KeySubd
 func (m *NaabuModule) Produces() []ContextKey { return []ContextKey{KeyPorts, KeyWebEndpoints} }
 
 func (m *NaabuModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	args := []string{
+		"-json", "-silent",
+		"-top-ports", "1000",
+		"-rate", rateLimitArg(ctx, 300),
+		"-timeout", "3000",     // timeout por porta em ms (era 800ms — muito baixo para RTT ≥100ms)
+		"-retries", "1",
+		"-exclude-ports", "0",
+		"-exclude-cdn",         // CDN IPs roteiam para infra compartilhada — escanear portas não tem valor
+		"-scan-type", "c",      // connect scan (padrão, sem root) — funciona em todos os ambientes
+	}
+	// Perfil aggressive → SYN scan (mais rápido, requer root/setcap)
+	if ctx != nil && ctx.Profile == "aggressive" {
+		for i, a := range args {
+			if a == "c" {
+				args[i] = "s"
+				break
+			}
+		}
+	}
 	return &Command{
-		Binary: "naabu",
-		Args: []string{
-			"-json", "-silent",
-			"-top-ports", "1000",
-			"-rate", rateLimitArg(ctx, 300),
-			"-timeout", "800",
-			"-retries", "1",
-			"-exclude-ports", "0",
-			"-exclude-cdn", // CDN IPs roteiam para infra compartilhada — não faz sentido escanear portas
-		},
+		Binary:       "naabu",
+		Args:         args,
 		Timeout:      8 * time.Minute,
 		RateLimitKey: ctx.RootDomain,
 	}, nil

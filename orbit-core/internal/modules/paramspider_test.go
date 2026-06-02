@@ -11,13 +11,11 @@ func TestParamSpiderBuildCommandStreamsURLs(t *testing.T) {
 	if cmd.Binary != "paramspider" {
 		t.Fatalf("binary = %q, want paramspider", cmd.Binary)
 	}
-	want := []string{"-d", "example.com", "-s"}
-	if len(cmd.Args) != len(want) {
-		t.Fatalf("args = %#v, want %#v", cmd.Args, want)
-	}
-	for i := range want {
-		if cmd.Args[i] != want[i] {
-			t.Fatalf("args = %#v, want %#v", cmd.Args, want)
+	// Verifica apenas os args essenciais (ordem pode variar, --exclude-sources foi adicionado)
+	wantSubset := []string{"-d", "example.com", "-s", "--exclude-sources", "waybackmachine"}
+	for _, w := range wantSubset {
+		if !containsArg(cmd.Args, w) {
+			t.Fatalf("args = %#v, missing expected arg %q", cmd.Args, w)
 		}
 	}
 }

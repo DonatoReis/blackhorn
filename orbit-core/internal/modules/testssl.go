@@ -44,9 +44,10 @@ func (m *TestsslModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		Args: []string{
 			"--color", "0",
 			"--quiet",
-			"--nodns", "min",
+			"--nodns", "min",           // resolução DNS mínima (evita lookups desnecessários)
 			"--connect-timeout", "10",
 			"--openssl-timeout", "10",
+			"--fast",                   // pula alguns testes lentos (cipher order, heartbleed em non-vuln versions)
 			"--jsonfile-pretty", testsslResultFile,
 			target,
 		},

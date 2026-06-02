@@ -50,18 +50,19 @@ func (m *NucleiModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		"-j", "-silent",
 		"-s", "low,medium,high,critical",
 		"-tags", tags,
-		"-etags", "dos,fuzz,intrusive,fuzzing",
+		"-exclude-tags", "dos,intrusive",    // exclui DoS e testes intrusivos em todos os perfis
 		"-rl", rateLimitArg(ctx, 50),
-		"-bs", "25",
-		"-c", "10",
-		"-nmhe",
-		"-duc",   // evita update check automático
-		"-stats", // emite progresso no stderr (não polui stdout JSON)
+		"-bs", "25",                          // batch size: 25 targets por worker
+		"-c", "10",                           // 10 workers paralelos
+		"-up",                                // update templates antes de rodar (nuclei v3+)
+		"-stats",                             // progresso no stderr (não polui stdout JSON)
+		"-fr",                                // follow-redirects: segue redirects em templates HTTP
+		"-timeout", "15",                     // timeout por request (segundos)
 	}
 
-	// Perfil aggressive → adiciona templates de fuzzing controlado
+	// Perfil aggressive → inclui templates de fuzzing controlado
 	if ctx.Profile == "aggressive" {
-		args = append(args, "-tags", "fuzz")
+		args = append(args, "-tags", "fuzz,fuzzing")
 	}
 
 	return &Command{

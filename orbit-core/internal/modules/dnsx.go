@@ -32,9 +32,11 @@ func (m *DnsxModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	args := []string{
 		"-json", "-silent", "-resp",
 		"-a", "-aaaa", "-cname",
-		"-mx", "-ns", "-txt", // registros extras: mail servers, nameservers, TXT (SPF, DKIM)
-		"-t", "50",
+		"-mx", "-ns", "-txt",     // mail servers, nameservers, TXT (SPF, DKIM, DMARC)
+		"-t", "50",               // 50 threads paralelas
 		"-retry", "2",
+		"-rl", "200",             // rate limit de resolução (req/s por resolver)
+		"-wildcard-threshold", "5", // ≥5 subdomínios resolvendo para o mesmo IP = wildcard DNS
 	}
 	return &Command{
 		Binary:       "dnsx",
