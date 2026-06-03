@@ -60,6 +60,7 @@ jobs:
         working-directory: orbit-core
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
         working-directory: orbit-core
+      - run: npm run core:build
       - run: cargo check --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
       - run: npm audit --omit=dev
