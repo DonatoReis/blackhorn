@@ -26,11 +26,7 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - run: go test -race -coverprofile=coverage.out ./...
-      - uses: golang/govulncheck-action@v1.0.4
-        with:
-          go-version-file: orbit-core/go.mod
-          work-dir: orbit-core
-          repo-checkout: false
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: go tool cover -func=coverage.out | tail -1
       - uses: actions/upload-artifact@v7.0.1
         with:
@@ -79,6 +75,7 @@ jobs:
           workspaces: src-tauri
       - run: go build -o ../src-tauri/binaries/orbit-core-aarch64-apple-darwin ./cmd/orbit-core
         working-directory: orbit-core
+      - run: mkdir -p dist && printf '<!doctype html><div id="root"></div>' > dist/index.html
       - run: cargo check --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
