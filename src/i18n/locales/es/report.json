@@ -8,7 +8,9 @@
     "json": "JSON",
     "csv": "CSV",
     "sarif": "SARIF",
-    "markdown": "Markdown"
+    "markdown": "Markdown",
+    "md": "MD",
+    "evidenceZip": "Evidence ZIP"
   },
   "sections": {
     "executive": "Resumen ejecutivo",
@@ -16,11 +18,16 @@
     "assets": "Inventario de activos",
     "timeline": "Cronología",
     "methodology": "Metodología",
-    "remediation": "Plan de remediación"
+    "remediation": "Plan de remediación",
+    "findingsBySeverity": "Hallazgos por severidad",
+    "topFindings": "Hallazgos principales",
+    "exportReport": "Exportar informe",
+    "reportSnapshots": "Instantáneas del informe"
   },
   "meta": {
     "target": "Objetivo",
     "profile": "Perfil",
+    "generated": "Generado",
     "date": "Fecha",
     "duration": "Duración",
     "analyst": "Analista",
@@ -36,7 +43,54 @@
     "info": "INFO",
     "totalFindings": "Total de hallazgos",
     "totalAssets": "Total de activos",
-    "riskScore": "Puntuación de riesgo"
+    "riskScore": "Puntuación de riesgo",
+    "findings": "Hallazgos",
+    "assets": "Activos",
+    "scanTime": "Tiempo de scan"
+  },
+  "header": {
+    "title": "BLACKHORN Security Assessment"
+  },
+  "types": {
+    "technical": "Técnico",
+    "executive": "Ejecutivo"
+  },
+  "summary": {
+    "counts": "{{findings}} hallazgo(s) · {{assets}} activos"
+  },
+  "severity": {
+    "critical": "Crítico",
+    "high": "Alto",
+    "medium": "Medio",
+    "low": "Bajo",
+    "info": "Info"
+  },
+  "riskLabels": {
+    "critical": "Riesgo crítico",
+    "high": "Riesgo alto",
+    "medium": "Riesgo medio",
+    "low": "Riesgo bajo",
+    "none": "Sin hallazgos"
+  },
+  "empty": {
+    "noFindings": "No se registraron hallazgos para este scan."
+  },
+  "actions": {
+    "exportHtml": "Exportar HTML",
+    "open": "Abrir",
+    "download": "Guardar",
+    "reveal": "Finder"
+  },
+  "notices": {
+    "generated": "Generado {{file}}",
+    "opened": "Abierto {{file}}",
+    "saved": "Guardado en {{path}}",
+    "revealed": "Revelado en Finder"
+  },
+  "errors": {
+    "loadHistory": "Error al cargar el historial de informes: {{error}}",
+    "generate": "Error al generar {{format}}: {{error}}",
+    "snapshotAction": "Error al ejecutar {{action}} en el informe: {{error}}"
   },
   "noData": "No hay datos de scan disponibles para generar un informe.",
   "generating": "Generando informe...",

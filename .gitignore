@@ -1,5 +1,8 @@
 node_modules/
 dist/
 src-tauri/target/
+src-tauri/binaries/
 .orbit-update/
 .DS_Store
+.claude/
+imagens-reference/

@@ -3,6 +3,10 @@ package modules
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -15,8 +19,9 @@ type subfinderLine struct {
 }
 
 func (m *SubfinderModule) ID() string         { return "recon.subfinder" }
-func (m *SubfinderModule) Name() string        { return "Subfinder" }
-func (m *SubfinderModule) BinaryName() string  { return "subfinder" }
+func (m *SubfinderModule) Name() string       { return "Subfinder" }
+func (m *SubfinderModule) BinaryName() string { return "subfinder" }
+
 // Passive: subfinder consulta apenas APIs e bases de dados externas (crt.sh, Shodan, etc.)
 // sem enviar requisições diretamente ao alvo. Deve rodar em todos os perfis incluindo passive/stealth.
 func (m *SubfinderModule) Intensity() Intensity { return IntensityPassive }
@@ -34,22 +39,89 @@ func (m *SubfinderModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	if domain == "" {
 		return nil, fmt.Errorf("subfinder: root_domain not set")
 	}
+	moduleID := m.ID()
 	args := []string{
 		"-d", domain,
 		"-json",
 		"-silent",
-		"-all",       // usa todas as fontes disponíveis (crt.sh, virustotal, alienvault, etc.)
-		"-recursive", // expande subdomains descobertos recursivamente
-		"-timeout", "30",
-		"-t", "10",
-		"-max-time", "4", // cap de 4 min total
+	}
+	if optionBool(ctx, moduleID, "all_sources", true) {
+		args = append(args, "-all")
+	}
+	if optionBool(ctx, moduleID, "recursive", true) {
+		args = append(args, "-recursive")
+	}
+	args = append(args,
+		"-timeout", fmt.Sprint(optionInt(ctx, moduleID, "timeout", 30, 5, 120)),
+		"-t", fmt.Sprint(optionInt(ctx, moduleID, "threads", 10, 1, 100)),
+		"-max-time", fmt.Sprint(optionInt(ctx, moduleID, "max_time", 4, 1, 30)),
+	)
+	cleanupPaths := []string{}
+	if providerConfig := optionString(ctx, moduleID, "provider_config_path", ""); providerConfig != "" {
+		args = append(args, "-pc", providerConfig)
+	} else if providerConfig, cleanupPath, err := writeSubfinderProviderConfig(ctx, moduleID); err != nil {
+		return nil, err
+	} else if providerConfig != "" {
+		args = append(args, "-pc", providerConfig)
+		cleanupPaths = append(cleanupPaths, cleanupPath)
 	}
 	return &Command{
 		Binary:       "subfinder",
 		Args:         args,
 		Timeout:      5 * time.Minute,
 		RateLimitKey: domain,
+		CleanupPaths: cleanupPaths,
 	}, nil
+}
+
+func writeSubfinderProviderConfig(ctx *ScanContext, moduleID string) (string, string, error) {
+	if ctx == nil {
+		return "", "", nil
+	}
+	var b strings.Builder
+	for _, provider := range subfinderProviderDefinitions {
+		tokens := splitProviderTokens(secretString(ctx, moduleID, "provider_"+provider.Name))
+		if len(tokens) == 0 {
+			continue
+		}
+		b.WriteString(provider.Name)
+		b.WriteString(":\n")
+		for _, token := range tokens {
+			b.WriteString("  - ")
+			b.WriteString(strconv.Quote(token))
+			b.WriteByte('\n')
+		}
+	}
+	if b.Len() == 0 {
+		return "", "", nil
+	}
+	tempDir, err := os.MkdirTemp("", "orbit-subfinder-provider-*")
+	if err != nil {
+		return "", "", fmt.Errorf("subfinder provider config temp dir: %w", err)
+	}
+	path := filepath.Join(tempDir, "provider-config.yaml")
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		_ = os.RemoveAll(tempDir)
+		return "", "", fmt.Errorf("subfinder provider config write: %w", err)
+	}
+	return path, tempDir, nil
+}
+
+func splitProviderTokens(value string) []string {
+	value = strings.TrimSpace(value)
+	if value == "" || value == "configured" {
+		return nil
+	}
+	fields := strings.FieldsFunc(value, func(r rune) bool {
+		return r == '\n' || r == '\r' || r == ','
+	})
+	tokens := make([]string, 0, len(fields))
+	for _, field := range fields {
+		if token := strings.TrimSpace(field); token != "" {
+			tokens = append(tokens, token)
+		}
+	}
+	return tokens
 }
 
 func (m *SubfinderModule) ParseLine(line string) (*Output, error) {

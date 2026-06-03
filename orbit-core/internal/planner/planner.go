@@ -1,10 +1,19 @@
 package planner
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"sort"
+	"time"
 
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/privacy"
+)
+
+const (
+	plannerVersion = "dag-planner.v1"
+	policyVersion  = "module-policy.v1"
 )
 
 // ModuleNode representa um nó no DAG de execução.
@@ -18,6 +27,24 @@ type ModuleNode struct {
 	Produces      []string `json:"produces,omitempty"`
 }
 
+// PlanTrace registra metadados seguros para reproduzir e auditar a decisão do planner.
+type PlanTrace struct {
+	PlannerVersion string `json:"planner_version"`
+	PolicyVersion  string `json:"policy_version"`
+	PlanHash       string `json:"plan_hash"`
+	TargetHash     string `json:"target_hash"`
+	CacheKey       string `json:"cache_key"`
+	CacheHit       bool   `json:"cache_hit"`
+	CacheAgeMs     int64  `json:"cache_age_ms"`
+	BuiltAt        string `json:"built_at"`
+	UpdatedAt      string `json:"updated_at"`
+	ProcessingMode string `json:"processing_mode"`
+	DecisionReason string `json:"decision_reason"`
+	Confidence     int    `json:"confidence"`
+	AvoidedModules int    `json:"avoided_modules"`
+	FallbackUsed   bool   `json:"fallback_used"`
+}
+
 // Plan é o plano de execução completo.
 type Plan struct {
 	ScanID                string       `json:"scan_id"`
@@ -29,6 +56,7 @@ type Plan struct {
 	ModulesBlocked        []string     `json:"modules_blocked"`
 	EstimatedDurationMins int          `json:"estimated_duration_mins"`
 	RequiresApproval      bool         `json:"requires_approval"`
+	Trace                 PlanTrace    `json:"trace"`
 }
 
 // stageAssignment mapeia module_id → stage index (0-based).
@@ -82,37 +110,37 @@ var stageAssignment = map[string]int{
 
 // stageCategory é o label exibido no frontend por stage.
 var stageCategory = map[string]string{
-	"recon.simplerecon": "SUBDOMAIN DISCOVERY",
-	"recon.subfinder":   "SUBDOMAIN DISCOVERY",
-	"recon.whois":       "WHOIS LOOKUP",
-	"recon.dig":         "DNS RESOLUTION",
-	"recon.openssl":     "CERT RECON",
-	"web.waybackurls":   "URL DISCOVERY",
-	"web.paramspider":   "PARAM DISCOVERY",
-	"secret.trufflehog": "SECRET DETECTION",
-	"secret.gitleaks":   "SECRET DETECTION",
-	"recon.dnsx":        "DNS PROBING",
-	"scan.naabu":        "PORT SCANNING",
-	"web.httpx":         "WEB PROBING",
-	"recon.takeover":    "TAKEOVER DETECTION",
-	"web.whatweb":       "FINGERPRINTING",
-	"web.uro":           "URL FILTERING",
-	"web.unfurl":        "URL PARSING",
-	"web.testssl":       "TLS AUDIT",
-	"web.corsy":         "CORS SCAN",
-	"web.arjun":         "PARAM DISCOVERY",
-	"web.sensitive":     "SENSITIVE FILES",
-	"web.graphql":       "GRAPHQL PROBE",
-	"web.katana":          "WEB CRAWLING",
-	"web.httpx_validate":  "URL VALIDATION",
-	"web.nuclei":        "VULN DETECTION",
-	"web.kxss":          "XSS DETECTION",
-	"web.dalfox":        "XSS SCANNING",
-	"web.wpscan":        "CMS SCAN",
-	"web.ssti":          "SSTI DETECTION",
-	"web.openredirect":  "OPEN REDIRECT",
-	"web.verbtamper":    "VERB TAMPERING",
-	"web.jwtaudit":      "JWT AUDIT",
+	"recon.simplerecon":  "SUBDOMAIN DISCOVERY",
+	"recon.subfinder":    "SUBDOMAIN DISCOVERY",
+	"recon.whois":        "WHOIS LOOKUP",
+	"recon.dig":          "DNS RESOLUTION",
+	"recon.openssl":      "CERT RECON",
+	"web.waybackurls":    "URL DISCOVERY",
+	"web.paramspider":    "PARAM DISCOVERY",
+	"secret.trufflehog":  "SECRET DETECTION",
+	"secret.gitleaks":    "SECRET DETECTION",
+	"recon.dnsx":         "DNS PROBING",
+	"scan.naabu":         "PORT SCANNING",
+	"web.httpx":          "WEB PROBING",
+	"recon.takeover":     "TAKEOVER DETECTION",
+	"web.whatweb":        "FINGERPRINTING",
+	"web.uro":            "URL FILTERING",
+	"web.unfurl":         "URL PARSING",
+	"web.testssl":        "TLS AUDIT",
+	"web.corsy":          "CORS SCAN",
+	"web.arjun":          "PARAM DISCOVERY",
+	"web.sensitive":      "SENSITIVE FILES",
+	"web.graphql":        "GRAPHQL PROBE",
+	"web.katana":         "WEB CRAWLING",
+	"web.httpx_validate": "URL VALIDATION",
+	"web.nuclei":         "VULN DETECTION",
+	"web.kxss":           "XSS DETECTION",
+	"web.dalfox":         "XSS SCANNING",
+	"web.wpscan":         "CMS SCAN",
+	"web.ssti":           "SSTI DETECTION",
+	"web.openredirect":   "OPEN REDIRECT",
+	"web.verbtamper":     "VERB TAMPERING",
+	"web.jwtaudit":       "JWT AUDIT",
 }
 
 var intensityLabel = map[modules.Intensity]string{
@@ -173,7 +201,7 @@ func Build(scanID, targetType, targetValue, profile string, reg *modules.Registr
 		}
 	}
 
-	return &Plan{
+	plan := &Plan{
 		ScanID:                scanID,
 		TargetType:            targetType,
 		TargetValue:           targetValue,
@@ -184,6 +212,8 @@ func Build(scanID, targetType, targetValue, profile string, reg *modules.Registr
 		EstimatedDurationMins: estimateDuration(mods, stages),
 		RequiresApproval:      profile == "aggressive" || profile == "deep",
 	}
+	plan.refreshTrace("structural DAG built from target type, scan profile, module preconditions and declared outputs", true)
+	return plan
 }
 
 func semanticDependencies(mod modules.Module, moduleSet map[string]bool, reg *modules.Registry) []string {
@@ -202,6 +232,7 @@ func semanticDependencies(mod modules.Module, moduleSet map[string]bool, reg *mo
 			seen[id] = true
 		}
 	}
+	sort.Strings(deps)
 	return deps
 }
 
@@ -218,6 +249,9 @@ func producesAny(mod modules.Module, keys []modules.ContextKey) bool {
 
 // ToJSON serializa o plano para armazenamento.
 func (p *Plan) ToJSON() string {
+	if p != nil {
+		p.ensureTrace()
+	}
 	b, _ := json.Marshal(p)
 	return string(b)
 }
@@ -228,6 +262,7 @@ func FromJSON(s string) (*Plan, error) {
 	if err := json.Unmarshal([]byte(s), &p); err != nil {
 		return nil, fmt.Errorf("parse plan: %w", err)
 	}
+	p.ensureTrace()
 	return &p, nil
 }
 
@@ -283,7 +318,115 @@ func ApplyStageOrder(p *Plan, stages [][]string) error {
 
 	p.Stages = cleaned
 	p.EstimatedDurationMins = estimateDuration(planModules(p), p.Stages)
+	p.refreshTrace("operator stage override applied; module set preserved and duration recalculated", false)
 	return nil
+}
+
+func (p *Plan) ensureTrace() {
+	if p == nil {
+		return
+	}
+	builtAt := p.Trace.BuiltAt
+	updatedAt := p.Trace.UpdatedAt
+	p.refreshTrace(p.Trace.DecisionReason, false)
+	if builtAt != "" {
+		p.Trace.BuiltAt = builtAt
+	}
+	if updatedAt != "" {
+		p.Trace.UpdatedAt = updatedAt
+	}
+}
+
+func (p *Plan) refreshTrace(reason string, resetTimestamp bool) {
+	if p == nil {
+		return
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	if resetTimestamp || p.Trace.BuiltAt == "" {
+		p.Trace.BuiltAt = now
+	}
+	p.Trace.UpdatedAt = now
+	p.Trace.PlannerVersion = plannerVersion
+	p.Trace.PolicyVersion = policyVersion
+	p.Trace.TargetHash = privacy.Fingerprint("target", p.TargetValue)
+	p.Trace.CacheKey = CacheKey(p.TargetType, p.TargetValue, p.Profile)
+	p.Trace.ProcessingMode = "structural_dag"
+	if reason == "" {
+		reason = "legacy plan metadata backfilled from persisted DAG"
+	}
+	p.Trace.DecisionReason = reason
+	p.Trace.Confidence = planConfidence(p)
+	p.Trace.AvoidedModules = len(p.ModulesBlocked)
+	p.Trace.FallbackUsed = len(p.Modules) == 0 || len(p.Stages) == 0
+	p.Trace.PlanHash = p.computeHash()
+}
+
+func (p *Plan) computeHash() string {
+	if p == nil {
+		return ""
+	}
+	payload := struct {
+		PlannerVersion        string       `json:"planner_version"`
+		PolicyVersion         string       `json:"policy_version"`
+		TargetType            string       `json:"target_type"`
+		TargetHash            string       `json:"target_hash"`
+		Profile               string       `json:"profile"`
+		Modules               []ModuleNode `json:"modules"`
+		Stages                [][]string   `json:"stages"`
+		ModulesBlocked        []string     `json:"modules_blocked"`
+		EstimatedDurationMins int          `json:"estimated_duration_mins"`
+		RequiresApproval      bool         `json:"requires_approval"`
+	}{
+		PlannerVersion:        plannerVersion,
+		PolicyVersion:         policyVersion,
+		TargetType:            p.TargetType,
+		TargetHash:            privacy.Fingerprint("target", p.TargetValue),
+		Profile:               p.Profile,
+		Modules:               p.Modules,
+		Stages:                p.Stages,
+		ModulesBlocked:        append([]string(nil), p.ModulesBlocked...),
+		EstimatedDurationMins: p.EstimatedDurationMins,
+		RequiresApproval:      p.RequiresApproval,
+	}
+	sort.Strings(payload.ModulesBlocked)
+	b, _ := json.Marshal(payload)
+	sum := sha256.Sum256(b)
+	return fmt.Sprintf("%x", sum[:])
+}
+
+func planConfidence(p *Plan) int {
+	if p == nil {
+		return 0
+	}
+	score := 55
+	if p.TargetValue != "" {
+		score += 12
+	}
+	if p.TargetType != "" {
+		score += 8
+	}
+	if len(p.Modules) > 0 {
+		score += 8
+	}
+	if len(p.Stages) > 0 {
+		score += 7
+	}
+	if len(p.ModulesBlocked) > 0 {
+		score += 4
+	}
+	if p.RequiresApproval {
+		score -= 10
+	}
+	if len(p.Modules) == 0 || len(p.Stages) == 0 {
+		score -= 25
+	}
+	if score < 20 {
+		return 20
+	}
+	if score > 96 {
+		return 96
+	}
+	return score
 }
 
 func planModules(p *Plan) []modules.Module {

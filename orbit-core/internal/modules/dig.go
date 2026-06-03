@@ -18,7 +18,7 @@ type digState struct {
 // Saída: texto plano — uma entrada por linha com +short.
 type DigModule struct{}
 
-func (m *DigModule) ID() string          { return "recon.dig" }
+func (m *DigModule) ID() string           { return "recon.dig" }
 func (m *DigModule) Name() string         { return "dig" }
 func (m *DigModule) BinaryName() string   { return "dig" }
 func (m *DigModule) Intensity() Intensity { return IntensityPassive }
@@ -28,18 +28,35 @@ func (m *DigModule) Produces() []ContextKey      { return []ContextKey{KeyIPs} }
 
 func (m *DigModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	domain := ctx.RootDomain
+	moduleID := m.ID()
+	records := []struct {
+		key  string
+		name string
+	}{
+		{"a", "A"},
+		{"mx", "MX"},
+		{"ns", "NS"},
+		{"txt", "TXT"},
+		{"cname", "CNAME"},
+	}
+	args := []string{
+		// +noall+answer emite apenas a seção ANSWER — sem noise de AUTHORITY/ADDITIONAL
+		"+noall", "+answer",
+	}
+	enabled := 0
+	for _, record := range records {
+		if optionBool(ctx, moduleID, record.key, true) {
+			args = append(args, domain, record.name)
+			enabled++
+		}
+	}
+	if enabled == 0 {
+		args = append(args, domain, "A")
+	}
 	return &Command{
-		Binary: "dig",
-		Args: []string{
-			// +noall+answer emite apenas a seção ANSWER — sem noise de AUTHORITY/ADDITIONAL
-			"+noall", "+answer",
-			domain, "A",
-			domain, "MX",
-			domain, "NS",
-			domain, "TXT",
-			domain, "CNAME",
-		},
-		Timeout: 30 * time.Second,
+		Binary:  "dig",
+		Args:    args,
+		Timeout: time.Duration(optionInt(ctx, moduleID, "timeout", 30, 5, 180)) * time.Second,
 	}, nil
 }
 

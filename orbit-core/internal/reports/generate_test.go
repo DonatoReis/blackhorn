@@ -61,7 +61,7 @@ func TestGenerateHTMLReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(content)
-	for _, want := range []string{"ORBIT", "example.com", "Example finding"} {
+	for _, want := range []string{"BLACKHORN", "example.com", "Example finding"} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("report missing %q", want)
 		}
@@ -160,7 +160,7 @@ func TestGenerateMarkdownReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	md := string(content)
-	for _, want := range []string{"# ORBIT Technical Report", "Markdown Test", "**Risk score:**"} {
+	for _, want := range []string{"# BLACKHORN Technical Report", "Markdown Test", "**Risk score:**"} {
 		if !strings.Contains(md, want) {
 			t.Fatalf("markdown report missing %q", want)
 		}

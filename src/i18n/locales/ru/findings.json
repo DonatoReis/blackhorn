@@ -8,6 +8,7 @@
     "noVulnerabilities": "В этом скане уязвимостей не найдено.",
     "assetsPreserved": "Данные разведки сохранены как инвентарь. Находки появятся здесь, когда модуль сгенерирует нормализованную уязвимость.",
     "noNormalizedFindings": "Выполненные модули не вернули нормализованных находок для этой цели.",
+    "noNormalizedAssets": "С этим сканом не связан ни один нормализованный актив.",
     "noMatches": "Совпадений нет",
     "noMatchesDesc": "Ни одна уязвимость не соответствует текущим фильтрам."
   },
@@ -87,7 +88,11 @@
     "tags": "ТЕГИ",
     "addTagPlaceholder": "Добавить тег...",
     "reasonPlaceholder": "Причина для {{status}}...",
+    "copyMarkdownTitle": "Копировать как Markdown",
     "copyMd": "MD",
+    "copied": "СКОПИРОВАНО",
+    "confirm": "ПОДТВЕРДИТЬ",
+    "cancel": "ОТМЕНА",
     "progress": "ПРОГРЕСС",
     "report": "ОТЧЁТ"
   },
@@ -104,5 +109,28 @@
     "changeStatus": "Изменить статус…",
     "apply": "ПРИМЕНИТЬ",
     "clear": "ОЧИСТИТЬ"
+  },
+  "evidenceStore": {
+    "title": "ХРАНИЛИЩЕ ДОКАЗАТЕЛЬСТВ ({{count}})",
+    "exportZip": "ЭКСПОРТ ZIP",
+    "loading": "Загрузка…",
+    "copy": "КОПИРОВАТЬ",
+    "types": {
+      "request_response": "ЗАПРОС/ОТВЕТ",
+      "screenshot": "СКРИНШОТ",
+      "raw_output": "СЫРОЙ ВЫВОД"
+    },
+    "errors": {
+      "load": "Не удалось загрузить доказательства: {{error}}",
+      "export": "Не удалось экспортировать доказательства: {{error}}",
+      "copyHash": "Не удалось скопировать hash: {{error}}",
+      "clipboardUnavailable": "Clipboard API недоступен"
+    }
+  },
+  "errors": {
+    "saveNotes": "Не удалось сохранить заметки: {{error}}",
+    "saveTags": "Не удалось сохранить теги: {{error}}",
+    "copyMarkdown": "Не удалось скопировать Markdown: {{error}}",
+    "updateStatus": "Не удалось обновить статус: {{error}}"
   }
 }

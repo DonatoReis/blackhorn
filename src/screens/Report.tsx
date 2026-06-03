@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ArcGauge } from '../components/orbit/ArcGauge'
 import { formatTauriError, orbit, type ReportHistory } from '../lib/tauri'
 import type { Asset, Finding, ScanSummary } from '../lib/tauri'
@@ -64,6 +65,7 @@ function sortReportHistory(history: ReportHistory[]) {
 }
 
 export function Report({ target, scanId, profile = 'standard', summary, findings = [], assets = [], branding, onExport }: ReportProps) {
+  const { t, i18n } = useTranslation('report')
   const [reportType, setReportType] = useState<ReportType>('technical')
   const [history, setHistory] = useState<ReportHistory[]>([])
   const [generating, setGenerating] = useState<ExportFormat | null>(null)
@@ -84,12 +86,12 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
         if (!cancelled) setHistory(sortReportHistory(nextHistory))
       })
       .catch(err => {
-        if (!cancelled) setReportError(`Failed to load report history: ${formatError(err)}`)
+        if (!cancelled) setReportError(t('errors.loadHistory', { error: formatError(err) }))
       })
     return () => {
       cancelled = true
     }
-  }, [scanId])
+  }, [scanId, t])
 
   async function handleGenerate(fmt: ExportFormat) {
     setGenerating(fmt)
@@ -107,7 +109,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
         if (path) {
           const h = await orbit.getReportHistory(scanId)
           setHistory(sortReportHistory(h))
-          setReportNotice(`Generated ${path.split('/').pop()}`)
+          setReportNotice(t('notices.generated', { file: path.split('/').pop() }))
           return
         }
       }
@@ -117,7 +119,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
         setHistory(sortReportHistory(h))
       }
     } catch (err) {
-      setReportError(`Failed to generate ${fmt.toUpperCase()}: ${formatError(err)}`)
+      setReportError(t('errors.generate', { format: fmt.toUpperCase(), error: formatError(err) }))
     } finally {
       setGenerating(null)
     }
@@ -131,16 +133,16 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     try {
       if (action === 'open') {
         await orbit.openReportFile(item.file_path)
-        setReportNotice(`Opened ${item.file_path.split('/').pop()}`)
+        setReportNotice(t('notices.opened', { file: item.file_path.split('/').pop() }))
       } else if (action === 'download') {
         const path = await orbit.downloadReportFile(item.file_path)
-        setReportNotice(`Saved to ${path}`)
+        setReportNotice(t('notices.saved', { path }))
       } else {
         await orbit.revealReportFile(item.file_path)
-        setReportNotice('Revealed in Finder')
+        setReportNotice(t('notices.revealed'))
       }
     } catch (err) {
-      setReportError(`Failed to ${action} report: ${formatError(err)}`)
+      setReportError(t('errors.snapshotAction', { action: t(`actions.${action}`), error: formatError(err) }))
     } finally {
       setSnapshotAction(null)
     }
@@ -155,31 +157,33 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     [findings]
   )
 
-  const { totalFindings, riskScore, riskLabel } = useMemo(() => {
+  const { totalFindings, riskScore, riskKey } = useMemo(() => {
     const total = findings.length
     const score = total ? Math.max(...findings.map(f => f.risk_score)) : 0
-    const label = score >= 9 ? 'CRITICAL RISK'
-      : score >= 7 ? 'HIGH RISK'
-      : score >= 4 ? 'MEDIUM RISK'
-      : score > 0 ? 'LOW RISK'
-      : 'NO FINDINGS'
-    return { totalFindings: total, riskScore: score, riskLabel: label }
+    const key = score >= 9 ? 'critical'
+      : score >= 7 ? 'high'
+      : score >= 4 ? 'medium'
+      : score > 0 ? 'low'
+      : 'none'
+    return { totalFindings: total, riskScore: score, riskKey: key }
   }, [findings])
 
+  const riskLabel = t(`riskLabels.${riskKey}`)
+
   const generatedAt = useMemo(() =>
-    new Date().toLocaleString('pt-BR', {
+    new Date().toLocaleString(i18n.language || undefined, {
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit',
     }),
-    []
+    [i18n.language]
   )
 
   const stats = useMemo(() => [
-    { val: String(totalFindings), label: 'FINDINGS', color: 'var(--text-primary)' },
-    { val: String(severityFindings.find(s => s.sev === 'CRITICAL')?.count ?? 0), label: 'CRITICAL', color: 'var(--critical)' },
-    { val: String(assets.length || summary?.assets_found || 0), label: 'ASSETS', color: 'var(--accent-teal)' },
-    { val: formatDuration(summary?.duration_secs ?? 0), label: 'SCAN TIME', color: 'var(--text-secondary)' },
-  ], [totalFindings, severityFindings, assets.length, summary?.assets_found, summary?.duration_secs])
+    { val: String(totalFindings), label: t('stats.findings'), color: 'var(--text-primary)' },
+    { val: String(severityFindings.find(s => s.sev === 'CRITICAL')?.count ?? 0), label: t('stats.critical'), color: 'var(--critical)' },
+    { val: String(assets.length || summary?.assets_found || 0), label: t('stats.assets'), color: 'var(--accent-teal)' },
+    { val: formatDuration(summary?.duration_secs ?? 0), label: t('stats.scanTime'), color: 'var(--text-secondary)' },
+  ], [t, totalFindings, severityFindings, assets.length, summary?.assets_found, summary?.duration_secs])
 
   const topFindings = useMemo(() =>
     findings.slice().sort((a, b) => b.risk_score - a.risk_score).slice(0, 5),
@@ -193,7 +197,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     : 'var(--text-muted)'
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--app-bg-base, var(--bg-base))', overflow: 'hidden' }}>
+    <div className="app-screen-surface" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
       {/* ── HEADER ── */}
       <div style={{
@@ -210,28 +214,28 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
           <div style={{
             fontSize: 10, letterSpacing: '0.28em', textTransform: 'uppercase',
             color: 'var(--text-primary)', fontWeight: 500,
-          }}>ORBIT SECURITY ASSESSMENT</div>
+          }}>{t('header.title')}</div>
           <div style={{
             marginTop: 3, fontSize: 9, letterSpacing: '0.08em',
             color: 'var(--text-muted)', display: 'flex', gap: 14, flexWrap: 'wrap',
           }}>
-            <span>TARGET: <span style={{ color: 'var(--accent-orange)' }}>{target || summary?.target_value || '—'}</span></span>
-            <span>GENERATED: <span style={{ color: 'var(--text-secondary)' }}>{generatedAt}</span></span>
-            <span>PROFILE: <span style={{ color: 'var(--accent-teal)' }}>{profile.toUpperCase()}</span></span>
+            <span>{t('meta.target')}: <span style={{ color: 'var(--accent-orange)' }}>{target || summary?.target_value || '—'}</span></span>
+            <span>{t('meta.generated')}: <span style={{ color: 'var(--text-secondary)' }}>{generatedAt}</span></span>
+            <span>{t('meta.profile')}: <span style={{ color: 'var(--accent-teal)' }}>{profile.toUpperCase()}</span></span>
           </div>
         </div>
 
         {/* report type toggle */}
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-          {(['technical', 'executive'] as const).map(t => (
-            <button key={t} type="button" onClick={() => setReportType(t)} style={{
+          {(['technical', 'executive'] as const).map(type => (
+            <button key={type} type="button" onClick={() => setReportType(type)} style={{
               padding: '5px 13px', borderRadius: 6,
-              background: reportType === t ? 'rgba(0,200,204,0.1)' : 'none',
-              border: `1px solid ${reportType === t ? 'var(--accent-teal)' : 'var(--border)'}`,
+              background: reportType === type ? 'rgba(0,200,204,0.1)' : 'none',
+              border: `1px solid ${reportType === type ? 'var(--accent-teal)' : 'var(--border)'}`,
               cursor: 'pointer', fontFamily: 'inherit',
               fontSize: 8, letterSpacing: '0.14em', textTransform: 'uppercase',
-              color: reportType === t ? 'var(--accent-teal)' : 'var(--text-muted)',
-            }}>{t}</button>
+              color: reportType === type ? 'var(--accent-teal)' : 'var(--text-muted)',
+            }}>{t(`types.${type}`)}</button>
           ))}
         </div>
       </div>
@@ -249,7 +253,10 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10,
           }}>
             <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-primary)' }}>
-              {totalFindings} finding{totalFindings !== 1 ? 's' : ''} · {assets.length || summary?.assets_found || 0} assets
+              {t('summary.counts', {
+                findings: totalFindings,
+                assets: assets.length || summary?.assets_found || 0,
+              })}
             </span>
             <div style={{ display: 'flex', gap: 14, fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
               <span style={{ color: riskColor }}>● {riskLabel}</span>
@@ -265,7 +272,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
               severityFindings.map(sf => sf.count > 0 && (
                 <div
                   key={sf.sev}
-                  title={`${sf.sev}: ${sf.count}`}
+                  title={`${t(`severity.${sf.sev.toLowerCase()}`)}: ${sf.count}`}
                   style={{
                     flex: sf.count,
                     background: sf.color,
@@ -298,7 +305,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                     display: 'inline-block', opacity: sf.count > 0 ? 1 : 0.35,
                     flexShrink: 0,
                   }} />
-                  {sf.sev.charAt(0) + sf.sev.slice(1).toLowerCase()}
+                  {t(`severity.${sf.sev.toLowerCase()}`)}
                 </div>
                 <div style={{
                   fontSize: 24, fontWeight: 700, lineHeight: 1,
@@ -323,7 +330,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
             <div style={{
               fontSize: 8, letterSpacing: '0.25em',
               color: 'var(--text-muted)', textTransform: 'uppercase',
-            }}>RISK SCORE</div>
+            }}>{t('stats.riskScore')}</div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
               <div style={{ position: 'relative', flexShrink: 0 }}>
@@ -337,10 +344,24 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                   showValue={false}
                 />
                 <div style={{
-                  position: 'absolute', bottom: 12, left: 0, right: 0,
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  textAlign: 'center',
+                  pointerEvents: 'none',
                 }}>
-                  <span style={{ fontSize: 28, fontWeight: 300, color: riskColor, lineHeight: 1 }}>
+                  <span style={{
+                    minWidth: 64,
+                    fontSize: 28,
+                    fontWeight: 300,
+                    color: riskColor,
+                    lineHeight: 0.95,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}>
                     {riskScore.toFixed(1)}
                   </span>
                   <span style={{ fontSize: 7, letterSpacing: '0.15em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
@@ -365,13 +386,13 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
               <div style={{
                 fontSize: 8, letterSpacing: '0.22em',
                 color: 'var(--text-muted)', textTransform: 'uppercase',
-              }}>FINDINGS BY SEVERITY</div>
+              }}>{t('sections.findingsBySeverity')}</div>
               {severityFindings.map(sf => (
                 <div key={sf.sev} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <span style={{
                     width: 58, fontSize: 8, letterSpacing: '0.1em',
                     color: sf.color, textTransform: 'uppercase', flexShrink: 0,
-                  }}>{sf.sev}</span>
+                  }}>{t(`severity.${sf.sev.toLowerCase()}`)}</span>
                   <div style={{
                     flex: 1, height: 4,
                     background: 'var(--app-bg-muted, var(--bg-muted))', borderRadius: 2, overflow: 'hidden',
@@ -398,7 +419,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
             <div style={{
               fontSize: 8, letterSpacing: '0.25em', textTransform: 'uppercase',
               color: 'var(--text-muted)', marginBottom: 8,
-            }}>TOP FINDINGS</div>
+            }}>{t('sections.topFindings')}</div>
 
             <div style={{
               background: 'var(--app-bg-surface, var(--bg-surface))', border: '1px solid var(--border)',
@@ -409,7 +430,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                   padding: '28px 20px', color: 'var(--text-muted)',
                   fontSize: 10, lineHeight: 1.7, textAlign: 'center',
                 }}>
-                  Nenhum finding registrado para este scan.
+                  {t('empty.noFindings')}
                 </div>
               ) : (
                 topFindings.map((f, i) => {
@@ -428,7 +449,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                         fontSize: 7, color, textTransform: 'uppercase',
                         flexShrink: 0, letterSpacing: '0.1em',
                         background: `color-mix(in srgb, ${color} 8%, transparent)`,
-                      }}>{sev}</span>
+                      }}>{t(`severity.${sev.toLowerCase()}`)}</span>
                       <span style={{
                         fontSize: 11, fontWeight: 600, color,
                         minWidth: 26, textAlign: 'right', flexShrink: 0,
@@ -459,7 +480,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
           <div style={{
             fontSize: 8, letterSpacing: '0.22em', textTransform: 'uppercase',
             color: 'var(--text-muted)',
-          }}>EXPORT REPORT</div>
+          }}>{t('sections.exportReport')}</div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button
@@ -474,15 +495,15 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                 color: '#fff', textTransform: 'uppercase', fontWeight: 600,
                 opacity: generating && generating !== 'html' ? 0.6 : 1,
               }}
-            >{generating === 'html' ? '…' : 'EXPORT HTML'}</button>
+            >{generating === 'html' ? '…' : t('actions.exportHtml')}</button>
 
             {([
-              { fmt: 'pdf'      as ExportFormat, label: 'PDF'          },
-              { fmt: 'csv'      as ExportFormat, label: 'CSV'          },
-              { fmt: 'json'     as ExportFormat, label: 'JSON'         },
-              { fmt: 'markdown' as ExportFormat, label: 'MD'           },
-              { fmt: 'sarif'    as ExportFormat, label: 'SARIF'        },
-              { fmt: 'zip'      as ExportFormat, label: 'EVIDENCE ZIP', disabled: findings.length === 0 },
+              { fmt: 'pdf'      as ExportFormat, label: t('formats.pdf') },
+              { fmt: 'csv'      as ExportFormat, label: t('formats.csv') },
+              { fmt: 'json'     as ExportFormat, label: t('formats.json') },
+              { fmt: 'markdown' as ExportFormat, label: t('formats.md') },
+              { fmt: 'sarif'    as ExportFormat, label: t('formats.sarif') },
+              { fmt: 'zip'      as ExportFormat, label: t('formats.evidenceZip'), disabled: findings.length === 0 },
             ]).map(b => (
               <button
                 key={b.fmt}
@@ -525,7 +546,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
             <div style={{
               fontSize: 8, letterSpacing: '0.22em', textTransform: 'uppercase',
               color: 'var(--text-muted)', marginBottom: 8,
-            }}>REPORT SNAPSHOTS</div>
+            }}>{t('sections.reportSnapshots')}</div>
             <div style={{
               background: 'var(--app-bg-surface, var(--bg-surface))', border: '1px solid var(--border)',
               borderRadius: 10, overflow: 'hidden',
@@ -555,7 +576,6 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                   </span>
                   <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
                     {(['open', 'download', 'reveal'] as const).map((action) => {
-                      const labels = { open: 'OPEN', download: 'SAVE', reveal: 'FINDER' } as const
                       const busy = snapshotAction === `${h.id}:${action}`
                       return (
                         <button
@@ -572,7 +592,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                             fontFamily: 'inherit', fontSize: 7, letterSpacing: '0.12em', textTransform: 'uppercase',
                             opacity: snapshotAction && !busy ? 0.45 : 1,
                           }}
-                        >{busy ? '…' : labels[action]}</button>
+                        >{busy ? '…' : t(`actions.${action}`)}</button>
                       )
                     })}
                   </div>

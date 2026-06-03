@@ -153,6 +153,10 @@ func (m *WhatwebModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return outputs
 }
 
+func (m *WhatwebModule) RetainOutputHistory() bool { return false }
+
+func (m *WhatwebModule) RetainRawOutput() bool { return true }
+
 // knownEOLVersions: versão mínima suportada por tecnologia.
 // Versões ABAIXO do mínimo recebem finding "outdated".
 // Bootstrap atualizado: 4.0 → 5.0 (4.x ainda recebe patches de segurança ocasionais

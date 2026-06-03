@@ -128,6 +128,7 @@ var migrations = []string{
 		hash_sha256     TEXT NOT NULL,
 		size_bytes      INTEGER DEFAULT 0,
 		preview         TEXT DEFAULT '',
+		entropy         REAL DEFAULT 0,
 		collected_at    TEXT NOT NULL
 	)`,
 	`CREATE TABLE IF NOT EXISTS epss_scores (
@@ -202,10 +203,19 @@ var additiveMigrations = []string{
 	`CREATE INDEX IF NOT EXISTS idx_report_history_scan ON report_history(scan_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_findings_module ON findings(module_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_findings_risk ON findings(scan_id, risk_score)`,
+	// evidences v2 — densidade/entropia simples para priorizar fragmentos anômalos.
+	`ALTER TABLE evidences ADD COLUMN entropy REAL DEFAULT 0`,
 	// module_timeouts — timeout configurável por módulo (em segundos)
 	`CREATE TABLE IF NOT EXISTS module_timeouts (
 		module_id   TEXT PRIMARY KEY,
 		timeout_sec INTEGER NOT NULL DEFAULT 300
+	)`,
+	// module_settings — parâmetros e tokens configurados pelo usuário por módulo.
+	`CREATE TABLE IF NOT EXISTS module_settings (
+		module_id    TEXT PRIMARY KEY,
+		options_json TEXT NOT NULL DEFAULT '{}',
+		secrets_json TEXT NOT NULL DEFAULT '{}',
+		updated_at   TEXT NOT NULL
 	)`,
 	// scan_disabled_modules — módulos desabilitados manualmente por scan
 	`CREATE TABLE IF NOT EXISTS scan_disabled_modules (

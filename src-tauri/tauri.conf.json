@@ -28,7 +28,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' asset: http://asset.localhost data: blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:52834 http://localhost:1420 http://127.0.0.1:1420 ws://localhost:1420 ws://127.0.0.1:1420"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' asset: http://asset.localhost data: blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:52834",
+      "devCsp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' asset: http://asset.localhost data: blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:52834 http://localhost:1420 http://127.0.0.1:1420 ws://localhost:1420 ws://127.0.0.1:1420"
     }
   },
   "bundle": {
@@ -65,9 +66,8 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc0ODU0MjgyMzJCRkY0RDgKUldUWTlMOHlna0tGZEdQcjlLT3dkL1hFZzlDb0M5Y0hNbHl6T2Fud01LQ1ZTQkF6V0VPeFFRcXQK",
       "endpoints": [
-        "http://127.0.0.1:52834/updates/{{target}}/{{arch}}/{{current_version}}"
-      ],
-      "dangerousInsecureTransportProtocol": true
+        "https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}"
+      ]
     }
   }
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState } from 'react'
 import { formatTauriError, orbit, type AuditEvent } from '../../lib/tauri'
 
 const ACTION_ICONS: Record<string, string> = {
@@ -24,6 +24,8 @@ const ACTION_COLORS: Record<string, string> = {
   'finding.status_changed':'var(--medium)',
   'project.created':       'var(--text-muted)',
 }
+
+const TERMINAL_SCAN_ACTIONS = new Set(['scan.completed', 'scan.cancelled', 'scan.failed'])
 
 function fmtTime(ts: string): string {
   const ms = Date.parse(ts)
@@ -59,22 +61,26 @@ export function ScanTimeline({ scanId }: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const data = await orbit.getScanAuditLog(scanId)
-      setEvents(data)
-      setError(null)
-    } catch (e) {
-      setError(formatTauriError(e))
-    } finally {
-      setLoading(false)
-    }
-  }, [scanId])
-
   useEffect(() => {
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let inFlight = false
+
+    async function loadTimeline() {
+      try {
+        const data = await orbit.getScanAuditLog(scanId)
+        if (!cancelled) {
+          setEvents(data)
+          setError(null)
+        }
+        return data
+      } catch (e) {
+        if (!cancelled) setError(formatTauriError(e))
+        return null
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
 
     function schedule(delayMs: number) {
       if (cancelled) return
@@ -85,8 +91,10 @@ export function ScanTimeline({ scanId }: Props) {
     async function tick() {
       if (inFlight || cancelled) return
       inFlight = true
-      await load()
+      const data = await loadTimeline()
       inFlight = false
+      if (cancelled) return
+      if (data?.some(ev => TERMINAL_SCAN_ACTIONS.has(ev.action))) return
       schedule(document.hidden ? 60_000 : 12_000)
     }
 
@@ -105,7 +113,7 @@ export function ScanTimeline({ scanId }: Props) {
       if (timer) clearTimeout(timer)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [load])
+  }, [scanId])
 
   if (loading) {
     return (

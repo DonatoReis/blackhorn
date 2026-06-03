@@ -11,6 +11,29 @@ pub struct PlatformDto {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CoreMemoryDto {
+    pub alloc_bytes: u64,
+    pub sys_bytes: u64,
+    pub heap_alloc_bytes: u64,
+    pub heap_inuse_bytes: u64,
+    pub heap_idle_bytes: u64,
+    pub next_gc_bytes: u64,
+    pub num_gc: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct PlannerCacheDto {
+    pub entries: u32,
+    pub max_entries: u32,
+    pub ttl_seconds: u64,
+    pub lookups: u64,
+    pub hits: u64,
+    pub misses: u64,
+    pub evictions: u64,
+    pub hit_rate: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CoreHealthDto {
     pub status: String,
     pub version: String,
@@ -20,6 +43,8 @@ pub struct CoreHealthDto {
     pub data_dir: Option<String>,
     pub tools_dir_ok: Option<bool>,
     pub platform: Option<PlatformDto>,
+    pub memory: Option<CoreMemoryDto>,
+    pub planner_cache: Option<PlannerCacheDto>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

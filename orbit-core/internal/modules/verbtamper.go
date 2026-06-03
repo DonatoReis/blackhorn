@@ -153,6 +153,8 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return findings
 }
 
+func (m *VerbTamperModule) RetainOutputHistory() bool { return false }
+
 func configuredTestVerbs(testDestructive, testTrace bool) []string {
 	verbs := make([]string, 0, len(testVerbs))
 	for _, verb := range testVerbs {
@@ -188,7 +190,7 @@ func fetchBodyVerb(client *http.Client, verb, rawURL string) (string, int) {
 	if err != nil {
 		return "", 0
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept-Encoding", "identity")
 	resp, err := client.Do(req)
@@ -205,7 +207,7 @@ func optionsAllow(client *http.Client, rawURL string) string {
 	if err != nil {
 		return ""
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
 		return ""

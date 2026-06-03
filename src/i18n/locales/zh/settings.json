@@ -1,5 +1,12 @@
 {
   "title": "设置",
+  "control": "BLACKHORN 控制",
+  "close": "关闭",
+  "closeSettings": "关闭设置",
+  "appSettings": "应用设置",
+  "sections": "设置分区",
+  "toggleOn": "ON",
+  "toggleOff": "OFF",
   "tabs": {
     "general": "常规",
     "appearance": "外观",
@@ -24,6 +31,13 @@
     "compactMode": "紧凑模式",
     "compactModeDesc": "更密集紧凑的界面",
     "uiScale": "界面缩放",
+    "runtime": "运行时",
+    "scale": "缩放",
+    "reset": "重置",
+    "showOnboardingAgain": "再次显示引导",
+    "resetColors": "颜色",
+    "resetFont": "字体",
+    "resetGeneral": "常规",
     "resetSettings": "恢复默认设置",
     "resetConfirm": "将所有设置恢复为默认值？",
     "firstRunComplete": "引导已完成"
@@ -39,6 +53,21 @@
     "glassBlurSubtle": "轻微",
     "glassBlurMedium": "中等",
     "glassBlurStrong": "强烈",
+    "windowGlass": "窗口玻璃",
+    "shellModeGlass": "更多玻璃",
+    "shellModeSolid": "专业",
+    "preview": "预览",
+    "reduceEffectsGlassNotice": "减少重型效果已启用；玻璃效果会使用不透明 UI 层以保持可读性。",
+    "themeExchange": "主题交换",
+    "copyTerminalTheme": "复制终端主题",
+    "backupSettingsYaml": "备份设置 YAML",
+    "importPlaceholder": "粘贴设置 YAML、JSON 或终端主题 YAML...",
+    "ready": "就绪",
+    "yamlJson": "YAML / JSON",
+    "lowContrast": "低对比度: {{fields}}",
+    "contrastBasePrimary": "基础 / 主文本",
+    "contrastSurfaceSecondary": "表面 / 次要文本",
+    "contrastElevatedAccent": "提升层 / teal 强调色",
     "importTheme": "导入主题",
     "exportTheme": "导出主题",
     "groups": {
@@ -53,7 +82,12 @@
     "family": "字体系列",
     "monoFamily": "等宽字体",
     "baseSize": "基础大小",
-    "lineHeight": "行高"
+    "lineHeight": "行高",
+    "metrics": "指标",
+    "preview": "预览",
+    "previewTitle": "BLACKHORN SECURITY ORCHESTRATOR",
+    "previewTelemetry": "scan.module_completed · assets=489 · status=completed",
+    "previewCommand": "$ blackhorn run --profile stealth --rate-limit 1"
   },
   "workflow": {
     "title": "工作流",
@@ -64,7 +98,16 @@
     "evidenceDir": "证据目录",
     "reportsDir": "报告目录",
     "moduleTimeouts": "模块超时",
-    "reqPerSec": "请求/秒"
+    "reqPerSec": "请求/秒",
+    "directories": "目录",
+    "rateLimit": "速率限制",
+    "globalRequestsSec": "全局请求/秒",
+    "enableProfile": "启用配置文件",
+    "disabledByDefault": "默认禁用",
+    "disabledByDefaultDesc": "这些工具会在新的 recon 计划中默认禁用。执行前核心会重新计算依赖影响。",
+    "disabled": "已禁用",
+    "moduleTimeoutsDesc": "按模块覆盖默认 300s 超时。0 = 使用默认值。",
+    "secondsShort": "秒"
   },
   "integrations": {
     "title": "集成",
@@ -74,7 +117,11 @@
     "proxy": "代理",
     "proxyUrl": "代理 URL",
     "proxyEnabled": "启用代理",
-    "notifications": "通知"
+    "notifications": "通知",
+    "httpProxy": "HTTP 代理",
+    "webhookDesc": "发现结果和扫描完成时发送事件",
+    "proxyDesc": "通过代理路由扫描流量",
+    "notificationsDesc": "严重/高危发现告警"
   },
   "shortcuts": {
     "title": "键盘快捷键",
@@ -85,7 +132,9 @@
     "findings": "发现",
     "report": "报告",
     "tools": "工具",
-    "recent": "近期扫描"
+    "recent": "近期扫描",
+    "globalShortcuts": "全局快捷键",
+    "hint": "使用 Meta、Control、Alt 和 Shift，并用 + 分隔。示例: Meta+K。"
   },
   "diagnostics": {
     "title": "诊断",
@@ -98,14 +147,76 @@
     "updating": "更新中...",
     "copyLogs": "复制日志",
     "exportSettings": "导出设置",
-    "importSettings": "导入设置"
+    "importSettings": "导入设置",
+    "ready": "就绪",
+    "notChecked": "未检查",
+    "copied": "已复制",
+    "checking": "检查中",
+    "coreHealth": "核心健康",
+    "crashDiagnostics": "崩溃诊断",
+    "crashDiagnosticsDesc": "诊断包含前端日志、runtime flags 和非敏感应用设置。",
+    "copyDiagnosticsJson": "复制诊断 JSON",
+    "coreCrashLog": "核心崩溃日志",
+    "updates": "更新",
+    "updatesDesc": "更新使用签名的 HTTPS manifest。安装会下载已验证的软件包、应用更新并重启 BLACKHORN。",
+    "checkUpdates": "检查更新",
+    "installUpdate": "安装更新",
+    "installingUpdate": "正在安装更新",
+    "changelog": "更新日志",
+    "crashLogSize": "{{lines}} 行 · {{kb}} KB",
+    "noCrashes": "未记录崩溃",
+    "load": "加载",
+    "ok": "OK",
+    "degraded": "降级",
+    "writable": "可写",
+    "check": "检查",
+    "coreHealthUnavailable": "核心健康不可用",
+    "changelogItems": {
+      "20260601": "真实扫描遥测、Markdown 报告、模块 stdout/command/PID 诊断、专注模式和 profile rate-limit 同步。",
+      "20260531": "设置中心、高级主题预设、报告品牌标识和更丰富的工具诊断。",
+      "20260530": "实时 Data Matrix、资产雷达、可观测性面板和改进后的扫描计划布局。"
+    },
+    "installUpdate": "Install update"
   },
   "branding": {
     "title": "品牌标识",
     "companyName": "公司名称",
     "analystName": "分析师名称",
     "reportFooter": "报告页脚",
-    "primaryColor": "主色调"
+    "primaryColor": "主色调",
+    "companyPlaceholder": "BLACKHORN Security",
+    "analystPlaceholder": "您的名字",
+    "footerPlaceholder": "机密 — 仅限授权使用"
+  },
+  "moduleConfig": {
+    "enabled": "启用",
+    "disabled": "禁用",
+    "intensity": "强度",
+    "intensityDesc": {
+      "PASSIVE": "仅使用外部来源。不直接接触目标。",
+      "SAFE": "安全 HTTP 探测。不修改状态，也不发送破坏性 payload。",
+      "STANDARD": "标准主动 pentest 技术。可能在日志中产生噪声。",
+      "AGGRESSIVE": "高强度。可能给脆弱系统带来压力。需要明确批准。"
+    },
+    "moduleState": "模块状态",
+    "timeout": "超时",
+    "timeoutSummary": "~{{effective}}m · 默认 {{defaultValue}}m",
+    "seconds": "秒",
+    "resetDefault": "重置为默认",
+    "commandParameters": "命令参数",
+    "apiKeys": "API keys / tokens",
+    "produces": "产生",
+    "requires": "需要",
+    "category": "类别",
+    "done": "完成",
+    "configured": "已配置",
+    "notConfigured": "未配置"
+  },
+  "errors": {
+    "clipboardUnavailable": "剪贴板 API 不可用",
+    "copyFailed": "复制失败: {{error}}",
+    "crashLogFailed": "加载崩溃日志失败: {{error}}",
+    "coreHealthFailed": "检查核心健康失败: {{error}}"
   },
   "savedAt": "保存于 {{time}}",
   "unsavedChanges": "有未保存的更改"

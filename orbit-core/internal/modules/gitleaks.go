@@ -3,32 +3,33 @@ package modules
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 )
 
 type GitleaksModule struct{}
 
 type gitleaksResult struct {
-	Description string `json:"Description"`
-	StartLine   int    `json:"StartLine"`
-	EndLine     int    `json:"EndLine"`
-	StartColumn int    `json:"StartColumn"`
-	EndColumn   int    `json:"EndColumn"`
-	Match       string `json:"Match"`
-	Secret      string `json:"Secret"`
-	File        string `json:"File"`
-	Commit      string `json:"Commit"`
-	Entropy     float64 `json:"Entropy"`
-	Author      string `json:"Author"`
-	Email       string `json:"Email"`
-	Date        string `json:"Date"`
-	Message     string `json:"Message"`
+	Description string   `json:"Description"`
+	StartLine   int      `json:"StartLine"`
+	EndLine     int      `json:"EndLine"`
+	StartColumn int      `json:"StartColumn"`
+	EndColumn   int      `json:"EndColumn"`
+	Match       string   `json:"Match"`
+	Secret      string   `json:"Secret"`
+	File        string   `json:"File"`
+	Commit      string   `json:"Commit"`
+	Entropy     float64  `json:"Entropy"`
+	Author      string   `json:"Author"`
+	Email       string   `json:"Email"`
+	Date        string   `json:"Date"`
+	Message     string   `json:"Message"`
 	Tags        []string `json:"Tags"`
-	RuleID      string `json:"RuleID"`
-	Fingerprint string `json:"Fingerprint"`
+	RuleID      string   `json:"RuleID"`
+	Fingerprint string   `json:"Fingerprint"`
 }
 
-func (m *GitleaksModule) ID() string          { return "secret.gitleaks" }
+func (m *GitleaksModule) ID() string           { return "secret.gitleaks" }
 func (m *GitleaksModule) Name() string         { return "Gitleaks" }
 func (m *GitleaksModule) BinaryName() string   { return "gitleaks" }
 func (m *GitleaksModule) Intensity() Intensity { return IntensitySafeActive }
@@ -40,9 +41,17 @@ func (m *GitleaksModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	if ctx.TargetType != "repository" {
 		return nil, fmt.Errorf("gitleaks: only applicable for repository targets")
 	}
+	moduleID := m.ID()
+	args := []string{"detect", "--source", ctx.RawInput, "--report-format", "json", "--report-path", "/dev/stdout", "--no-banner"}
+	if redact := optionInt(ctx, moduleID, "redact_percent", 100, 0, 100); redact > 0 {
+		args = append(args, "--redact="+strconv.Itoa(redact))
+	}
+	if maxTargetMB := optionInt(ctx, moduleID, "max_target_mb", 0, 0, 1024); maxTargetMB > 0 {
+		args = append(args, "--max-target-megabytes", strconv.Itoa(maxTargetMB))
+	}
 	return &Command{
 		Binary:       "gitleaks",
-		Args:         []string{"detect", "--source", ctx.RawInput, "--report-format", "json", "--report-path", "/dev/stdout", "--no-banner"},
+		Args:         args,
 		Timeout:      10 * time.Minute,
 		RateLimitKey: "gitleaks_global",
 	}, nil
@@ -112,3 +121,5 @@ func minLen(a, b int) int {
 func (m *GitleaksModule) OnComplete(_ *ScanContext, _ []Output) []Output {
 	return nil
 }
+
+func (m *GitleaksModule) RetainOutputHistory() bool { return false }

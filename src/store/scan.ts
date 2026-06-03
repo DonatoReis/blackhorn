@@ -11,8 +11,11 @@ import type {
   FindingStatus,
 } from "@/lib/tauri";
 
+const MAX_FINDINGS_IN_MEMORY = 1000;
 const MAX_ASSETS_IN_MEMORY = 1500;
 const MAX_RECENT_OUTPUTS = 100;
+const MAX_DECISIONS_IN_MEMORY = 500;
+const MAX_NEW_MODULES_ADDED = 100;
 
 export interface ModuleState {
   id: string;
@@ -104,6 +107,14 @@ function findingKey(finding: Finding) {
   return finding.id || `${finding.module_id}:${finding.asset_value}:${finding.title}`;
 }
 
+function findingKeysFrom(findings: Finding[]) {
+  const keys: Record<string, true> = {};
+  for (const finding of findings) {
+    keys[findingKey(finding)] = true;
+  }
+  return keys;
+}
+
 function assetKey(asset: Asset) {
   return asset.id || `${asset.type}:${asset.value}`;
 }
@@ -121,6 +132,17 @@ function appendBoundedAsset(assets: Asset[], asset: Asset) {
   return next.length > MAX_ASSETS_IN_MEMORY ? next.slice(-MAX_ASSETS_IN_MEMORY) : next;
 }
 
+function boundDecisions(decisions: Decision[]) {
+  return decisions.length > MAX_DECISIONS_IN_MEMORY
+    ? decisions.slice(-MAX_DECISIONS_IN_MEMORY)
+    : decisions;
+}
+
+function boundMetrics(metrics: ScanMetrics) {
+  const decisions = boundDecisions(metrics.decisions);
+  return decisions === metrics.decisions ? metrics : { ...metrics, decisions };
+}
+
 function optionalModuleField<K extends keyof ModuleState>(
   key: K,
   value: ModuleState[K] | undefined
@@ -136,7 +158,7 @@ function insertFindingByRisk(findings: Finding[], finding: Finding) {
     if ((findings[mid]?.risk_score ?? Number.NEGATIVE_INFINITY) >= finding.risk_score) lo = mid + 1;
     else hi = mid;
   }
-  return [...findings.slice(0, lo), finding, ...findings.slice(lo)];
+  return [...findings.slice(0, lo), finding, ...findings.slice(lo)].slice(0, MAX_FINDINGS_IN_MEMORY);
 }
 
 export const useScanStore = create<ScanStore>((set) => ({
@@ -155,9 +177,11 @@ export const useScanStore = create<ScanStore>((set) => ({
     set((s) => {
       const key = findingKey(finding);
       if (s.findingKeys[key]) return s;
+      const findings = insertFindingByRisk(s.findings, finding);
+      const trimmed = findings.length !== s.findings.length + 1;
       return {
-        findingKeys: { ...s.findingKeys, [key]: true },
-        findings: insertFindingByRisk(s.findings, finding),
+        findingKeys: trimmed ? findingKeysFrom(findings) : { ...s.findingKeys, [key]: true },
+        findings,
       };
     }),
 
@@ -173,9 +197,18 @@ export const useScanStore = create<ScanStore>((set) => ({
         nextFindings.push(finding);
       }
       if (nextFindings.length === 0) return s;
+      const boundedFindings = [...s.findings, ...nextFindings]
+        .sort((a, b) => b.risk_score - a.risk_score)
+        .slice(0, MAX_FINDINGS_IN_MEMORY);
+      if (boundedFindings.length !== s.findings.length + nextFindings.length) {
+        return {
+          findingKeys: findingKeysFrom(boundedFindings),
+          findings: boundedFindings,
+        };
+      }
       return {
         findingKeys,
-        findings: [...s.findings, ...nextFindings].sort((a, b) => b.risk_score - a.risk_score),
+        findings: boundedFindings,
       };
     }),
 
@@ -272,7 +305,7 @@ export const useScanStore = create<ScanStore>((set) => ({
           stage,
         },
       },
-      decisions: [
+      decisions: boundDecisions([
         ...s.decisions,
         {
           timestamp: new Date().toISOString(),
@@ -280,14 +313,18 @@ export const useScanStore = create<ScanStore>((set) => ({
           module_name: moduleName,
           action: "skipped" as const,
           reason,
+          confidence: reason ? 70 : 45,
           duration_ms: 0,
           outputs: 0,
           stage,
         },
-      ],
+      ]),
     })),
 
-  setMetrics: (m) => set({ metrics: m, decisions: m.decisions }),
+  setMetrics: (m) => {
+    const metrics = boundMetrics(m);
+    return set({ metrics, decisions: metrics.decisions });
+  },
 
   setModuleFromJob: (job) =>
     set((s) => {
@@ -361,7 +398,7 @@ export const useScanStore = create<ScanStore>((set) => ({
 
   addNewModules: (modules) =>
     set((s) => ({
-      newModulesAdded: Array.from(new Set([...s.newModulesAdded, ...modules])),
+      newModulesAdded: Array.from(new Set([...s.newModulesAdded, ...modules])).slice(-MAX_NEW_MODULES_ADDED),
     })),
 
   setError: (error) => set({ error, status: "failed" }),

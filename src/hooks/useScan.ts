@@ -8,6 +8,9 @@ const FALLBACK_RECONCILE_ACTIVE_MS = 10_000;
 const FALLBACK_RECONCILE_IDLE_MS = 30_000;
 const FALLBACK_RECONCILE_HIDDEN_MS = 60_000;
 const SNAPSHOT_RECONCILE_LIMITS = { findingsLimit: 250, assetsLimit: 800 } as const;
+const MAX_PENDING_FINDINGS = 500;
+const MAX_PENDING_ASSETS = 800;
+const MAX_PENDING_OUTPUTS = 200;
 
 function isTerminalScanStatus(status: string) {
   return status === "completed" || status === "failed" || status === "cancelled";
@@ -24,6 +27,7 @@ export function useScan(scanId: string | null) {
     const unlisten: Array<() => void> = [];
     let cancelled = false;
     let fallback: ReturnType<typeof setTimeout> | undefined;
+    let fallbackEnabled = true;
     let fallbackInterval = FALLBACK_RECONCILE_ACTIVE_MS;
     let reconcileTimer: ReturnType<typeof setTimeout> | undefined;
     let storeFlushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -45,6 +49,11 @@ export function useScan(scanId: string | null) {
       if (!fallback) return;
       clearTimeout(fallback);
       fallback = undefined;
+    }
+
+    function stopFallback() {
+      fallbackEnabled = false;
+      clearFallback();
     }
 
     function flushStoreEvents() {
@@ -72,30 +81,52 @@ export function useScan(scanId: string | null) {
     function scheduleFallback(delay = document.hidden ? FALLBACK_RECONCILE_HIDDEN_MS : fallbackInterval) {
       if (cancelled) {
         reconciling = false;
+        clearFallback();
+        return;
+      }
+      if (!fallbackEnabled) {
+        clearFallback();
         return;
       }
       clearFallback();
       fallback = setTimeout(() => {
         fallback = undefined;
+        if (cancelled || !fallbackEnabled) return;
         scheduleReconcile(0);
         scheduleFallback();
       }, delay);
     }
 
     function setFallbackInterval(nextInterval: number) {
-      if (fallbackInterval === nextInterval) return;
+      const wasDisabled = !fallbackEnabled;
+      if (fallbackInterval === nextInterval) {
+        fallbackEnabled = true;
+        if (wasDisabled && !fallback) {
+          scheduleFallback();
+        }
+        return;
+      }
       fallbackInterval = nextInterval;
+      fallbackEnabled = true;
       if (fallback) {
         scheduleFallback();
       }
+    }
+
+    function setFallbackForScanStatus(status: string) {
+      if (isTerminalScanStatus(status)) {
+        stopFallback();
+        return;
+      }
+      setFallbackInterval(status === "paused" ? FALLBACK_RECONCILE_IDLE_MS : FALLBACK_RECONCILE_ACTIVE_MS);
     }
 
     function handleVisibilityChange() {
       if (!document.hidden) {
         flushStoreEvents();
         scheduleReconcile(0);
-        scheduleFallback(0);
-      } else if (fallback) {
+        if (fallbackEnabled) scheduleFallback(0);
+      } else if (fallback && fallbackEnabled) {
         scheduleFallback(FALLBACK_RECONCILE_HIDDEN_MS);
       }
     }
@@ -113,11 +144,7 @@ export function useScan(scanId: string | null) {
 
         if (snapshot.summary) {
           getStore().setSummary(snapshot.summary);
-          setFallbackInterval(
-            isTerminalScanStatus(snapshot.summary.status) || snapshot.summary.status === "paused"
-              ? FALLBACK_RECONCILE_IDLE_MS
-              : FALLBACK_RECONCILE_ACTIVE_MS
-          );
+          setFallbackForScanStatus(snapshot.summary.status);
         }
         snapshot.jobs?.forEach((job) => getStore().setModuleFromJob(job));
         getStore().addFindings(snapshot.findings ?? []);
@@ -207,7 +234,8 @@ export function useScan(scanId: string | null) {
           await onScanEvent("scan:finding", (e) => {
             if (e.scan_id === activeScanId) {
               pendingFindings.push(e.finding);
-              scheduleStoreFlush();
+              if (pendingFindings.length >= MAX_PENDING_FINDINGS) flushStoreEvents();
+              else scheduleStoreFlush();
             }
           })
         );
@@ -215,7 +243,8 @@ export function useScan(scanId: string | null) {
           await onScanEvent("scan:asset", (e) => {
             if (e.scan_id === activeScanId) {
               pendingAssets.push(e.asset);
-              scheduleStoreFlush();
+              if (pendingAssets.length >= MAX_PENDING_ASSETS) flushStoreEvents();
+              else scheduleStoreFlush();
             }
           })
         );
@@ -223,7 +252,8 @@ export function useScan(scanId: string | null) {
           await onScanEvent("scan:output", (e) => {
             if (e.scan_id === activeScanId) {
               pendingOutputs.push({ module_id: e.module_id, preview: e.preview });
-              scheduleStoreFlush();
+              if (pendingOutputs.length >= MAX_PENDING_OUTPUTS) flushStoreEvents();
+              else scheduleStoreFlush();
             }
           })
         );
@@ -278,7 +308,7 @@ export function useScan(scanId: string | null) {
               getStore().setSummary(e.summary);
               if (e.metrics) getStore().setMetrics(e.metrics);
               flushStoreEvents();
-              setFallbackInterval(FALLBACK_RECONCILE_IDLE_MS);
+              stopFallback();
               scheduleReconcile(0);
             }
           })
@@ -287,7 +317,7 @@ export function useScan(scanId: string | null) {
           await onScanEvent("scan:failed", (e) => {
             if (e.scan_id === activeScanId) {
               getStore().setError(e.error);
-              setFallbackInterval(FALLBACK_RECONCILE_IDLE_MS);
+              stopFallback();
               scheduleReconcile(0);
             }
           })

@@ -6,3 +6,4 @@ pub mod projects;
 pub mod reports;
 pub mod scan;
 pub mod tools;
+pub mod window;

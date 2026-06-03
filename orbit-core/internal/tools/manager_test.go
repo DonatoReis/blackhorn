@@ -71,6 +71,19 @@ func TestPythonShimWithPATHRuntimeIsOutdated(t *testing.T) {
 	}
 }
 
+func TestPythonShimInspectionIsBounded(t *testing.T) {
+	dir := t.TempDir()
+	shim := filepath.Join(dir, "paramspider")
+	content := strings.Repeat("x", maxPythonShimInspectBytes) + "exec python3 -m paramspider.main"
+	if err := os.WriteFile(shim, []byte(content), 0o755); err != nil {
+		t.Fatalf("write shim: %v", err)
+	}
+
+	if pythonShimUsesPATHRuntime(shim) {
+		t.Fatal("pythonShimUsesPATHRuntime read past bounded inspection window")
+	}
+}
+
 func TestFixedInstallCommands(t *testing.T) {
 	tests := map[string]string{
 		"paramspider": "git+https://github.com/devanshbatham/paramspider.git",
@@ -100,8 +113,46 @@ func TestFixedInstallCommands(t *testing.T) {
 	if got := minVersions["python3"]; got != "3.10" {
 		t.Fatalf("python min version = %q, want 3.10", got)
 	}
-	if got := InstallHintForPlatform("paramspider"); !strings.Contains(got, "--target ~/.orbit/tools/python") {
+	if got := InstallHintForPlatform("paramspider"); !strings.Contains(got, "--target ~/.blackhorn/tools/python") {
 		t.Fatalf("paramspider install hint = %q, want managed Python target", got)
+	}
+}
+
+func TestSafeToolOutputRedactsAndTruncates(t *testing.T) {
+	raw := []byte("Authorization: Bearer install-secret\n" + strings.Repeat("x", maxToolOutputPreview+40))
+	got := safeToolOutput(raw)
+	if strings.Contains(got, "install-secret") {
+		t.Fatalf("safeToolOutput leaked secret: %q", got)
+	}
+	if len(got) > maxToolOutputPreview+len("…") {
+		t.Fatalf("safeToolOutput length = %d, want bounded output", len(got))
+	}
+	if !strings.Contains(got, "[redacted]") {
+		t.Fatalf("safeToolOutput = %q, want redaction marker", got)
+	}
+}
+
+func TestSafeInstallLogLinesBoundsOutput(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < maxInstallLogLines+8; i++ {
+		b.WriteString("line token=line-secret ")
+		b.WriteString(strings.Repeat("x", maxInstallLogLineLen+20))
+		b.WriteByte('\n')
+	}
+	lines := safeInstallLogLines([]byte(b.String()))
+	if len(lines) != maxInstallLogLines+1 {
+		t.Fatalf("lines = %d, want %d including truncation marker", len(lines), maxInstallLogLines+1)
+	}
+	if lines[len(lines)-1] != "… output truncated" {
+		t.Fatalf("last line = %q, want truncation marker", lines[len(lines)-1])
+	}
+	for _, line := range lines[:len(lines)-1] {
+		if strings.Contains(line, "line-secret") {
+			t.Fatalf("safeInstallLogLines leaked secret: %q", line)
+		}
+		if len(line) > maxInstallLogLineLen+len("…") {
+			t.Fatalf("line length = %d, want bounded line", len(line))
+		}
 	}
 }
 

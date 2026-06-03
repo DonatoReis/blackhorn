@@ -1,6 +1,6 @@
-use crate::commands::scan::{proxy_delete, proxy_get, proxy_post};
 use crate::core::CoreState;
 use crate::error::CommandResult;
+use crate::proxy::{proxy_delete, proxy_get, proxy_post};
 use crate::url_encoding;
 use tauri::{AppHandle, State};
 

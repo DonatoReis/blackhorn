@@ -3,12 +3,12 @@
 <br/>
 
 ```
- ██████╗ ██████╗ ██████╗ ██╗████████╗
-██╔═══██╗██╔══██╗██╔══██╗██║╚══██╔══╝
-██║   ██║██████╔╝██████╔╝██║   ██║
-██║   ██║██╔══██╗██╔══██╗██║   ██║
-╚██████╔╝██║  ██║██████╔╝██║   ██║
- ╚═════╝ ╚═╝  ╚═╝╚═════╝ ╚═╝   ╚═╝
+██████╗ ██╗      █████╗  ██████╗██╗  ██╗██╗  ██╗ ██████╗ ██████╗ ███╗   ██╗
+██╔══██╗██║     ██╔══██╗██╔════╝██║ ██╔╝██║  ██║██╔═══██╗██╔══██╗████╗  ██║
+██████╔╝██║     ███████║██║     █████╔╝ ███████║██║   ██║██████╔╝██╔██╗ ██║
+██╔══██╗██║     ██╔══██║██║     ██╔═██╗ ██╔══██║██║   ██║██╔══██╗██║╚██╗██║
+██████╔╝███████╗██║  ██║╚██████╗██║  ██╗██║  ██║╚██████╔╝██║  ██║██║ ╚████║
+╚═════╝ ╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝
 ```
 
 ### Security Orchestrator
@@ -17,7 +17,7 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/version-0.1.0-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](https://github.com/DonatoReis/Orbit/releases)
+[![Version](https://img.shields.io/badge/version-0.1.0-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](https://github.com/DonatoReis/BLACKHORN/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](#installation)
 [![License](https://img.shields.io/badge/license-proprietary-0d0d0d?style=flat-square&labelColor=0d0d0d&color=444)](LICENSE)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-0d0d0d?style=flat-square&labelColor=0d0d0d&color=24c8db)](https://tauri.app)
@@ -32,11 +32,11 @@
 
 ## Overview
 
-ORBIT is a **desktop security orchestrator** that chains industry-standard offensive tools into a single coherent pipeline — from passive recon to deep vulnerability scanning — with zero manual glue code.
+BLACKHORN is a **desktop security orchestrator** that chains industry-standard offensive tools into a single coherent pipeline — from passive recon to deep vulnerability scanning — with zero manual glue code.
 
-You pick a target, a scan profile, and ORBIT does the rest: it builds an execution plan, runs each tool in the right order, correlates findings, scores risk, and generates a professional pentest report. All locally, with full control over rate limits and scope.
+You pick a target, a scan profile, and BLACKHORN does the rest: it builds an execution plan, runs each tool in the right order, correlates findings, scores risk, and generates a professional pentest report. All locally, with full control over rate limits and scope.
 
-> **Authorized use only.** ORBIT requires explicit acknowledgment of authorization before executing any active scan. Offensive scanning against targets you don't own or have written permission to test is illegal in most jurisdictions.
+> **Authorized use only.** BLACKHORN requires explicit acknowledgment of authorization before executing any active scan. Offensive scanning against targets you don't own or have written permission to test is illegal in most jurisdictions.
 
 ---
 
@@ -81,7 +81,7 @@ You pick a target, a scan profile, and ORBIT does the rest: it builds an executi
 
 ### Module Pipeline
 
-ORBIT orchestrates **29+ security tools** across 5 stages. Each module declares what it consumes and produces; the planner builds a dependency DAG automatically.
+BLACKHORN orchestrates **29+ security tools** across 5 stages. Each module declares what it consumes and produces; the planner builds a dependency DAG automatically.
 
 ```
 Stage 0 — Passive Recon
@@ -102,7 +102,7 @@ Stage 4 — Vulnerability Scanning
 
 ### Anti-Soft-404 Engine
 
-ORBIT ships a three-layer false-positive reduction system for historical URLs:
+BLACKHORN ships a three-layer false-positive reduction system for historical URLs:
 
 1. **Stage 1 filter** — `httpx` discards endpoints with soft-404 titles or near-empty bodies before they enter the context
 2. **Stage 3 filter** — `katana` discards non-200 responses and soft-404 bodies from inline crawl results
@@ -144,7 +144,7 @@ Both **Technical** and **Executive** report types are supported.
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                     ORBIT Desktop App                    │
+│                   BLACKHORN Desktop App                  │
 │                                                         │
 │  ┌──────────────┐    IPC/SSE     ┌──────────────────┐  │
 │  │  React 19 UI │◄──────────────►│   Tauri v2 Shell │  │
@@ -226,7 +226,7 @@ Both **Technical** and **Executive** report types are supported.
 | [simplerecon](https://github.com/storenth/simplerecon) | Recon framework |
 | [paramspider](https://github.com/devanshbatham/ParamSpider) | Parameter discovery |
 
-ORBIT's **Tools** screen shows which tools are installed and lets you install missing ones with one click.
+BLACKHORN's **Tools** screen shows which tools are installed and lets you install missing ones with one click.
 
 ### Build Dependencies
 
@@ -241,20 +241,20 @@ ORBIT's **Tools** screen shows which tools are installed and lets you install mi
 
 ### Download (Recommended)
 
-Pre-built installers are available on the [Releases](https://github.com/DonatoReis/Orbit/releases) page.
+Pre-built installers are available on the [Releases](https://github.com/DonatoReis/BLACKHORN/releases) page.
 
 | Platform | File |
 |----------|------|
-| macOS (Apple Silicon) | `ORBIT_0.x.x_aarch64.dmg` |
-| macOS (Intel) | `ORBIT_0.x.x_x64.dmg` |
-| Linux (x86_64) | `orbit_0.x.x_amd64.AppImage` |
+| macOS (Apple Silicon) | `BLACKHORN_0.x.x_aarch64.dmg` |
+| macOS (Intel) | `BLACKHORN_0.x.x_x64.dmg` |
+| Linux (x86_64) | `blackhorn_0.x.x_amd64.AppImage` |
 
 ### Build from Source
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/DonatoReis/Orbit.git
-cd Orbit
+git clone https://github.com/DonatoReis/BLACKHORN.git
+cd BLACKHORN
 
 # 2. Install Node.js dependencies
 npm install
@@ -263,10 +263,18 @@ npm install
 npm run core:build          # macOS Apple Silicon
 npm run core:build:linux    # Linux x86_64
 
-# 4. Build and package the desktop app
-npm run tauri build
+# 4. Build and package the desktop app locally
+npm run app:build
 
 # The installer will be at: src-tauri/target/release/bundle/
+```
+
+Signed updater artifacts are produced only by release builds:
+
+```bash
+TAURI_SIGNING_PRIVATE_KEY="..." \
+BLACKHORN_UPDATE_ENDPOINT="https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}" \
+npm run app:build:signed
 ```
 
 ### Development Mode
@@ -284,7 +292,7 @@ npm run tauri dev            # start Tauri dev server
 
 ## Updates
 
-ORBIT ships a signed auto-updater. When a new version is available, a notification appears in the app — click **Install Update** and ORBIT restarts with the new version.
+BLACKHORN ships a signed auto-updater. When a new version is available, the Diagnostics screen can check the manifest and **Install Update** downloads the verified package, applies it and restarts BLACKHORN.
 
 Updates are signed with **ed25519** keys. The public key is embedded at build time; the binary refuses to apply any update that fails signature verification.
 
@@ -302,7 +310,7 @@ Response (JSON):
   "pub_date": "2026-06-15T00:00:00Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://releases.example.com/orbit/ORBIT.app.tar.gz",
+      "url": "https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz",
       "signature": "<base64-minisign-signature>"
     }
   }
@@ -315,20 +323,30 @@ Response (JSON):
 # 1. Generate release notes
 npm run release:notes
 
-# 2. Generate and sign the update manifest
+# 2. Build signed updater artifacts
+TAURI_SIGNING_PRIVATE_KEY="..." \
+BLACKHORN_UPDATE_ENDPOINT="https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}" \
+npm run app:build:signed
+
+# 3. Upload BLACKHORN.app.tar.gz and BLACKHORN.app.tar.gz.sig to the release CDN
+
+# 4. Generate the public update manifest
+BLACKHORN_UPDATE_ARTIFACT_URL="https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz" \
 npm run release:update-manifest
 
-# 3. Tag and push
+# 5. Tag and push
 git tag v0.2.0
 git push origin v0.2.0
 ```
+
+For local upgrade tests only, set `BLACKHORN_ALLOW_INSECURE_UPDATE=1` and point `BLACKHORN_UPDATE_ENDPOINT` / `BLACKHORN_UPDATE_ARTIFACT_URL` to a local server. Release builds must keep the default HTTPS-only behavior.
 
 ---
 
 ## Project Structure
 
 ```
-orbit/
+blackhorn/
 ├── src/                          # React frontend
 │   ├── screens/                  # Main app screens
 │   │   ├── TargetInput.tsx       # Target + profile selection
@@ -382,7 +400,7 @@ orbit/
 │   └── update-manifest.mjs       # Signed manifest generator
 │
 └── release-notes/                # Changelogs by version
-    ├── ORBIT-0.1.0.md
+    ├── BLACKHORN-0.1.0.md
     └── latest.json
 ```
 
@@ -467,20 +485,20 @@ KeyWebEndpoints →  nuclei        →  KeyFindings
 - Scan Plan with draggable DAG visualization
 - Recent scans history with snapshot restore
 
-See [release-notes/ORBIT-0.1.0.md](release-notes/ORBIT-0.1.0.md) for full details.
+See [release-notes/BLACKHORN-0.1.0.md](release-notes/BLACKHORN-0.1.0.md) for full details.
 
 ---
 
 ## Security
 
-ORBIT is a security tool — its own security matters.
+BLACKHORN is a security tool — its own security matters.
 
 - **Scope enforcement**: all modules check `ScopePolicy` before sending requests; out-of-scope targets are blocked at the executor level
 - **Update signing**: every update artifact is verified against an embedded ed25519 public key; tampered or unsigned updates are rejected
-- **No telemetry**: ORBIT does not send any scan data, findings, or usage metrics to external servers
+- **No telemetry**: BLACKHORN does not send any scan data, findings, or usage metrics to external servers
 - **Local-first**: all data is stored in a local SQLite database; nothing leaves your machine unless you explicitly export
 
-To report a vulnerability, open a [GitHub Security Advisory](https://github.com/DonatoReis/Orbit/security/advisories/new) — do not open a public issue.
+To report a vulnerability, open a [GitHub Security Advisory](https://github.com/DonatoReis/BLACKHORN/security/advisories/new) — do not open a public issue.
 
 ---
 
@@ -499,8 +517,8 @@ Pull requests are welcome. For significant changes, open an issue first to discu
 ### Local Setup
 
 ```bash
-git clone https://github.com/DonatoReis/Orbit.git
-cd Orbit
+git clone https://github.com/DonatoReis/BLACKHORN.git
+cd BLACKHORN
 npm install
 npm run core:build
 npm run tauri dev
@@ -510,7 +528,7 @@ npm run tauri dev
 
 ## License
 
-ORBIT is proprietary software. See [LICENSE](LICENSE) for terms.
+BLACKHORN is proprietary software. See [LICENSE](LICENSE) for terms.
 
 The bundled security tools (subfinder, nuclei, katana, etc.) are subject to their own respective licenses.
 
@@ -520,6 +538,6 @@ The bundled security tools (subfinder, nuclei, katana, etc.) are subject to thei
 
 Built for authorized security professionals.
 
-**[Releases](https://github.com/DonatoReis/Orbit/releases) · [Issues](https://github.com/DonatoReis/Orbit/issues) · [Security](https://github.com/DonatoReis/Orbit/security)**
+**[Releases](https://github.com/DonatoReis/BLACKHORN/releases) · [Issues](https://github.com/DonatoReis/BLACKHORN/issues) · [Security](https://github.com/DonatoReis/BLACKHORN/security)**
 
 </div>

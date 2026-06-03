@@ -1,5 +1,6 @@
 {
   "nav": {
+    "main": "Navegación principal",
     "target": "Objetivo",
     "progress": "Progreso",
     "plan": "Plan",
@@ -65,7 +66,7 @@
     "noResults": "No se encontraron comandos"
   },
   "onboarding": {
-    "welcome": "Bienvenido a ORBIT",
+    "welcome": "Bienvenido a BLACKHORN",
     "subtitle": "Plataforma de orquestación de seguridad ofensiva autorizada",
     "step1_title": "Define el objetivo",
     "step1_desc": "Ingresa un dominio, IP, CIDR o repositorio que estés autorizado a probar.",
@@ -76,6 +77,67 @@
     "legalNotice": "Usar solo en objetivos autorizados. El uso no autorizado es un delito.",
     "getStarted": "Comenzar",
     "skip": "Saltar introducción"
+  },
+  "tools": {
+    "title": "Registro de herramientas",
+    "installedCount": "{{installed}}/{{total}} instaladas",
+    "installAll": "Instalar todas",
+    "repair": "Reparar",
+    "repairing": "Reparando…",
+    "diagnostic": "Diagnóstico",
+    "refresh": "Actualizar",
+    "retry": "Reintentar",
+    "checkingRegistry": "Verificando registro de herramientas...",
+    "installing": "Instalando…",
+    "install": "Instalar",
+    "installDone": "LISTO",
+    "copyInstallCommand": "Copiar comando de instalación:\n{{command}}",
+    "copyCmd": "Copiar cmd",
+    "openDocs": "Abrir docs: {{url}}",
+    "docs": "Docs",
+    "updateLatest": "Actualizar a la última versión",
+    "update": "Actualizar",
+    "diagnosticResult": "Resultado del diagnóstico",
+    "toolsDirOk": "✓ Directorio de herramientas OK",
+    "toolsDirNotWritable": "⚑ Directorio de herramientas sin escritura",
+    "managedCount": "{{managed}}/{{total}} gestionadas",
+    "permissionIssues": "Problemas de permisos",
+    "externalTools": "Externas (no gestionadas por BLACKHORN)",
+    "toolsDir": "Directorio de herramientas",
+    "noteBinaries": "binarios y shims →",
+    "notePython": "paquetes Python →",
+    "noteHomebrew": "Homebrew se usa cuando la herramienta oficial publica una fórmula.",
+    "corePath": "PATH del core",
+    "status": {
+      "installed": "INSTALADA",
+      "missing": "FALTANTE",
+      "outdated": "DESACTUALIZADA",
+      "checking": "VERIFICANDO"
+    },
+    "groups": {
+      "passiveRecon": "RECON PASIVO",
+      "runtime": "RUNTIME",
+      "subdomainDiscovery": "DESCUBRIMIENTO DE SUBDOMINIOS",
+      "urlDiscovery": "DESCUBRIMIENTO DE URLS",
+      "dnsNetwork": "DNS / RED",
+      "webProbing": "PROBING WEB",
+      "urlProcessing": "PROCESAMIENTO DE URLS",
+      "vulnScanning": "SCAN DE VULNS",
+      "xss": "XSS",
+      "cms": "CMS",
+      "secrets": "SECRETOS",
+      "other": "OTROS"
+    },
+    "errors": {
+      "pathUnavailable": "Ruta de herramientas no disponible: {{error}}",
+      "repairFailed": "La reparación falló: {{error}}",
+      "updateFailed": "La actualización de {{tool}} falló: {{error}}",
+      "diagnosticFailed": "El diagnóstico falló: {{error}}",
+      "installFailed": "La instalación falló: {{error}}",
+      "copyFailed": "La copia falló: {{error}}",
+      "registryUnavailable": "Registro de herramientas no disponible",
+      "registryUnavailableWithError": "Registro de herramientas no disponible: {{error}}"
+    }
   },
   "errors": {
     "generic": "Ocurrió un error inesperado.",

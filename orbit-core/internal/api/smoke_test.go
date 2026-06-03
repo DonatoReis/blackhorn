@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -29,6 +30,8 @@ func TestSmokeRoutes(t *testing.T) {
 		{http.MethodGet, "/api/v1/scans", http.StatusOK},
 		{http.MethodGet, "/api/v1/tools", http.StatusOK},
 		{http.MethodGet, "/api/v1/tools/diagnostic", http.StatusOK},
+		{http.MethodGet, "/api/v1/modules/settings-schema", http.StatusOK},
+		{http.MethodGet, "/api/v1/modules/settings", http.StatusOK},
 		{http.MethodGet, "/api/v1/modules/timeouts", http.StatusOK},
 		// These return 4xx or 200 for missing/invalid IDs — non-panic responses.
 		{http.MethodGet, "/api/v1/scans/nonexistent", http.StatusNotFound},
@@ -44,6 +47,91 @@ func TestSmokeRoutes(t *testing.T) {
 		if rec.Code != tc.want {
 			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, rec.Code, tc.want)
 		}
+	}
+}
+
+func TestCorsLocalOnlyAllowsKnownDevOrigins(t *testing.T) {
+	for _, origin := range []string{"http://localhost:1420", "http://127.0.0.1:1420"} {
+		req := httptest.NewRequest(http.MethodOptions, "/health", nil)
+		req.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+
+		corsLocal(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})).ServeHTTP(rec, req)
+
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != origin {
+			t.Fatalf("allowed origin header = %q, want %q", got, origin)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodOptions, "/health", nil)
+	req.Header.Set("Origin", "https://example.com")
+	rec := httptest.NewRecorder()
+
+	corsLocal(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})).ServeHTTP(rec, req)
+
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("unexpected CORS header for untrusted origin: %q", got)
+	}
+}
+
+func TestHealthIncludesMemoryStats(t *testing.T) {
+	database, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer database.Close()
+
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	rec := httptest.NewRecorder()
+	NewServer(Config{Version: "smoke", DB: database, DataDir: t.TempDir()}).Router().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("health returned %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var got struct {
+		Memory map[string]uint64 `json:"memory"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode health: %v", err)
+	}
+	if got.Memory["sys_bytes"] == 0 || got.Memory["heap_alloc_bytes"] == 0 {
+		t.Fatalf("health memory stats missing core counters: %+v", got.Memory)
+	}
+}
+
+func TestModuleSettingsRoundtrip(t *testing.T) {
+	database, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer database.Close()
+
+	ctx := t.Context()
+	if err := database.SetModuleSettings(ctx, "web.httpx",
+		map[string]any{"threads": 42, "follow_redirects": false},
+		map[string]string{},
+	); err != nil {
+		t.Fatalf("SetModuleSettings: %v", err)
+	}
+	if err := database.SetModuleSettings(ctx, "web.wpscan",
+		map[string]any{"plugins_detection": "aggressive"},
+		map[string]string{"api_token": "secret"},
+	); err != nil {
+		t.Fatalf("SetModuleSettings secrets: %v", err)
+	}
+
+	settings, err := database.GetAllModuleSettings(ctx)
+	if err != nil {
+		t.Fatalf("GetAllModuleSettings: %v", err)
+	}
+	if got := settings["web.httpx"].Options["threads"]; got != float64(42) {
+		t.Fatalf("web.httpx threads = %#v, want 42", got)
+	}
+	if got := settings["web.httpx"].Options["follow_redirects"]; got != false {
+		t.Fatalf("web.httpx follow_redirects = %#v, want false", got)
+	}
+	if got := settings["web.wpscan"].Secrets["api_token"]; got != "secret" {
+		t.Fatalf("web.wpscan api_token = %#v, want stored secret", got)
 	}
 }
 

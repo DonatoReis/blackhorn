@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
 
 interface BootingProps {
@@ -6,7 +7,7 @@ interface BootingProps {
 }
 
 const BOOT_LINES = [
-  'ORBIT SECURITY PLATFORM v2.1.0',
+  'BLACKHORN SECURITY PLATFORM v2.1.0',
   'INITIALIZING KERNEL MODULES...',
   'LOADING CRYPTOGRAPHIC ENGINE...',
   'ESTABLISHING SECURE CHANNEL...',
@@ -14,7 +15,7 @@ const BOOT_LINES = [
   'CORE SUBSYSTEM ONLINE',
 ]
 
-function PulsingDot({ size, delay, x, y }: { size: number; delay: number; x: number; y: number }) {
+function PulsingDot({ size, delay, x, y, animate }: { size: number; delay: number; x: number; y: number; animate: boolean }) {
   return (
     <circle
       cx={x}
@@ -23,13 +24,14 @@ function PulsingDot({ size, delay, x, y }: { size: number; delay: number; x: num
       style={{
         fill: 'var(--accent-teal)',
         opacity: 0.8,
-        animation: `orbit-dot-pulse 2.4s ease-in-out ${delay}ms infinite`,
+        animation: animate ? `orbit-dot-pulse 2.4s ease-in-out ${delay}ms infinite` : 'none',
       }}
     />
   )
 }
 
 export function CoreBooting({ visible }: BootingProps) {
+  const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const [bootLine, setBootLine] = useState(0)
   const [chars, setChars] = useState('')
@@ -38,7 +40,13 @@ export function CoreBooting({ visible }: BootingProps) {
   const startRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!visible || !visualEffectsEnabled) return
+    if (!visible) return
+    if (!documentVisible) return
+    if (!visualEffectsEnabled) {
+      setBootLine(BOOT_LINES.length)
+      setChars(BOOT_LINES[BOOT_LINES.length - 1] ?? '')
+      return
+    }
 
     let lineIdx = 0
     let charIdx = 0
@@ -72,7 +80,7 @@ export function CoreBooting({ visible }: BootingProps) {
       clearInterval(interval)
       if (frameRef.current) cancelAnimationFrame(frameRef.current)
     }
-  }, [visible, visualEffectsEnabled])
+  }, [documentVisible, visible, visualEffectsEnabled])
 
   if (!visible) return null
 
@@ -152,14 +160,14 @@ export function CoreBooting({ visible }: BootingProps) {
             const y = cy + r * Math.sin(angle)
             const delay = (i / count) * 2400 + (r / 215) * 600
             return (
-              <PulsingDot key={`${r}-${i}`} size={size} delay={delay} x={x} y={y} />
+              <PulsingDot key={`${r}-${i}`} size={size} delay={delay} x={x} y={y} animate={visualEffectsEnabled} />
             )
           })
         )}
 
         {/* center core */}
         <circle cx={cx} cy={cy} r={8} fill="var(--accent-teal)" opacity={0.9}
-          style={{ animation: 'orbit-dot-pulse 1.2s ease-in-out infinite' }}
+          style={{ animation: visualEffectsEnabled ? 'orbit-dot-pulse 1.2s ease-in-out infinite' : 'none' }}
         />
         <circle cx={cx} cy={cy} r={14} fill="none" stroke="var(--accent-teal)" strokeWidth={1} opacity={0.35} />
         <circle cx={cx} cy={cy} r={20} fill="none" stroke="var(--accent-teal)" strokeWidth={0.5} opacity={0.15} />
@@ -194,7 +202,7 @@ export function CoreBooting({ visible }: BootingProps) {
           <span style={{
             width: 7, height: 13, background: 'var(--accent-teal)',
             display: 'inline-block', marginLeft: 2,
-            animation: 'blink-cursor 0.8s step-end infinite',
+            animation: visualEffectsEnabled ? 'blink-cursor 0.8s step-end infinite' : 'none',
             opacity: 0.9,
           }} />
         </div>

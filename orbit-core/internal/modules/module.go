@@ -79,6 +79,7 @@ type Command struct {
 	WorkDir        string
 	AllowExitCodes []int
 	ForceStdinEOF  bool
+	CleanupPaths   []string
 }
 
 const StdinFilePlaceholder = "{{ORBIT_STDIN_FILE}}"
@@ -93,6 +94,8 @@ type ScanContext struct {
 	Profile         string
 	DataDir         string
 	GlobalRateLimit int
+	ModuleOptions   map[string]map[string]any
+	ModuleSecrets   map[string]map[string]string
 	Subdomains      []string
 	IPs             []string
 	WebEndpoints    []string
@@ -111,10 +114,14 @@ type ScanContext struct {
 }
 
 func rateLimitArg(ctx *ScanContext, fallback int) string {
+	return strconv.Itoa(rateLimitValue(ctx, fallback))
+}
+
+func rateLimitValue(ctx *ScanContext, fallback int) int {
 	if ctx != nil && ctx.GlobalRateLimit > 0 {
-		return strconv.Itoa(ctx.GlobalRateLimit)
+		return ctx.GlobalRateLimit
 	}
-	return strconv.Itoa(fallback)
+	return fallback
 }
 
 // ScopePolicy define o que está in/out of scope.

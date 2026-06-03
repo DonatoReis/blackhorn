@@ -1,6 +1,6 @@
 use crate::error::CommandResult;
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 
 const MAIN_WINDOW_LABEL: &str = "main";
@@ -25,10 +25,7 @@ pub fn restore_main_window(app: AppHandle) -> CommandResult<()> {
 }
 
 #[tauri::command]
-pub fn complete_quick_target(
-    app: AppHandle,
-    payload: QuickTargetPlanPayload,
-) -> CommandResult<()> {
+pub fn complete_quick_target(app: AppHandle, payload: QuickTargetPlanPayload) -> CommandResult<()> {
     // Emite o plano para a janela principal antes de fechar o compacto,
     // garantindo que o listener já está registrado quando o evento chega.
     app.emit_to(MAIN_WINDOW_LABEL, "app:quick-target-plan", payload)?;
@@ -79,8 +76,9 @@ pub fn show_quick_target_window<R: Runtime>(app: &AppHandle<R>) {
     {
         Ok(window) => {
             apply_window_glass(&window);
-            close_on_focus_loss(app.clone(), window.clone());
             show_centered(&window);
+            let created_at = Instant::now();
+            close_on_focus_loss(app.clone(), window.clone(), created_at);
         }
         Err(err) => tracing::warn!("failed to create quick target window: {}", err),
     }
@@ -149,19 +147,35 @@ fn is_quick_target_visible<R: Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 /// Fecha o compacto quando ele perde foco.
-/// Delay de 180ms para não fechar ao clicar dentro de dialogs nativos do próprio compacto.
-fn close_on_focus_loss<R: Runtime>(app: AppHandle<R>, window: tauri::WebviewWindow<R>) {
+///
+/// `created_at` é o instante em que a janela foi criada. Eventos Focused(false)
+/// que chegam antes de 800ms são ignorados — o macOS emite esse evento espúrio
+/// logo após a criação quando o clique veio do menu bar (o foco fica no menu bar
+/// por alguns frames antes de ser transferido para a nova janela).
+///
+/// Após a janela estar "estável" (>800ms), qualquer Focused(false) confirmado
+/// após 150ms fecha o compacto silenciosamente.
+fn close_on_focus_loss<R: Runtime>(
+    app: AppHandle<R>,
+    window: tauri::WebviewWindow<R>,
+    created_at: Instant,
+) {
     window.on_window_event(move |event| {
         if !matches!(event, tauri::WindowEvent::Focused(false)) {
             return;
         }
+        // Ignora perda de foco nos primeiros 800ms de vida da janela.
+        if created_at.elapsed() < Duration::from_millis(800) {
+            return;
+        }
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(180)).await;
+            // 150ms de debounce: aguarda o foco estabilizar antes de fechar.
+            // Necessário para não fechar ao clicar em dialogs nativos do compacto.
+            tokio::time::sleep(Duration::from_millis(150)).await;
             if let Some(window) = app.get_webview_window(QUICK_TARGET_LABEL) {
                 if !window.is_focused().unwrap_or(false) {
                     let _ = window.close();
-                    // Não abre a janela principal — fechar por perda de foco é silencioso.
                 }
             }
         });

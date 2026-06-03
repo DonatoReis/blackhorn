@@ -73,6 +73,58 @@ func TestRunnerReturnsErrorForNonZeroExit(t *testing.T) {
 	}
 }
 
+func TestSanitizePreviewRedactsSensitiveValues(t *testing.T) {
+	input := "Authorization: Bearer abc.def.ghi token=plain https://x.test/?api_key=abc123 github_pat_abcdefghijklmnopqrstuvwxyz ghp_abcdefghijklmnopqrstuvwxyz"
+	got := SanitizePreview(input)
+	for _, leaked := range []string{"abc.def.ghi", "token=plain", "api_key=abc123", "github_pat_abcdefghijklmnopqrstuvwxyz", "ghp_abcdefghijklmnopqrstuvwxyz"} {
+		if strings.Contains(got, leaked) {
+			t.Fatalf("SanitizePreview leaked %q in %q", leaked, got)
+		}
+	}
+	if !strings.Contains(got, "[redacted]") {
+		t.Fatalf("SanitizePreview = %q, want redaction marker", got)
+	}
+}
+
+func TestCommandPreviewRedactsSensitiveHeaders(t *testing.T) {
+	got := commandPreview("/bin/tool", []string{"-H", "Authorization: Bearer header-secret", "--api-key", "flag-secret"})
+	for _, leaked := range []string{"header-secret", "flag-secret"} {
+		if strings.Contains(got, leaked) {
+			t.Fatalf("commandPreview leaked %q in %q", leaked, got)
+		}
+	}
+}
+
+func TestRunnerRedactsSensitivePreviews(t *testing.T) {
+	dataDir := t.TempDir()
+	toolsDir := filepath.Join(dataDir, "tools")
+	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
+		t.Fatalf("mkdir tools: %v", err)
+	}
+	script := filepath.Join(toolsDir, "failtool")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho 'https://x.test/?token=stdout-secret'\necho 'Authorization: Bearer stderr-secret' >&2\nexit 2\n"), 0o755); err != nil {
+		t.Fatalf("write script: %v", err)
+	}
+
+	result, err := NewRunner(dataDir).Run(context.Background(), failingModule{}, &modules.ScanContext{}, nil, nil)
+
+	if err == nil {
+		t.Fatal("expected non-zero exit to return error")
+	}
+	if result == nil {
+		t.Fatal("expected result with previews")
+	}
+	for label, value := range map[string]string{
+		"stderr":        result.Stderr,
+		"stdoutPreview": result.StdoutPreview,
+		"error":         err.Error(),
+	} {
+		if strings.Contains(value, "stdout-secret") || strings.Contains(value, "stderr-secret") {
+			t.Fatalf("%s leaked secret: %q", label, value)
+		}
+	}
+}
+
 type eofModule struct{}
 
 func (m eofModule) ID() string                   { return "test.eof" }
@@ -171,5 +223,132 @@ func TestRunnerWritesStdinWhenForceEOFAlsoSet(t *testing.T) {
 	}
 	if len(handled) != 1 || handled[0].Value != "payload" {
 		t.Fatalf("handled outputs = %#v, want payload", handled)
+	}
+}
+
+type noHistoryModule struct {
+	completeOutputs *int
+	completeRaw     *string
+}
+
+func (m noHistoryModule) ID() string                   { return "test.no-history" }
+func (m noHistoryModule) Name() string                 { return "no-history" }
+func (m noHistoryModule) BinaryName() string           { return "no-history-tool" }
+func (m noHistoryModule) Intensity() modules.Intensity { return modules.IntensityPassive }
+func (m noHistoryModule) Preconditions() []modules.ContextKey {
+	return nil
+}
+func (m noHistoryModule) Produces() []modules.ContextKey {
+	return nil
+}
+func (m noHistoryModule) BuildCommand(*modules.ScanContext) (*modules.Command, error) {
+	return &modules.Command{Binary: "no-history-tool", Timeout: time.Second}, nil
+}
+func (m noHistoryModule) ParseLine(line string) (*modules.Output, error) {
+	if strings.TrimSpace(line) == "" {
+		return nil, nil
+	}
+	return &modules.Output{Type: modules.OutputAsset, AssetType: "test", Value: line}, nil
+}
+func (m noHistoryModule) OnComplete(ctx *modules.ScanContext, outputs []modules.Output) []modules.Output {
+	*m.completeOutputs = len(outputs)
+	*m.completeRaw = ctx.RawOutput
+	return []modules.Output{{Type: modules.OutputAsset, AssetType: "extra", Value: "complete-extra"}}
+}
+func (m noHistoryModule) RetainOutputHistory() bool { return false }
+
+func TestRunnerCanStreamWithoutRetainingOutputHistory(t *testing.T) {
+	dataDir := t.TempDir()
+	toolsDir := filepath.Join(dataDir, "tools")
+	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
+		t.Fatalf("mkdir tools: %v", err)
+	}
+	script := filepath.Join(toolsDir, "no-history-tool")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho one\necho two\necho three\n"), 0o755); err != nil {
+		t.Fatalf("write script: %v", err)
+	}
+
+	completeOutputs := -1
+	completeRaw := "unset"
+	var handled []modules.Output
+	result, err := NewRunner(dataDir).Run(
+		context.Background(),
+		noHistoryModule{completeOutputs: &completeOutputs, completeRaw: &completeRaw},
+		&modules.ScanContext{},
+		nil,
+		func(output *modules.Output) {
+			handled = append(handled, *output)
+		},
+	)
+
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if completeOutputs != 0 {
+		t.Fatalf("OnComplete received %d retained outputs, want 0", completeOutputs)
+	}
+	if completeRaw != "" {
+		t.Fatalf("OnComplete received raw output %q, want empty by default", completeRaw)
+	}
+	if len(handled) != 4 {
+		t.Fatalf("handled outputs = %d, want streamed parsed outputs plus extra", len(handled))
+	}
+	if len(result.Outputs) != 1 || result.Outputs[0].Value != "complete-extra" {
+		t.Fatalf("retained result outputs = %#v, want only OnComplete extras", result.Outputs)
+	}
+}
+
+type rawRetainingModule struct {
+	completeRaw *string
+}
+
+func (m rawRetainingModule) ID() string                   { return "test.raw-retain" }
+func (m rawRetainingModule) Name() string                 { return "raw-retain" }
+func (m rawRetainingModule) BinaryName() string           { return "raw-retain-tool" }
+func (m rawRetainingModule) Intensity() modules.Intensity { return modules.IntensityPassive }
+func (m rawRetainingModule) Preconditions() []modules.ContextKey {
+	return nil
+}
+func (m rawRetainingModule) Produces() []modules.ContextKey {
+	return nil
+}
+func (m rawRetainingModule) BuildCommand(*modules.ScanContext) (*modules.Command, error) {
+	return &modules.Command{Binary: "raw-retain-tool", Timeout: time.Second}, nil
+}
+func (m rawRetainingModule) ParseLine(string) (*modules.Output, error) { return nil, nil }
+func (m rawRetainingModule) OnComplete(ctx *modules.ScanContext, _ []modules.Output) []modules.Output {
+	*m.completeRaw = ctx.RawOutput
+	return nil
+}
+func (m rawRetainingModule) RetainRawOutput() bool { return true }
+
+func TestRunnerRetainsRawOutputWhenModuleRequestsIt(t *testing.T) {
+	dataDir := t.TempDir()
+	toolsDir := filepath.Join(dataDir, "tools")
+	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
+		t.Fatalf("mkdir tools: %v", err)
+	}
+	script := filepath.Join(toolsDir, "raw-retain-tool")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho alpha\necho beta\n"), 0o755); err != nil {
+		t.Fatalf("write script: %v", err)
+	}
+
+	completeRaw := ""
+	result, err := NewRunner(dataDir).Run(
+		context.Background(),
+		rawRetainingModule{completeRaw: &completeRaw},
+		&modules.ScanContext{},
+		nil,
+		nil,
+	)
+
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
+	}
+	if completeRaw != "alpha\nbeta\n" {
+		t.Fatalf("raw output = %q, want full stdout", completeRaw)
+	}
+	if !strings.Contains(result.StdoutPreview, "alpha") || !strings.Contains(result.StdoutPreview, "beta") {
+		t.Fatalf("stdout preview = %q, want short stdout preview", result.StdoutPreview)
 	}
 }

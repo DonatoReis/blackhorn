@@ -17,10 +17,11 @@ func (m *WhoisModule) Preconditions() []ContextKey { return []ContextKey{KeyRoot
 func (m *WhoisModule) Produces() []ContextKey      { return []ContextKey{} }
 
 func (m *WhoisModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	moduleID := m.ID()
 	return &Command{
 		Binary:  "whois",
 		Args:    []string{ctx.RootDomain},
-		Timeout: 45 * time.Second,
+		Timeout: time.Duration(optionInt(ctx, moduleID, "timeout", 45, 5, 180)) * time.Second,
 	}, nil
 }
 

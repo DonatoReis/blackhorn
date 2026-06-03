@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +23,8 @@ type storedFile struct {
 	Name    string
 	Content []byte
 }
+
+const maxEvidenceTextBytes = 256 * 1024
 
 func StoreFinding(ctx context.Context, database *db.DB, dataDir string, finding *db.Finding, raw *modules.RawFinding) (int, error) {
 	files, err := findingEvidenceFiles(finding, raw)
@@ -40,7 +43,7 @@ func StoreFinding(ctx context.Context, database *db.DB, dataDir string, finding 
 			return count, err
 		}
 		sum := sha256.Sum256(file.Content)
-		_, err := database.InsertEvidence(ctx, finding.ID, file.Type, path, hex.EncodeToString(sum[:]), int64(len(file.Content)), preview(file.Content))
+		_, err := database.InsertEvidence(ctx, finding.ID, file.Type, path, hex.EncodeToString(sum[:]), int64(len(file.Content)), preview(file.Content), entropy(file.Content))
 		if err != nil {
 			return count, err
 		}
@@ -114,16 +117,35 @@ func findingEvidenceFiles(finding *db.Finding, raw *modules.RawFinding) ([]store
 	}
 
 	files := []storedFile{{Type: "metadata", Name: "finding.json", Content: metadata}}
-	if strings.TrimSpace(raw.Request) != "" {
-		files = append(files, storedFile{Type: "request", Name: "request.txt", Content: []byte(raw.Request)})
+	if content := boundedEvidenceText(raw.Request); len(content) > 0 {
+		files = append(files, storedFile{Type: "request", Name: "request.txt", Content: content})
 	}
-	if strings.TrimSpace(raw.Response) != "" {
-		files = append(files, storedFile{Type: "response", Name: "response.txt", Content: []byte(raw.Response)})
+	if content := boundedEvidenceText(raw.Response); len(content) > 0 {
+		files = append(files, storedFile{Type: "response", Name: "response.txt", Content: content})
 	}
-	if strings.TrimSpace(raw.Matched) != "" {
-		files = append(files, storedFile{Type: "matched", Name: "matched.txt", Content: []byte(raw.Matched)})
+	if content := boundedEvidenceText(raw.Matched); len(content) > 0 {
+		files = append(files, storedFile{Type: "matched", Name: "matched.txt", Content: content})
 	}
 	return files, nil
+}
+
+func boundedEvidenceText(value string) []byte {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	content := []byte(value)
+	if len(content) <= maxEvidenceTextBytes {
+		return content
+	}
+	trailer := []byte(fmt.Sprintf(
+		"\n\n[BLACKHORN evidence truncated: original=%d bytes stored=%d bytes]\n",
+		len(content),
+		maxEvidenceTextBytes,
+	))
+	bounded := make([]byte, 0, maxEvidenceTextBytes+len(trailer))
+	bounded = append(bounded, content[:maxEvidenceTextBytes]...)
+	bounded = append(bounded, trailer...)
+	return bounded
 }
 
 func addEvidenceFile(zw *zip.Writer, ev db.Evidence, usedNames map[string]int) error {
@@ -159,6 +181,26 @@ func preview(content []byte) string {
 		return text[:500]
 	}
 	return text
+}
+
+func entropy(content []byte) float64 {
+	if len(content) == 0 {
+		return 0
+	}
+	var counts [256]int
+	for _, b := range content {
+		counts[b]++
+	}
+	total := float64(len(content))
+	var score float64
+	for _, count := range counts {
+		if count == 0 {
+			continue
+		}
+		p := float64(count) / total
+		score -= p * math.Log2(p)
+	}
+	return math.Round(score*100) / 100
 }
 
 func shortID(id string) string {

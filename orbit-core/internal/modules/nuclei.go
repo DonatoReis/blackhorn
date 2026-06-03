@@ -2,6 +2,7 @@ package modules
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -42,22 +43,27 @@ func (m *NucleiModule) Produces() []ContextKey      { return []ContextKey{KeyFin
 
 func (m *NucleiModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	// Tags base + tech-specific derivadas das tecnologias detectadas pelo httpx/whatweb
-	baseTags := "cve,misconfig,exposure,default-login,takeover,tech,panel"
+	moduleID := m.ID()
+	baseTags := optionString(ctx, moduleID, "tags", "cve,misconfig,exposure,default-login,takeover,tech,panel")
 	tags := baseTags + nucleiTechTags(ctx.Technologies)
 
 	args := []string{
 		"-list", StdinFilePlaceholder,
 		"-j", "-silent",
-		"-s", "low,medium,high,critical",
+		"-s", optionString(ctx, moduleID, "severities", "low,medium,high,critical"),
 		"-tags", tags,
-		"-exclude-tags", "dos,intrusive",    // exclui DoS e testes intrusivos em todos os perfis
-		"-rl", rateLimitArg(ctx, 50),
-		"-bs", "25",                          // batch size: 25 targets por worker
-		"-c", "10",                           // 10 workers paralelos
-		"-up",                                // update templates antes de rodar (nuclei v3+)
-		"-stats",                             // progresso no stderr (não polui stdout JSON)
-		"-fr",                                // follow-redirects: segue redirects em templates HTTP
-		"-timeout", "15",                     // timeout por request (segundos)
+		"-exclude-tags", optionString(ctx, moduleID, "exclude_tags", "dos,intrusive"),
+		"-rl", strconv.Itoa(optionInt(ctx, moduleID, "rate_limit", rateLimitValue(ctx, 50), 1, 1000)),
+		"-bs", strconv.Itoa(optionInt(ctx, moduleID, "batch_size", 25, 1, 200)),
+		"-c", strconv.Itoa(optionInt(ctx, moduleID, "concurrency", 10, 1, 200)),
+		"-stats",
+		"-timeout", strconv.Itoa(optionInt(ctx, moduleID, "timeout", 15, 2, 120)),
+	}
+	if optionBool(ctx, moduleID, "update_templates", true) {
+		args = append(args, "-up")
+	}
+	if optionBool(ctx, moduleID, "follow_redirects", true) {
+		args = append(args, "-fr")
 	}
 
 	// Perfil aggressive → inclui templates de fuzzing controlado
@@ -180,6 +186,8 @@ func (m *NucleiModule) ParseLine(line string) (*Output, error) {
 func (m *NucleiModule) OnComplete(_ *ScanContext, _ []Output) []Output {
 	return nil
 }
+
+func (m *NucleiModule) RetainOutputHistory() bool { return false }
 
 func truncate(s string, max int) string {
 	if len(s) <= max {

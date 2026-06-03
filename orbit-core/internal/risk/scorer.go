@@ -6,32 +6,43 @@ import (
 
 // Score calcula o risk score de um finding.
 type ScoreInput struct {
-	Severity    string
-	CveIDs      []string
-	Confidence  string
-	AssetValue  string
-	AssetType   string
+	Severity     string
+	CveIDs       []string
+	Confidence   string
+	AssetValue   string
+	AssetType    string
 	IsEdgeFacing bool
 }
 
 type ScoreResult struct {
-	Total      float64
-	Band       string
-	CvssBase   float64
-	EpssF      float64
-	AssetCrit  float64
-	ExposureF  float64
-	ConfDiv    float64
+	Total     float64
+	Band      string
+	CvssBase  float64
+	EpssF     float64
+	AssetCrit float64
+	ExposureF float64
+	ConfDiv   float64
 }
 
 // Score calcula o risk score (0–10).
+//
+// Fórmula: (cvss × epss × assetCrit × exposureF) / confDiv
+//
+// Confiança afeta confDiv:
+//   - "confirmed" → 0.85 (amplifica ligeiramente: certeza técnica aumenta risco real)
+//   - "high"      → 1.0  (neutro — linha de base)
+//   - "medium"    → 1.3  (desconto 23%)
+//   - "low"       → 1.8  (desconto 44%)
+//
+// Severity "info" retorna score 0 — não é um risco acionável.
 func Score(input ScoreInput) ScoreResult {
+	// Severity "info" não é risco acionável — score zero imediatamente
+	if strings.ToLower(input.Severity) == "info" {
+		return ScoreResult{Total: 0, Band: "info", CvssBase: 0}
+	}
+
 	cvss := severityToCVSS(input.Severity)
-
-	// EPSS: usa heurística se não há lookup disponível
 	epssF := epssHeuristic(input.CveIDs, input.Severity)
-
-	// Criticidade do asset
 	assetCrit := assetCriticality(input.AssetValue, input.AssetType)
 
 	// Exposição: edge assets têm peso 2x
@@ -40,13 +51,19 @@ func Score(input ScoreInput) ScoreResult {
 		exposureF = 2.0
 	}
 
-	// Confiança: reduz score para findings de baixa confiança
+	// Confiança: modifica o divisor — valores < 1.0 amplificam, > 1.0 reduzem
 	confDiv := 1.0
 	switch strings.ToLower(input.Confidence) {
+	case "confirmed":
+		confDiv = 0.85 // certeza técnica → amplifica ligeiramente
+	case "high":
+		confDiv = 1.0
 	case "medium":
 		confDiv = 1.3
 	case "low":
 		confDiv = 1.8
+	default:
+		confDiv = 1.2 // unknown → leve desconto
 	}
 
 	total := (cvss * epssF * assetCrit * exposureF) / confDiv
@@ -78,6 +95,8 @@ func severityToCVSS(severity string) float64 {
 		return 5.0
 	case "low":
 		return 2.5
+	case "info":
+		return 0.0
 	default:
 		return 0.5
 	}
@@ -85,7 +104,7 @@ func severityToCVSS(severity string) float64 {
 
 func epssHeuristic(cveIDs []string, severity string) float64 {
 	if len(cveIDs) > 0 {
-		// CVE presente: assume EPSS médio-alto
+		// CVE presente: assume EPSS médio-alto baseado na severidade
 		switch strings.ToLower(severity) {
 		case "critical":
 			return 0.7
@@ -95,21 +114,32 @@ func epssHeuristic(cveIDs []string, severity string) float64 {
 			return 0.3
 		}
 	}
-	// Sem CVE: baseado apenas na severidade
+	// Sem CVE: heurística conservadora baseada na severidade
 	switch strings.ToLower(severity) {
 	case "critical":
 		return 0.5
 	case "high":
 		return 0.35
-	default:
+	case "medium":
 		return 0.2
+	case "low":
+		return 0.1
+	default:
+		return 0.05
 	}
 }
 
 func assetCriticality(value, assetType string) float64 {
 	v := strings.ToLower(value)
-	highCrit := []string{"login", "auth", "admin", "pay", "payment", "checkout", "account", "oauth", "sso", "api/v"}
-	medCrit := []string{"app", "portal", "dashboard", "api", "internal", "staging", "dev", "beta"}
+	highCrit := []string{
+		"login", "auth", "admin", "pay", "payment", "checkout",
+		"account", "oauth", "sso", "api/v", "signup", "register",
+		"password", "credential", "token", "secret",
+	}
+	medCrit := []string{
+		"app", "portal", "dashboard", "api", "internal",
+		"staging", "dev", "beta", "test", "uat",
+	}
 
 	for _, k := range highCrit {
 		if strings.Contains(v, k) {
@@ -124,6 +154,8 @@ func assetCriticality(value, assetType string) float64 {
 	return 1.0
 }
 
+// band converte score numérico em label de risco.
+// "info" é tratado antes de chegar aqui (score = 0 → "info").
 func band(score float64) string {
 	switch {
 	case score >= 9.0:
@@ -132,8 +164,10 @@ func band(score float64) string {
 		return "high"
 	case score >= 4.0:
 		return "medium"
-	default:
+	case score > 0:
 		return "low"
+	default:
+		return "info"
 	}
 }
 

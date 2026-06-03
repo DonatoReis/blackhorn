@@ -1,5 +1,6 @@
 {
   "nav": {
+    "main": "主导航",
     "target": "目标",
     "progress": "进度",
     "plan": "计划",
@@ -65,7 +66,7 @@
     "noResults": "未找到命令"
   },
   "onboarding": {
-    "welcome": "欢迎使用 ORBIT",
+    "welcome": "欢迎使用 BLACKHORN",
     "subtitle": "授权进攻性安全编排平台",
     "step1_title": "定义目标",
     "step1_desc": "输入您被授权测试的域名、IP、CIDR或仓库。",
@@ -76,6 +77,67 @@
     "legalNotice": "仅在已授权的目标上使用。未经授权的使用是违法行为。",
     "getStarted": "开始",
     "skip": "跳过介绍"
+  },
+  "tools": {
+    "title": "工具注册表",
+    "installedCount": "已安装 {{installed}}/{{total}}",
+    "installAll": "全部安装",
+    "repair": "修复",
+    "repairing": "修复中…",
+    "diagnostic": "诊断",
+    "refresh": "刷新",
+    "retry": "重试",
+    "checkingRegistry": "正在检查工具注册表...",
+    "installing": "安装中…",
+    "install": "安装",
+    "installDone": "完成",
+    "copyInstallCommand": "复制安装命令:\n{{command}}",
+    "copyCmd": "复制命令",
+    "openDocs": "打开文档: {{url}}",
+    "docs": "文档",
+    "updateLatest": "更新到最新版本",
+    "update": "更新",
+    "diagnosticResult": "诊断结果",
+    "toolsDirOk": "✓ 工具目录正常",
+    "toolsDirNotWritable": "⚑ 工具目录不可写",
+    "managedCount": "已管理 {{managed}}/{{total}}",
+    "permissionIssues": "权限问题",
+    "externalTools": "外部工具（不由 BLACKHORN 管理）",
+    "toolsDir": "工具目录",
+    "noteBinaries": "二进制文件和 shims →",
+    "notePython": "Python 包 →",
+    "noteHomebrew": "当官方工具发布 formula 时使用 Homebrew。",
+    "corePath": "核心 PATH",
+    "status": {
+      "installed": "已安装",
+      "missing": "缺失",
+      "outdated": "已过期",
+      "checking": "检查中"
+    },
+    "groups": {
+      "passiveRecon": "被动侦察",
+      "runtime": "运行时",
+      "subdomainDiscovery": "子域发现",
+      "urlDiscovery": "URL 发现",
+      "dnsNetwork": "DNS / 网络",
+      "webProbing": "Web 探测",
+      "urlProcessing": "URL 处理",
+      "vulnScanning": "漏洞扫描",
+      "xss": "XSS",
+      "cms": "CMS",
+      "secrets": "密钥",
+      "other": "其他"
+    },
+    "errors": {
+      "pathUnavailable": "工具路径不可用: {{error}}",
+      "repairFailed": "修复失败: {{error}}",
+      "updateFailed": "{{tool}} 更新失败: {{error}}",
+      "diagnosticFailed": "诊断失败: {{error}}",
+      "installFailed": "安装失败: {{error}}",
+      "copyFailed": "复制失败: {{error}}",
+      "registryUnavailable": "工具注册表不可用",
+      "registryUnavailableWithError": "工具注册表不可用: {{error}}"
+    }
   },
   "errors": {
     "generic": "发生了意外错误。",

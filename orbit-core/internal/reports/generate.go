@@ -37,7 +37,7 @@ type reportData struct {
 // Generate cria um relatório e registra no histórico.
 func Generate(ctx context.Context, database *db.DB, dataDir, scanID, format, reportType string) (string, error) {
 	return GenerateWithBranding(ctx, database, dataDir, scanID, format, reportType, Branding{
-		CompanyName:  "ORBIT Security",
+		CompanyName:  "BLACKHORN Security",
 		ReportFooter: "Confidential — For authorized use only",
 		PrimaryColor: "#00c8cc",
 	})
@@ -52,7 +52,7 @@ func GenerateWithBranding(ctx context.Context, database *db.DB, dataDir, scanID,
 	data.ReportType = reportType
 	data.Brand = brand
 	if data.Brand.CompanyName == "" {
-		data.Brand.CompanyName = "ORBIT Security"
+		data.Brand.CompanyName = "BLACKHORN Security"
 	}
 	if data.Brand.PrimaryColor == "" {
 		data.Brand.PrimaryColor = "#00c8cc"
@@ -118,7 +118,7 @@ func GenerateWithBranding(ctx context.Context, database *db.DB, dataDir, scanID,
 
 func writeMarkdown(path string, data *reportData) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# ORBIT %s Report\n\n", strings.Title(data.ReportType))
+	fmt.Fprintf(&b, "# BLACKHORN %s Report\n\n", strings.Title(data.ReportType))
 	fmt.Fprintf(&b, "**Target:** %s\n\n", data.Scan.TargetValue)
 	fmt.Fprintf(&b, "**Generated:** %s\n\n", data.GeneratedAt)
 	fmt.Fprintf(&b, "**Profile:** %s\n\n", data.Scan.Profile)
@@ -257,7 +257,7 @@ var technicalTemplate = template.Must(template.New("technical").Funcs(funcs).Par
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>ORBIT Technical Report — {{ .Scan.TargetValue }}</title>
+  <title>BLACKHORN Technical Report — {{ .Scan.TargetValue }}</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{background:#080b10;color:#e0e6f0;font:12px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;print-color-adjust:exact}
@@ -451,7 +451,7 @@ var executiveTemplate = template.Must(template.New("executive").Funcs(funcs).Par
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>ORBIT Executive Report — {{ .Scan.TargetValue }}</title>
+  <title>BLACKHORN Executive Report — {{ .Scan.TargetValue }}</title>
   <style>
     *{box-sizing:border-box}
     body{margin:0;padding:0;background:#fff;color:#1a202c;font:14px/1.7 -apple-system,BlinkMacSystemFont,"Inter",sans-serif}
@@ -525,7 +525,7 @@ var executiveTemplate = template.Must(template.New("executive").Funcs(funcs).Par
     requiring immediate attention.
   </p>
 
-  <footer>ORBIT Security Platform — Confidential Executive Report — {{ .GeneratedAt }}</footer>
+  <footer>BLACKHORN Security Platform — Confidential Executive Report — {{ .GeneratedAt }}</footer>
 </div>
 </body>
 </html>`))

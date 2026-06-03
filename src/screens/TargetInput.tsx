@@ -1,61 +1,45 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DotCircle } from '../components/orbit/DotCircle'
+import { useDocumentVisible } from '../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../hooks/useVisualEffectsEnabled'
 import type { RecentScan } from '../store/recentScans'
 import type { ScanProfile } from '../lib/tauri'
+import blackhornLogo from '../assets/brand/deadbolt_white_ui.png'
 
 interface TargetInputProps {
   onAnalyze: (target: string, profile: string, authorizationNote: string) => void | Promise<void>
   coreOnline: boolean
   recentScans?: RecentScan[]
   prefill?: { target: string; profile: ScanProfile; nonce: number } | null
+  quickMode?: boolean
 }
 
 const PROFILE_IDS = ['passive', 'stealth', 'fast', 'safe_active', 'standard', 'deep', 'aggressive'] as const
 const TARGET_TYPE_KEYS = ['DOMAIN', 'IP', 'CIDR', 'REPOSITORY'] as const
 
-// Logo: triângulos aninhados inspirados nas referências
-function OrbitLogo() {
+function BlackhornLogo() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-      <svg width="56" height="56" viewBox="0 0 56 56">
-        {/* triângulo externo */}
-        <polygon
-          points="28,4 52,48 4,48"
-          fill="none"
-          stroke="var(--accent-orange)"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        {/* triângulo interno invertido */}
-        <polygon
-          points="28,46 10,18 46,18"
-          fill="none"
-          stroke="var(--accent-orange)"
-          strokeWidth="1"
-          strokeLinejoin="round"
-          opacity={0.6}
-        />
-        {/* triângulo pequeno no centro */}
-        <polygon
-          points="28,24 36,38 20,38"
-          fill="none"
-          stroke="var(--accent-teal)"
-          strokeWidth="1"
-          strokeLinejoin="round"
-          opacity={0.8}
-        />
-        {/* ponto central */}
-        <circle cx="28" cy="28" r="2" fill="var(--accent-orange)" opacity={0.9} />
-      </svg>
+      <img
+        src={blackhornLogo}
+        alt="BLACKHORN"
+        draggable={false}
+        style={{
+          width: 76,
+          height: 76,
+          objectFit: 'contain',
+          userSelect: 'none',
+          filter: 'drop-shadow(0 0 18px rgba(46, 178, 255, 0.18))',
+        }}
+      />
 
       <div style={{ textAlign: 'center', lineHeight: 1 }}>
         <div style={{
-          fontSize: 22, fontWeight: 600, letterSpacing: '0.35em',
+          fontSize: 20, fontWeight: 600, letterSpacing: '0.24em',
           color: 'var(--text-primary)', textTransform: 'uppercase',
         }}>
-          ORBIT
+          BLACKHORN
         </div>
         <div style={{
           fontSize: 9, fontWeight: 300, letterSpacing: '0.25em',
@@ -68,8 +52,9 @@ function OrbitLogo() {
   )
 }
 
-export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }: TargetInputProps) {
+export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill, quickMode = false }: TargetInputProps) {
   const { t } = useTranslation('scan')
+  const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const [target, setTarget] = useState('')
   const [profile, setProfile] = useState('standard')
@@ -87,14 +72,20 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
     inputRef.current?.focus()
   }, [prefill?.nonce])
 
+  useEffect(() => {
+    if (!quickMode) return
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 80)
+    return () => window.clearTimeout(timer)
+  }, [quickMode])
+
   // animação "ANALYZING..."
   useEffect(() => {
-    if (!scanning || !visualEffectsEnabled) return
+    if (!scanning || !visualEffectsEnabled || !documentVisible) return
     const id = setInterval(() => {
       setDots(d => d.length >= 3 ? '' : d + '.')
     }, 400)
     return () => clearInterval(id)
-  }, [visualEffectsEnabled, scanning])
+  }, [documentVisible, visualEffectsEnabled, scanning])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -109,23 +100,28 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
 
   return (
     <div
-      className="dot-grid"
+      className={quickMode ? 'app-screen-surface' : 'dot-grid app-screen-surface'}
       style={{
         flex: 1, display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center',
-        background: 'var(--app-bg-base, var(--bg-base))',
+        alignItems: 'center', justifyContent: quickMode ? 'stretch' : 'center',
         position: 'relative', overflow: 'hidden',
+        background: quickMode ? 'transparent' : undefined,
+        backdropFilter: quickMode ? 'none' : undefined,
       }}
     >
       {/* linha decorativa horizontal */}
-      <div style={{
-        position: 'absolute', top: '25%', left: 0, right: 0,
-        height: 1, background: 'linear-gradient(90deg, transparent, var(--border), transparent)', opacity: 0.55,
-      }} />
-      <div style={{
-        position: 'absolute', bottom: '25%', left: 0, right: 0,
-        height: 1, background: 'linear-gradient(90deg, transparent, var(--border), transparent)', opacity: 0.55,
-      }} />
+      {!quickMode && (
+        <>
+          <div style={{
+            position: 'absolute', top: '25%', left: 0, right: 0,
+            height: 1, background: 'linear-gradient(90deg, transparent, var(--border), transparent)', opacity: 0.55,
+          }} />
+          <div style={{
+            position: 'absolute', bottom: '25%', left: 0, right: 0,
+            height: 1, background: 'linear-gradient(90deg, transparent, var(--border), transparent)', opacity: 0.55,
+          }} />
+        </>
+      )}
 
       {/* scanning overlay */}
       {scanning && (
@@ -149,22 +145,30 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
 
       <div style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center',
-        gap: 36, width: '100%', maxWidth: 560, padding: '0 24px',
+        justifyContent: quickMode ? 'center' : undefined,
+        gap: quickMode ? 10 : 36,
+        width: '100%',
+        height: quickMode ? '100%' : undefined,
+        maxWidth: quickMode ? 'none' : 560,
+        padding: quickMode ? '16px 18px 14px' : '0 24px',
         animation: 'fade-in-up 0.5s ease-out',
       }}>
-        <OrbitLogo />
+        {!quickMode && <BlackhornLogo />}
 
         <form
           onSubmit={handleSubmit}
           aria-busy={scanning}
-          style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}
+          style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: quickMode ? 10 : 16 }}
         >
           {/* input principal */}
           <div style={{
             position: 'relative',
-            borderRadius: 100, overflow: 'hidden',
+            borderRadius: quickMode ? 26 : 100, overflow: 'hidden',
             border: `1px solid ${focused ? 'var(--border-active)' : 'var(--border)'}`,
-            background: 'var(--app-bg-elevated, var(--bg-elevated))',
+            background: quickMode
+              ? 'color-mix(in srgb, var(--app-bg-elevated, var(--bg-elevated)) 78%, transparent)'
+              : 'var(--app-bg-elevated, var(--bg-elevated))',
+            backdropFilter: quickMode ? 'blur(var(--app-glass-blur, 12px)) saturate(var(--app-glass-saturate, 1.15))' : undefined,
             transition: 'border-color 0.2s, box-shadow 0.2s',
             boxShadow: focused ? '0 0 0 1px rgba(0,200,204,0.15), inset 0 0 20px rgba(0,200,204,0.03)' : 'none',
           }}>
@@ -198,14 +202,43 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
               autoCorrect="off"
               spellCheck={false}
               style={{
-                width: '100%', padding: '14px 20px 14px 44px',
+                width: '100%', padding: quickMode ? '19px 70px 19px 48px' : '14px 20px 14px 44px',
                 background: 'transparent', border: 'none', outline: 'none',
-                fontFamily: 'inherit', fontSize: 13, fontWeight: 400,
+                fontFamily: 'inherit', fontSize: quickMode ? 18 : 13, fontWeight: 400,
                 color: 'var(--text-primary)',
               }}
             />
 
-            {target && (
+            {quickMode && (
+              <button
+                type="submit"
+                disabled={!canAnalyze}
+                aria-label={coreOnline ? t('target.analyzeButton') : t('target.coreOfflineButton')}
+                title={coreOnline ? t('target.analyzeButton') : t('target.coreOfflineButton')}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: 42,
+                  height: 42,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: canAnalyze ? 'var(--accent-orange)' : 'var(--app-bg-muted, var(--bg-muted))',
+                  color: canAnalyze ? '#fff' : 'var(--text-muted)',
+                  cursor: canAnalyze ? 'pointer' : 'not-allowed',
+                  fontSize: 24,
+                  lineHeight: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                ↑
+              </button>
+            )}
+
+            {target && !quickMode && (
               <button
                 type="button"
                 aria-label={t('target.clearLabel')}
@@ -222,7 +255,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
           </div>
 
           {/* tipos aceitos */}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          {!quickMode && <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
             {TARGET_TYPE_KEYS.map(key => (
               <span key={key} style={{
                 padding: '4px 12px', borderRadius: 100,
@@ -235,13 +268,15 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
                 {t(`targetTypes.${key}`)}
               </span>
             ))}
-          </div>
+          </div>}
 
           {/* seleção de perfil */}
           <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
+            display: quickMode ? 'flex' : 'grid',
+            gridTemplateColumns: quickMode ? undefined : 'repeat(auto-fit, minmax(92px, 1fr))',
             gap: 6,
+            overflowX: quickMode ? 'auto' : undefined,
+            paddingBottom: quickMode ? 2 : undefined,
           }}>
             {PROFILE_IDS.map(id => {
               const label = t(`profiles.${id}.label`)
@@ -254,7 +289,9 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
                   title={`${label} · ${desc}`}
                   onClick={() => setProfile(id)}
                   style={{
-                    padding: '8px 6px', borderRadius: 6,
+                    minWidth: quickMode ? 78 : undefined,
+                    height: quickMode ? 30 : undefined,
+                    padding: quickMode ? '0 10px' : '8px 6px', borderRadius: quickMode ? 100 : 6,
                     border: `1px solid ${profile === id ? 'var(--accent-orange)' : 'var(--border)'}`,
                     background: profile === id ? 'rgba(230,92,0,0.1)' : 'var(--app-bg-elevated, var(--bg-elevated))',
                     cursor: 'pointer', transition: 'all 0.15s',
@@ -266,14 +303,14 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
                     color: profile === id ? 'var(--accent-orange)' : 'var(--text-secondary)',
                     textTransform: 'uppercase',
                   }}>{label}</span>
-                  <span style={{ fontSize: 8, color: 'var(--text-muted)' }}>{desc}</span>
+                  {!quickMode && <span style={{ fontSize: 8, color: 'var(--text-muted)' }}>{desc}</span>}
                 </button>
               )
             })}
           </div>
 
           {/* nota de autorização */}
-          <input
+          {!quickMode && <input
             type="text"
             aria-label={t('target.authNoteLabel')}
             value={authNote}
@@ -288,10 +325,10 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
               fontFamily: 'inherit', fontSize: 11,
               color: 'var(--text-secondary)',
             }}
-          />
+          />}
 
           {/* botão analyze */}
-          <button
+          {!quickMode && <button
             type="submit"
             disabled={!canAnalyze}
             className={canAnalyze ? 'analyze-btn' : ''}
@@ -308,10 +345,10 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
             }}
           >
             {scanning ? `${t('target.analyzing')}${dots}` : coreOnline ? t('target.analyzeButton') : t('target.coreOfflineButton')}
-          </button>
+          </button>}
         </form>
 
-        {recentScans.length > 0 && (
+        {!quickMode && recentScans.length > 0 && (
           <div style={{
             width: '100%',
             borderTop: '1px solid var(--border)',
@@ -391,19 +428,19 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
         )}
 
         {/* rodapé */}
-        <div style={{
+        {!quickMode && <div style={{
           fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.1em',
           textAlign: 'center',
         }}>
           {t('target.legalFooter')}
-        </div>
+        </div>}
       </div>
 
       {/* status core — canto inferior direito */}
       <div style={{
-        position: 'absolute', bottom: 20, right: 20,
+        position: 'absolute', bottom: quickMode ? 8 : 20, right: quickMode ? 12 : 20,
         display: 'flex', alignItems: 'center', gap: 8,
-        padding: '6px 14px', borderRadius: 100,
+        padding: quickMode ? '4px 9px' : '6px 14px', borderRadius: 100,
         border: `1px solid ${coreOnline ? 'rgba(0,200,204,0.3)' : 'rgba(230,92,0,0.3)'}`,
         background: coreOnline ? 'rgba(0,200,204,0.05)' : undefined,
         ...(coreOnline ? {} : {
@@ -418,7 +455,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill }
           animation: coreOnline ? 'pulse-dot 2s ease-in-out infinite' : 'pulse-orange 1.5s ease-in-out infinite',
         }} />
         <span style={{
-          fontSize: 9, letterSpacing: '0.15em',
+          fontSize: quickMode ? 7 : 9, letterSpacing: '0.15em',
           color: coreOnline ? 'var(--accent-teal)' : 'var(--accent-orange)',
           textTransform: 'uppercase', fontWeight: 500,
         }}>

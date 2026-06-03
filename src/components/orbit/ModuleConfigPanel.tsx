@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { ModuleOptionSchema, ModuleRuntimeSettings, ModuleSecretSchema, ModuleSettingsSchema } from '../../lib/tauri'
 
 export interface ModuleConfig {
   timeoutSec: number | null
@@ -17,15 +19,11 @@ interface Module {
 interface Props {
   module: Module | null
   config: ModuleConfig
+  settingsSchema?: ModuleSettingsSchema | undefined
+  runtimeSettings?: ModuleRuntimeSettings | undefined
   onUpdate: (config: Partial<ModuleConfig>) => void
+  onUpdateRuntimeSettings?: ((settings: ModuleRuntimeSettings) => void) | undefined
   onClose: () => void
-}
-
-const INTENSITY_DESC: Record<string, string> = {
-  PASSIVE:    'Consulta apenas fontes externas. Sem contato direto com o alvo.',
-  SAFE:       'Sondas HTTP seguras. Não modifica estado nem envia payloads destrutivos.',
-  STANDARD:   'Técnicas ativas padrão de pentest. Pode gerar ruído em logs.',
-  AGGRESSIVE: 'Alta intensidade. Pode travar sistemas frágeis. Requer aprovação explícita.',
 }
 
 const DEFAULT_TIMEOUTS: Record<string, number> = {
@@ -48,7 +46,16 @@ function getDefaultTimeout(moduleId: string): number {
   return DEFAULT_TIMEOUTS[moduleId] ?? 180
 }
 
-export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Props) {
+export function ModuleConfigPanel({
+  module: mod,
+  config,
+  settingsSchema,
+  runtimeSettings,
+  onUpdate,
+  onUpdateRuntimeSettings,
+  onClose,
+}: Props) {
+  const { t } = useTranslation('settings')
   const panelRef = useRef<HTMLDivElement>(null)
   const revealFrameRef = useRef<number | null>(null)
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -121,7 +128,25 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
 
   const defaultTimeout = getDefaultTimeout(mod.id)
   const effectiveTimeout = config.timeoutSec ?? defaultTimeout
-  const intensityDesc = INTENSITY_DESC[mod.intensity] ?? ''
+  const intensityDesc = t(`moduleConfig.intensityDesc.${mod.intensity}`, { defaultValue: '' })
+  const options = settingsSchema?.options ?? []
+  const secrets = settingsSchema?.secrets ?? []
+  const runtimeOptions = runtimeSettings?.options ?? {}
+  const runtimeSecrets = runtimeSettings?.secrets ?? {}
+
+  function updateOption(key: string, value: unknown) {
+    onUpdateRuntimeSettings?.({
+      options: { ...runtimeOptions, [key]: value },
+      secrets: runtimeSecrets,
+    })
+  }
+
+  function updateSecret(key: string, value: string) {
+    onUpdateRuntimeSettings?.({
+      options: runtimeOptions,
+      secrets: { ...runtimeSecrets, [key]: value },
+    })
+  }
 
   return (
     <>
@@ -166,7 +191,7 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
                 border: `1px solid ${config.disabled ? 'var(--border)' : 'rgba(0,200,204,0.3)'}`,
                 background: config.disabled ? 'transparent' : 'rgba(0,200,204,0.07)',
               }}>
-                {config.disabled ? 'DISABLED' : mod.intensity}
+                {config.disabled ? t('moduleConfig.disabled') : mod.intensity}
               </span>
             </div>
             <div style={{
@@ -201,7 +226,7 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
             border: '1px solid rgba(0,200,204,0.12)',
           }}>
             <div style={{ fontSize: 7, letterSpacing: '0.18em', color: 'var(--accent-teal)', textTransform: 'uppercase', marginBottom: 5 }}>
-              INTENSITY · {mod.intensity}
+              {t('moduleConfig.intensity')} · {mod.intensity}
             </div>
             <div style={{ fontSize: 9, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
               {intensityDesc}
@@ -211,12 +236,12 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
           {/* enable / disable */}
           <div>
             <div style={{ fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
-              MODULE STATE
+              {t('moduleConfig.moduleState')}
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               {([
-                { label: 'ENABLED',  value: false },
-                { label: 'DISABLED', value: true  },
+                { label: t('moduleConfig.enabled'), value: false },
+                { label: t('moduleConfig.disabled'), value: true },
               ] as const).map(opt => (
                 <button
                   key={opt.label}
@@ -249,10 +274,13 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
               marginBottom: 8,
             }}>
               <span style={{ fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                TIMEOUT
+                {t('moduleConfig.timeout')}
               </span>
               <span style={{ fontSize: 8, color: 'var(--text-secondary)' }}>
-                ~{Math.round(effectiveTimeout / 60)}m · default {Math.round(defaultTimeout / 60)}m
+                {t('moduleConfig.timeoutSummary', {
+                  effective: Math.round(effectiveTimeout / 60),
+                  defaultValue: Math.round(defaultTimeout / 60),
+                })}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -274,11 +302,11 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
                   outline: 'none',
                 }}
               />
-              <span style={{ fontSize: 9, color: 'var(--text-muted)', flexShrink: 0 }}>sec</span>
+              <span style={{ fontSize: 9, color: 'var(--text-muted)', flexShrink: 0 }}>{t('moduleConfig.seconds')}</span>
               {config.timeoutSec != null && (
                 <button
                   type="button"
-                  title="Reset para o padrão"
+                  title={t('moduleConfig.resetDefault')}
                   onClick={() => { setTimeoutInput(''); onUpdate({ timeoutSec: null }) }}
                   style={{
                     padding: '6px 8px', borderRadius: 6, cursor: 'pointer',
@@ -308,13 +336,49 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
             </div>
           </div>
 
+          {options.length > 0 && (
+            <div>
+              <div style={{ fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                {t('moduleConfig.commandParameters')}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {options.map(option => (
+                  <OptionControl
+                    key={option.key}
+                    option={option}
+                    value={runtimeOptions[option.key] ?? option.default}
+                    onChange={value => updateOption(option.key, value)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {secrets.length > 0 && (
+            <div>
+              <div style={{ fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                {t('moduleConfig.apiKeys')}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {secrets.map(secret => (
+                  <SecretControl
+                    key={secret.key}
+                    secret={secret}
+                    value={runtimeSecrets[secret.key] ?? ''}
+                    onChange={value => updateSecret(secret.key, value)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* produces / preconditions */}
           {(mod.produces.length > 0 || mod.preconditions.length > 0) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {mod.produces.length > 0 && (
                 <div>
                   <div style={{ fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 5 }}>
-                    PRODUCES
+                    {t('moduleConfig.produces')}
                   </div>
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     {mod.produces.map(p => (
@@ -331,7 +395,7 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
               {mod.preconditions.length > 0 && (
                 <div>
                   <div style={{ fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 5 }}>
-                    REQUIRES
+                    {t('moduleConfig.requires')}
                   </div>
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     {mod.preconditions.map(p => (
@@ -354,7 +418,7 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
             background: 'var(--app-bg-base, var(--bg-base))', border: '1px solid var(--border)',
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           }}>
-            <span style={{ fontSize: 7, letterSpacing: '0.14em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>CATEGORY</span>
+            <span style={{ fontSize: 7, letterSpacing: '0.14em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{t('moduleConfig.category')}</span>
             <span style={{ fontSize: 8, color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>{mod.category}</span>
           </div>
         </div>
@@ -377,9 +441,155 @@ export function ModuleConfigPanel({ module: mod, config, onUpdate, onClose }: Pr
               color: 'var(--text-secondary)', textTransform: 'uppercase',
               transition: 'all 0.13s',
             }}
-          >DONE</button>
+          >{t('moduleConfig.done')}</button>
         </div>
       </div>
     </>
   )
+}
+
+function fieldShell(label: string, flag: string | undefined, description: string | undefined, children: React.ReactNode) {
+  return (
+    <div style={{
+      padding: '9px 10px',
+      borderRadius: 6,
+      border: '1px solid var(--border)',
+      background: 'var(--app-bg-base, var(--bg-base))',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+        <span style={{ fontSize: 8, color: 'var(--text-secondary)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+          {label}
+        </span>
+        {flag && (
+          <span style={{
+            maxWidth: 120,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            fontSize: 7,
+            color: 'var(--accent-teal)',
+            opacity: 0.75,
+          }}>
+            {flag}
+          </span>
+        )}
+      </div>
+      {children}
+      {description && (
+        <div style={{ marginTop: 6, fontSize: 7.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+          {description}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OptionControl({ option, value, onChange }: {
+  option: ModuleOptionSchema
+  value: unknown
+  onChange: (value: unknown) => void
+}) {
+  const { t } = useTranslation('settings')
+  if (option.type === 'boolean') {
+    const active = Boolean(value)
+    return fieldShell(option.label, option.flag, option.description, (
+      <button
+        type="button"
+        onClick={() => onChange(!active)}
+        style={{
+          width: '100%',
+          padding: '7px 8px',
+          borderRadius: 5,
+          border: `1px solid ${active ? 'rgba(0,200,204,0.34)' : 'var(--border)'}`,
+          background: active ? 'rgba(0,200,204,0.08)' : 'transparent',
+          color: active ? 'var(--accent-teal)' : 'var(--text-muted)',
+          fontFamily: 'inherit',
+          fontSize: 8,
+          letterSpacing: '0.14em',
+          cursor: 'pointer',
+          textTransform: 'uppercase',
+        }}
+      >
+        {active ? t('moduleConfig.enabled') : t('moduleConfig.disabled')}
+      </button>
+    ))
+  }
+
+  if (option.type === 'integer') {
+    const numeric = Number(value ?? option.default ?? 0)
+    return fieldShell(option.label, option.flag, option.description, (
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <input
+          type="number"
+          min={option.min}
+          max={option.max}
+          step={option.step || 1}
+          value={Number.isFinite(numeric) ? numeric : ''}
+          onChange={e => {
+            const next = Number(e.target.value)
+            if (Number.isFinite(next)) onChange(next)
+          }}
+          style={inputStyle}
+        />
+        {(option.min != null || option.max != null) && (
+          <span style={{ fontSize: 7, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+            {option.min ?? 0}-{option.max ?? '∞'}
+          </span>
+        )}
+      </div>
+    ))
+  }
+
+  if (option.type === 'choice') {
+    return fieldShell(option.label, option.flag, option.description, (
+      <select
+        value={String(value ?? option.default ?? '')}
+        onChange={e => onChange(e.target.value)}
+        style={inputStyle}
+      >
+        {(option.choices ?? []).map(choice => (
+          <option key={choice} value={choice}>{choice}</option>
+        ))}
+      </select>
+    ))
+  }
+
+  return fieldShell(option.label, option.flag, option.description, (
+    <input
+      type="text"
+      value={String(value ?? '')}
+      onChange={e => onChange(e.target.value)}
+      style={inputStyle}
+    />
+  ))
+}
+
+function SecretControl({ secret, value, onChange }: {
+  secret: ModuleSecretSchema
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  const configured = value === 'configured'
+  return fieldShell(secret.label, secret.flag || secret.env_var, secret.description, (
+    <input
+      type="password"
+      placeholder={configured ? t('moduleConfig.configured') : t('moduleConfig.notConfigured')}
+      value={configured ? '' : value}
+      onChange={e => onChange(e.target.value)}
+      style={inputStyle}
+    />
+  ))
+}
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '7px 9px',
+  borderRadius: 5,
+  background: 'var(--app-bg-surface, var(--bg-surface))',
+  border: '1px solid var(--border)',
+  color: 'var(--text-primary)',
+  fontFamily: 'inherit',
+  fontSize: 9,
+  outline: 'none',
 }

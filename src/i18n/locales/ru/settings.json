@@ -1,5 +1,12 @@
 {
   "title": "Настройки",
+  "control": "УПРАВЛЕНИЕ BLACKHORN",
+  "close": "Закрыть",
+  "closeSettings": "Закрыть настройки",
+  "appSettings": "Настройки приложения",
+  "sections": "Разделы настроек",
+  "toggleOn": "ON",
+  "toggleOff": "OFF",
   "tabs": {
     "general": "ОБЩИЕ",
     "appearance": "ВНЕШНИЙ ВИД",
@@ -24,6 +31,13 @@
     "compactMode": "Компактный режим",
     "compactModeDesc": "Более плотный и компактный интерфейс",
     "uiScale": "Масштаб интерфейса",
+    "runtime": "Runtime",
+    "scale": "Масштаб",
+    "reset": "Сброс",
+    "showOnboardingAgain": "Показать onboarding снова",
+    "resetColors": "Цвета",
+    "resetFont": "Шрифт",
+    "resetGeneral": "Общие",
     "resetSettings": "Сбросить настройки по умолчанию",
     "resetConfirm": "Сбросить все настройки по умолчанию?",
     "firstRunComplete": "Введение завершено"
@@ -39,6 +53,21 @@
     "glassBlurSubtle": "Слабое",
     "glassBlurMedium": "Среднее",
     "glassBlurStrong": "Сильное",
+    "windowGlass": "Стекло окна",
+    "shellModeGlass": "Больше стекла",
+    "shellModeSolid": "Профессионально",
+    "preview": "Preview",
+    "reduceEffectsGlassNotice": "Уменьшение тяжёлых эффектов активно; стекло использует непрозрачный слой для читаемости.",
+    "themeExchange": "Обмен темой",
+    "copyTerminalTheme": "Копировать тему терминала",
+    "backupSettingsYaml": "Backup настроек YAML",
+    "importPlaceholder": "вставьте YAML/JSON настроек или YAML темы терминала...",
+    "ready": "ГОТОВО",
+    "yamlJson": "YAML / JSON",
+    "lowContrast": "Низкий контраст: {{fields}}",
+    "contrastBasePrimary": "База / основной текст",
+    "contrastSurfaceSecondary": "Поверхность / вторичный текст",
+    "contrastElevatedAccent": "Повышенный / teal акцент",
     "importTheme": "Импорт темы",
     "exportTheme": "Экспорт темы",
     "groups": {
@@ -53,7 +82,12 @@
     "family": "Семейство шрифтов",
     "monoFamily": "Моноширинный шрифт",
     "baseSize": "Базовый размер",
-    "lineHeight": "Высота строки"
+    "lineHeight": "Высота строки",
+    "metrics": "Метрики",
+    "preview": "Preview",
+    "previewTitle": "BLACKHORN SECURITY ORCHESTRATOR",
+    "previewTelemetry": "scan.module_completed · assets=489 · status=completed",
+    "previewCommand": "$ blackhorn run --profile stealth --rate-limit 1"
   },
   "workflow": {
     "title": "Рабочий процесс",
@@ -64,7 +98,16 @@
     "evidenceDir": "Директория доказательств",
     "reportsDir": "Директория отчётов",
     "moduleTimeouts": "Таймауты модулей",
-    "reqPerSec": "зап/с"
+    "reqPerSec": "зап/с",
+    "directories": "Директории",
+    "rateLimit": "Rate limit",
+    "globalRequestsSec": "Глобальные запросы/с",
+    "enableProfile": "Включить профиль",
+    "disabledByDefault": "Отключены по умолчанию",
+    "disabledByDefaultDesc": "Эти инструменты будут отключены в новых recon-планах. Влияние зависимостей пересчитывается ядром перед выполнением.",
+    "disabled": "отключено",
+    "moduleTimeoutsDesc": "Переопределяет таймаут 300с по умолчанию для модуля. 0 = использовать по умолчанию.",
+    "secondsShort": "с"
   },
   "integrations": {
     "title": "Интеграции",
@@ -74,7 +117,11 @@
     "proxy": "Прокси",
     "proxyUrl": "URL прокси",
     "proxyEnabled": "Прокси включён",
-    "notifications": "Уведомления"
+    "notifications": "Уведомления",
+    "httpProxy": "HTTP прокси",
+    "webhookDesc": "Отправлять события о находках и завершении скана",
+    "proxyDesc": "Направлять трафик скана через прокси",
+    "notificationsDesc": "Оповещения о критических/высоких находках"
   },
   "shortcuts": {
     "title": "Горячие клавиши",
@@ -85,7 +132,9 @@
     "findings": "Находки",
     "report": "Отчёт",
     "tools": "Инструменты",
-    "recent": "Последние сканы"
+    "recent": "Последние сканы",
+    "globalShortcuts": "Глобальные горячие клавиши",
+    "hint": "Используйте Meta, Control, Alt и Shift через +. Пример: Meta+K."
   },
   "diagnostics": {
     "title": "Диагностика",
@@ -98,14 +147,76 @@
     "updating": "Обновление...",
     "copyLogs": "Копировать журналы",
     "exportSettings": "Экспорт настроек",
-    "importSettings": "Импорт настроек"
+    "importSettings": "Импорт настроек",
+    "ready": "ГОТОВО",
+    "notChecked": "НЕ ПРОВЕРЕНО",
+    "copied": "СКОПИРОВАНО",
+    "checking": "ПРОВЕРКА",
+    "coreHealth": "Состояние ядра",
+    "crashDiagnostics": "Диагностика crash",
+    "crashDiagnosticsDesc": "Диагностика включает frontend logs, runtime flags и несекретные настройки приложения.",
+    "copyDiagnosticsJson": "Копировать диагностику JSON",
+    "coreCrashLog": "Журнал crash ядра",
+    "updates": "Обновления",
+    "updatesDesc": "Обновления используют подписанный HTTPS manifest. Установка скачивает проверенный пакет, применяет его и перезапускает BLACKHORN.",
+    "checkUpdates": "Проверить updates",
+    "installUpdate": "Установить update",
+    "installingUpdate": "УСТАНОВКА UPDATE",
+    "changelog": "Changelog",
+    "crashLogSize": "{{lines}} строк · {{kb}} KB",
+    "noCrashes": "Crash не зарегистрированы",
+    "load": "ЗАГРУЗИТЬ",
+    "ok": "OK",
+    "degraded": "DEGRADED",
+    "writable": "WRITABLE",
+    "check": "CHECK",
+    "coreHealthUnavailable": "СОСТОЯНИЕ ЯДРА НЕДОСТУПНО",
+    "changelogItems": {
+      "20260601": "Реальная телеметрия скана, Markdown отчёты, диагностика stdout/command/PID по модулям, focus mode и синхронизация rate-limit профиля.",
+      "20260531": "Центр настроек, premium пресеты тем, брендинг отчётов и расширенная диагностика инструментов.",
+      "20260530": "Live Data Matrix, asset radar, панель наблюдаемости и улучшенный layout плана скана."
+    },
+    "installUpdate": "Install update"
   },
   "branding": {
     "title": "Брендинг",
     "companyName": "Название компании",
     "analystName": "Имя аналитика",
     "reportFooter": "Нижний колонтитул отчёта",
-    "primaryColor": "Основной цвет"
+    "primaryColor": "Основной цвет",
+    "companyPlaceholder": "BLACKHORN Security",
+    "analystPlaceholder": "Ваше имя",
+    "footerPlaceholder": "Конфиденциально — только для авторизованного использования"
+  },
+  "moduleConfig": {
+    "enabled": "Включено",
+    "disabled": "Отключено",
+    "intensity": "Интенсивность",
+    "intensityDesc": {
+      "PASSIVE": "Использует только внешние источники. Нет прямого контакта с целью.",
+      "SAFE": "Безопасные HTTP-пробы. Не изменяет состояние и не отправляет разрушительные payloads.",
+      "STANDARD": "Стандартные активные техники pentest. Может создавать шум в логах.",
+      "AGGRESSIVE": "Высокая интенсивность. Может нагрузить хрупкие системы. Требует явного подтверждения."
+    },
+    "moduleState": "Состояние модуля",
+    "timeout": "Таймаут",
+    "timeoutSummary": "~{{effective}}м · по умолчанию {{defaultValue}}м",
+    "seconds": "с",
+    "resetDefault": "Сбросить по умолчанию",
+    "commandParameters": "Параметры команды",
+    "apiKeys": "API keys / tokens",
+    "produces": "Производит",
+    "requires": "Требует",
+    "category": "Категория",
+    "done": "Готово",
+    "configured": "настроено",
+    "notConfigured": "не настроено"
+  },
+  "errors": {
+    "clipboardUnavailable": "Clipboard API недоступен",
+    "copyFailed": "Копирование не удалось: {{error}}",
+    "crashLogFailed": "Не удалось загрузить crash log: {{error}}",
+    "coreHealthFailed": "Не удалось проверить состояние ядра: {{error}}"
   },
   "savedAt": "Сохранено в {{time}}",
   "unsavedChanges": "Несохранённые изменения"

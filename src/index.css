@@ -14,7 +14,14 @@
   --app-bg-surface: var(--bg-surface);
   --app-bg-elevated: var(--bg-elevated);
   --app-bg-muted: var(--bg-muted);
+  --app-shell-background: var(--app-window-background);
+  --app-shell-backdrop-filter: none;
+  --app-screen-background: var(--app-bg-base);
+  --app-screen-backdrop-filter: none;
   --app-glass-blur: 12px;
+  --app-glass-saturate: 1.06;
+  --app-glass-shadow-opacity: 0.2;
+  --app-nav-rail-offset: 88px;
   --border:         #2a2d33;
   --border-active:  #3d4047;
   --text-primary:   #f0f0f0;
@@ -70,23 +77,24 @@ html, body, #root {
 }
 
 :root[data-glass-intensity="subtle"] {
-  --glass-panel-mix: 94%;
-  --app-glass-blur: 12px;
+  --glass-panel-mix: 96%;
+  --app-glass-blur: 8px;
 }
 
 :root[data-glass-intensity="medium"] {
-  --glass-panel-mix: 88%;
+  --glass-panel-mix: 90%;
   --app-glass-blur: 18px;
 }
 
 :root[data-glass-intensity="strong"] {
-  --glass-panel-mix: 80%;
-  --app-glass-blur: 26px;
+  --glass-panel-mix: 82%;
+  --app-glass-blur: 34px;
 }
 
 :root[data-glass-enabled="true"]:not([data-reduce-effects="true"]) .glass-surface {
   background: var(--app-bg-surface) !important;
-  backdrop-filter: blur(var(--app-glass-blur)) saturate(1.15);
+  backdrop-filter: blur(var(--app-glass-blur)) saturate(var(--app-glass-saturate));
+  box-shadow: 0 20px 48px rgba(0, 0, 0, var(--app-glass-shadow-opacity));
 }
 
 :root[data-reduce-motion="true"] *,
@@ -136,9 +144,20 @@ html, body, #root {
   background-size: 28px 28px;
 }
 
+.app-screen-surface {
+  background-color: var(--app-screen-background, var(--app-bg-base, var(--bg-base)));
+  backdrop-filter: var(--app-screen-backdrop-filter, none);
+  -webkit-backdrop-filter: var(--app-screen-backdrop-filter, none);
+}
+
 /* ── row hover — evita onMouseEnter/Leave inline ── */
 .finding-row:hover       { background: var(--app-bg-elevated, var(--bg-elevated)) !important; }
 .sidebar-btn:hover       { background: var(--app-bg-elevated, var(--bg-elevated)) !important; color: var(--text-primary) !important; }
+.floating-nav-rail .sidebar-btn:hover {
+  background: color-mix(in srgb, var(--app-bg-elevated, var(--bg-elevated)) 78%, transparent) !important;
+  color: var(--text-primary) !important;
+  transform: translateY(-1px);
+}
 .analyze-btn:hover       { box-shadow: 0 0 20px rgba(230,92,0,0.4) !important; background: var(--accent-orange-glow, #ff7020) !important; }
 .report-export-btn:hover { border-color: var(--text-secondary) !important; }
 .tool-install-btn:hover  { filter: brightness(1.14); }
@@ -246,6 +265,25 @@ html, body, #root {
 
 /* Narrow window (< 640px) — oculta colunas secundárias, compacta layout */
 @media (max-width: 640px) {
+  :root {
+    --app-nav-rail-offset: 64px;
+  }
+
+  .floating-nav-rail {
+    left: 8px !important;
+    top: 8px !important;
+    bottom: 8px !important;
+    width: 48px !important;
+    border-radius: 12px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+
+  .floating-nav-rail button {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
   .scan-progress-side { display: none !important; }
   .kpis-grid { grid-template-columns: repeat(3, 1fr) !important; }
   .findings-toolbar { flex-wrap: wrap !important; }

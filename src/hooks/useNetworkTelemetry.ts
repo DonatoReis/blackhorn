@@ -106,6 +106,7 @@ export function useNetworkTelemetry(enabled: boolean): NetworkSignal {
 
     function schedule(delayMs: number) {
       if (cancelled) return
+      if (timer) clearTimeout(timer)
       timer = setTimeout(() => { void sample() }, delayMs)
     }
 
@@ -193,14 +194,17 @@ export function useNetworkTelemetry(enabled: boolean): NetworkSignal {
         }
       } finally {
         inFlight = false
-        schedule(2_500)
+        if (!cancelled) schedule(2_500)
       }
     }
 
     void sample()
     return () => {
       cancelled = true
-      if (timer) clearTimeout(timer)
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
     }
   }, [enabled])
 

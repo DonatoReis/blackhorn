@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
+import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
 
 interface DotCircleProps {
@@ -8,20 +9,16 @@ interface DotCircleProps {
 }
 
 export function DotCircle({ size = 80, dotCount = 32, color = '#f0f0f0' }: DotCircleProps) {
+  const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
-  const [active, setActive] = useState(0)
-
-  useEffect(() => {
-    if (!visualEffectsEnabled) return
-    const id = setInterval(() => {
-      setActive(p => (p + 1) % dotCount)
-    }, 60)
-    return () => clearInterval(id)
-  }, [visualEffectsEnabled, dotCount])
+  const animate = visualEffectsEnabled && documentVisible
 
   const cx = size / 2
   const cy = size / 2
   const r = size / 2 - 8
+  const baseDotSize = Math.max(1, size / 48)
+  const activeDotSize = Math.max(baseDotSize + 1.5, size / 14)
+  const duration = Math.max(2200, dotCount * 120)
 
   return (
     <svg width={size} height={size}>
@@ -29,22 +26,35 @@ export function DotCircle({ size = 80, dotCount = 32, color = '#f0f0f0' }: DotCi
         const angle = (i / dotCount) * 2 * Math.PI - Math.PI / 2
         const x = cx + r * Math.cos(angle)
         const y = cy + r * Math.sin(angle)
-
-        // distância do ponto ativo — define brilho
-        const dist = Math.min(Math.abs(i - active), dotCount - Math.abs(i - active))
-        const maxDist = Math.floor(dotCount / 4)
-        const brightness = dist === 0 ? 1 : Math.max(0, 1 - dist / maxDist)
-        const dotSize = 1 + brightness * 3.5
+        const delay = (i / dotCount) * duration
 
         return (
           <circle
             key={i}
             cx={x} cy={y}
-            r={dotSize / 2}
+            r={animate ? baseDotSize / 2 : activeDotSize / 3}
             fill={color}
-            opacity={0.15 + brightness * 0.85}
-            style={dist < 3 ? { filter: `drop-shadow(0 0 ${3 * brightness}px ${color})` } : undefined}
-          />
+            opacity={animate ? 0.22 : 0.5}
+          >
+            {animate && (
+              <>
+                <animate
+                  attributeName="r"
+                  values={`${baseDotSize / 2};${activeDotSize / 2};${baseDotSize / 2}`}
+                  dur={`${duration}ms`}
+                  begin={`${delay}ms`}
+                  repeatCount="indefinite"
+                />
+                <animate
+                  attributeName="opacity"
+                  values="0.18;1;0.18"
+                  dur={`${duration}ms`}
+                  begin={`${delay}ms`}
+                  repeatCount="indefinite"
+                />
+              </>
+            )}
+          </circle>
         )
       })}
     </svg>

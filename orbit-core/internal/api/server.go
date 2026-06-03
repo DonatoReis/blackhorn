@@ -17,6 +17,7 @@ import (
 	"github.com/orbit-security/orbit-core/internal/db"
 	"github.com/orbit-security/orbit-core/internal/executor"
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/planner"
 	"github.com/orbit-security/orbit-core/internal/process"
 	"github.com/orbit-security/orbit-core/internal/tools"
 	"github.com/orbit-security/orbit-core/internal/updater"
@@ -36,6 +37,7 @@ type Server struct {
 	runner  *process.Runner
 	emitter *SSEEmitter
 	exec    *executor.Executor
+	plans   *planner.Cache
 
 	// scans em execução: scanID → cancelFunc
 	runningMu sync.Mutex
@@ -59,6 +61,7 @@ func NewServer(cfg Config) *Server {
 		runner:  runner,
 		emitter: emitter,
 		exec:    exec,
+		plans:   planner.NewCache(64, 10*time.Minute),
 		running: make(map[string]context.CancelFunc),
 	}
 }
@@ -117,6 +120,9 @@ func (s *Server) Router() http.Handler {
 		r.Post("/findings/{id}/export/jira", s.handleExportFindingJira)
 
 		// Configurações de módulo
+		r.Get("/modules/settings-schema", s.handleGetModuleSettingsSchema)
+		r.Get("/modules/settings", s.handleGetModuleSettings)
+		r.Post("/modules/settings", s.handleSetModuleSettings)
 		r.Get("/modules/timeouts", s.handleGetModuleTimeouts)
 		r.Post("/modules/timeouts", s.handleSetModuleTimeout)
 		r.Post("/modules/timeouts/batch", s.handleReplaceModuleTimeouts)
@@ -179,8 +185,13 @@ func crashRecovery(dataDir string) func(http.Handler) http.Handler {
 			defer func() {
 				if rec := recover(); rec != nil {
 					stack := debug.Stack()
-					msg := fmt.Sprintf("[%s] PANIC: %v\n%s\n", time.Now().UTC().Format(time.RFC3339), rec, stack)
-					slog.Error("http panic", "path", r.URL.Path, "panic", rec)
+					msg := process.SanitizePreview(fmt.Sprintf(
+						"[%s] PANIC: %v\n%s\n",
+						time.Now().UTC().Format(time.RFC3339),
+						rec,
+						stack,
+					))
+					slog.Error("http panic", "path", r.URL.Path, "panic", process.SanitizePreview(fmt.Sprint(rec)))
 					if dataDir != "" {
 						logPath := filepath.Join(dataDir, "crash.log")
 						if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); err == nil {
@@ -198,13 +209,24 @@ func crashRecovery(dataDir string) func(http.Handler) http.Handler {
 
 func corsLocal(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:1420")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if isAllowedDevOrigin(r.Header.Get("Origin")) {
+			w.Header().Set("Access-Control-Allow-Origin", r.Header.Get("Origin"))
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func isAllowedDevOrigin(origin string) bool {
+	switch origin {
+	case "http://localhost:1420", "http://127.0.0.1:1420":
+		return true
+	default:
+		return false
+	}
 }

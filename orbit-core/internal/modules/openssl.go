@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
@@ -20,17 +21,21 @@ func (m *OpensslModule) Produces() []ContextKey      { return []ContextKey{KeyCe
 
 func (m *OpensslModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	host := ctx.RootDomain
+	moduleID := m.ID()
+	port := optionInt(ctx, moduleID, "port", 443, 1, 65535)
+	args := []string{
+		"s_client",
+		"-connect", host + ":" + strconv.Itoa(port),
+		"-servername", host, // SNI: necessário para hosts com múltiplos certificados
+	}
+	if optionBool(ctx, moduleID, "show_chain", false) {
+		args = append(args, "-showcerts")
+	}
 	return &Command{
-		Binary: "openssl",
-		Args: []string{
-			"s_client",
-			"-connect", host + ":443",
-			"-servername", host, // SNI: necessário para hosts com múltiplos certificados
-			// Sem -showcerts: só queremos o certificado leaf (o primeiro), não toda a chain.
-			// -showcerts adiciona overhead e duplica SANs do cert intermediário sem valor para nós.
-		},
+		Binary:        "openssl",
+		Args:          args,
 		ForceStdinEOF: true,
-		Timeout:       20 * time.Second,
+		Timeout:       time.Duration(optionInt(ctx, moduleID, "timeout", 20, 5, 180)) * time.Second,
 	}, nil
 }
 
@@ -137,3 +142,5 @@ func (m *OpensslModule) OnComplete(ctx *ScanContext, outputs []Output) []Output 
 	}
 	return extra
 }
+
+func (m *OpensslModule) RetainRawOutput() bool { return true }

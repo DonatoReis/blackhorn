@@ -2,11 +2,17 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+type ModuleSettings struct {
+	Options map[string]any    `json:"options"`
+	Secrets map[string]string `json:"secrets"`
+}
 
 // EnsureDefaultProject retorna ou cria o projeto default.
 func (db *DB) EnsureDefaultProject(ctx context.Context) (*Project, error) {
@@ -285,9 +291,23 @@ func (db *DB) InsertReportHistory(ctx context.Context, scanID, format, reportTyp
 
 // GetReportHistory retorna o histórico de relatórios de um scan.
 func (db *DB) GetReportHistory(ctx context.Context, scanID string) ([]ReportHistory, error) {
+	return db.GetReportHistoryPage(ctx, scanID, 50, 0)
+}
+
+func (db *DB) GetReportHistoryPage(ctx context.Context, scanID string, limit, offset int) ([]ReportHistory, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	if offset < 0 {
+		offset = 0
+	}
 	rows, err := db.QueryContext(ctx,
 		`SELECT id, scan_id, format, report_type, file_path, size_bytes, created_at
-		 FROM report_history WHERE scan_id = ? ORDER BY created_at DESC`, scanID)
+		 FROM report_history WHERE scan_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+		scanID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -457,6 +477,79 @@ func (db *DB) GetAllModuleTimeouts(ctx context.Context) (map[string]int, error) 
 		result[modID] = t
 	}
 	return result, rows.Err()
+}
+
+func (db *DB) GetAllModuleSettings(ctx context.Context) (map[string]ModuleSettings, error) {
+	rows, err := db.QueryContext(ctx, `SELECT module_id, options_json, secrets_json FROM module_settings`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make(map[string]ModuleSettings, 16)
+	for rows.Next() {
+		var moduleID, optionsJSON, secretsJSON string
+		if err := rows.Scan(&moduleID, &optionsJSON, &secretsJSON); err != nil {
+			return nil, err
+		}
+		settings := ModuleSettings{
+			Options: map[string]any{},
+			Secrets: map[string]string{},
+		}
+		if strings.TrimSpace(optionsJSON) != "" {
+			_ = json.Unmarshal([]byte(optionsJSON), &settings.Options)
+		}
+		if strings.TrimSpace(secretsJSON) != "" {
+			_ = json.Unmarshal([]byte(secretsJSON), &settings.Secrets)
+		}
+		if settings.Options == nil {
+			settings.Options = map[string]any{}
+		}
+		if settings.Secrets == nil {
+			settings.Secrets = map[string]string{}
+		}
+		result[moduleID] = settings
+	}
+	return result, rows.Err()
+}
+
+func (db *DB) SetModuleSettings(ctx context.Context, moduleID string, options map[string]any, secrets map[string]string) error {
+	moduleID = strings.TrimSpace(moduleID)
+	if moduleID == "" {
+		return nil
+	}
+	if options == nil {
+		options = map[string]any{}
+	}
+	if secrets == nil {
+		secrets = map[string]string{}
+	}
+	for key, value := range secrets {
+		if strings.TrimSpace(value) == "" {
+			delete(secrets, key)
+		}
+	}
+	if len(options) == 0 && len(secrets) == 0 {
+		_, err := db.ExecContext(ctx, `DELETE FROM module_settings WHERE module_id = ?`, moduleID)
+		return err
+	}
+	optionsJSON, err := json.Marshal(options)
+	if err != nil {
+		return err
+	}
+	secretsJSON, err := json.Marshal(secrets)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO module_settings (module_id, options_json, secrets_json, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(module_id) DO UPDATE SET
+			options_json = excluded.options_json,
+			secrets_json = excluded.secrets_json,
+			updated_at = excluded.updated_at`,
+		moduleID, string(optionsJSON), string(secretsJSON), time.Now().UTC().Format(time.RFC3339))
+	return err
 }
 
 func (db *DB) SetScanRateLimit(ctx context.Context, scanID string, rateLimitPerSec int) error {

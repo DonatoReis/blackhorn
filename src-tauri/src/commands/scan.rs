@@ -1,9 +1,13 @@
 use crate::core::CoreState;
 use crate::error::{AppError, CommandResult};
-use crate::http_client;
+use crate::proxy::{proxy_get, proxy_post};
 use crate::url_encoding;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
+
+const DEFAULT_SNAPSHOT_FINDINGS_LIMIT: i32 = 250;
+const DEFAULT_SNAPSHOT_ASSETS_LIMIT: i32 = 800;
+const MAX_SNAPSHOT_COLLECTION_LIMIT: i32 = 5_000;
 
 #[derive(Debug, Serialize)]
 pub struct ScanSnapshot {
@@ -243,12 +247,15 @@ pub async fn get_scan_snapshot(
 }
 
 fn limited_scan_collection_path(scan_id: &str, collection: &str, limit: Option<i32>) -> String {
-    let limit = limit.unwrap_or_default().clamp(0, 5_000);
-    if limit > 0 {
-        format!("/api/v1/scans/{}/{}?limit={}", scan_id, collection, limit)
-    } else {
-        format!("/api/v1/scans/{}/{}", scan_id, collection)
-    }
+    let default_limit = match collection {
+        "findings" => DEFAULT_SNAPSHOT_FINDINGS_LIMIT,
+        "assets" => DEFAULT_SNAPSHOT_ASSETS_LIMIT,
+        _ => DEFAULT_SNAPSHOT_FINDINGS_LIMIT,
+    };
+    let limit = limit
+        .unwrap_or(default_limit)
+        .clamp(1, MAX_SNAPSHOT_COLLECTION_LIMIT);
+    format!("/api/v1/scans/{}/{}?limit={}", scan_id, collection, limit)
 }
 
 #[tauri::command]
@@ -288,15 +295,18 @@ pub async fn retry_module(
 pub async fn compare_scans(
     scan_id_a: String,
     scan_id_b: String,
+    limit: Option<i32>,
     state: State<'_, CoreState>,
     _app: AppHandle,
 ) -> CommandResult<serde_json::Value> {
+    let limit = limit.unwrap_or(200).clamp(1, 1000);
     proxy_get(
         &state.core_url,
         &format!(
-            "/api/v1/scans/{}/compare/{}",
+            "/api/v1/scans/{}/compare/{}?limit={}",
             url_encoding::component(&scan_id_a),
-            url_encoding::component(&scan_id_b)
+            url_encoding::component(&scan_id_b),
+            limit
         ),
     )
     .await
@@ -305,89 +315,17 @@ pub async fn compare_scans(
 #[tauri::command]
 pub async fn list_scans(
     project_id: Option<String>,
+    limit: Option<i32>,
+    offset: Option<i32>,
     state: State<'_, CoreState>,
     _app: AppHandle,
 ) -> CommandResult<serde_json::Value> {
-    let path = match project_id {
-        Some(id) => format!("/api/v1/scans?project_id={}", url_encoding::component(&id)),
-        None => "/api/v1/scans".to_string(),
-    };
+    let limit = limit.unwrap_or(100).clamp(1, 500);
+    let offset = offset.unwrap_or_default().clamp(0, 1_000_000);
+    let mut params = vec![format!("limit={limit}"), format!("offset={offset}")];
+    if let Some(id) = project_id.filter(|id| !id.trim().is_empty()) {
+        params.push(format!("project_id={}", url_encoding::component(&id)));
+    }
+    let path = format!("/api/v1/scans?{}", params.join("&"));
     proxy_get(&state.core_url, &path).await
-}
-
-// ─── helpers ─────────────────────────────────────────────────────
-
-pub async fn proxy_get(base_url: &str, path: &str) -> CommandResult<serde_json::Value> {
-    let url = format!("{}{}", base_url, path);
-    let resp = http_client::get()
-        .get(&url)
-        .timeout(std::time::Duration::from_secs(30))
-        .send()
-        .await?;
-
-    parse_proxy_response(resp).await
-}
-
-pub async fn proxy_post<T: Serialize>(
-    base_url: &str,
-    path: &str,
-    body: &T,
-    _app: &AppHandle,
-) -> CommandResult<serde_json::Value> {
-    let url = format!("{}{}", base_url, path);
-    let resp = http_client::get()
-        .post(&url)
-        .json(body)
-        .timeout(std::time::Duration::from_secs(60))
-        .send()
-        .await?;
-
-    parse_proxy_response(resp).await
-}
-
-pub async fn proxy_delete(base_url: &str, path: &str) -> CommandResult<serde_json::Value> {
-    let url = format!("{}{}", base_url, path);
-    let resp = http_client::get()
-        .delete(&url)
-        .timeout(std::time::Duration::from_secs(10))
-        .send()
-        .await?;
-
-    parse_proxy_response(resp).await
-}
-
-async fn parse_proxy_response(resp: reqwest::Response) -> CommandResult<serde_json::Value> {
-    let status = resp.status();
-    let text = resp.text().await?;
-
-    if !status.is_success() {
-        return Err(AppError::from_core_status(
-            status,
-            proxy_error_message(status, text),
-        ));
-    }
-
-    if text.trim().is_empty() {
-        return Ok(serde_json::Value::Null);
-    }
-
-    Ok(serde_json::from_str::<serde_json::Value>(&text)?)
-}
-
-fn proxy_error_message(status: reqwest::StatusCode, text: String) -> String {
-    serde_json::from_str::<serde_json::Value>(&text)
-        .ok()
-        .and_then(|v| {
-            v.get("error")
-                .or_else(|| v.get("message"))
-                .and_then(|e| e.as_str())
-                .map(str::to_owned)
-        })
-        .unwrap_or_else(|| {
-            if text.trim().is_empty() {
-                status.to_string()
-            } else {
-                text
-            }
-        })
 }

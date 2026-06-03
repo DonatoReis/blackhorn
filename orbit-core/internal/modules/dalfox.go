@@ -2,6 +2,7 @@ package modules
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -22,7 +23,7 @@ type dalfoxResult struct {
 	Message   string `json:"message"`
 }
 
-func (m *DalfoxModule) ID() string          { return "web.dalfox" }
+func (m *DalfoxModule) ID() string           { return "web.dalfox" }
 func (m *DalfoxModule) Name() string         { return "dalfox" }
 func (m *DalfoxModule) BinaryName() string   { return "dalfox" }
 func (m *DalfoxModule) Intensity() Intensity { return IntensityStandard }
@@ -30,20 +31,26 @@ func (m *DalfoxModule) Intensity() Intensity { return IntensityStandard }
 func (m *DalfoxModule) Preconditions() []ContextKey { return []ContextKey{KeyWebEndpoints} }
 func (m *DalfoxModule) Produces() []ContextKey      { return []ContextKey{KeyFindings} }
 
-func (m *DalfoxModule) BuildCommand(_ *ScanContext) (*Command, error) {
+func (m *DalfoxModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	moduleID := m.ID()
+	args := []string{
+		"pipe",
+		"--format", "json",
+		"--silence",
+		"--no-spinner",
+		"--timeout", strconv.Itoa(optionInt(ctx, moduleID, "timeout", 15, 2, 120)),
+		"--delay", strconv.Itoa(optionInt(ctx, moduleID, "delay_ms", 150, 0, 5000)),
+		"--worker", strconv.Itoa(optionInt(ctx, moduleID, "workers", 5, 1, 100)),
+	}
+	if optionBool(ctx, moduleID, "skip_bav", true) {
+		args = append(args, "--skip-bav")
+	}
+	if optionBool(ctx, moduleID, "output_all", true) {
+		args = append(args, "--output-all")
+	}
 	return &Command{
-		Binary: "dalfox",
-		Args: []string{
-			"pipe",
-			"--format", "json",
-			"--silence",
-			"--no-spinner",
-			"--timeout", "15",   // segundos por request
-			"--delay", "150",    // ms entre requests (respeita rate limit do servidor)
-			"--worker", "5",     // workers paralelos (conservador: evita saturar endpoints lentos)
-			"--skip-bav",        // pula BAV (blind audio/video) — muito lento sem ganho real em scans gerais
-			"--output-all",      // inclui todas as severidades no JSON (não só V/G)
-		},
+		Binary:       "dalfox",
+		Args:         args,
 		Timeout:      30 * time.Minute, // 200 URLs × ~8s avg = ~27min worst-case
 		RateLimitKey: "dalfox_global",
 	}, nil
@@ -103,3 +110,5 @@ func (m *DalfoxModule) ParseLine(line string) (*Output, error) {
 }
 
 func (m *DalfoxModule) OnComplete(_ *ScanContext, _ []Output) []Output { return nil }
+
+func (m *DalfoxModule) RetainOutputHistory() bool { return false }

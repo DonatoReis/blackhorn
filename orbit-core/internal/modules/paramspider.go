@@ -40,6 +40,9 @@ func (m *ParamSpiderModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		workDir = filepath.Join(ctx.DataDir, "tmp", "paramspider", scanID)
 	}
 
+	moduleID := m.ID()
+	stream := optionBool(ctx, moduleID, "stream", true)
+	excludeSources := optionString(ctx, moduleID, "exclude_sources", "waybackmachine")
 	var args []string
 	// Se há subdomínios, usa -l para cobrir todos de uma só invocação.
 	// StdinFilePlaceholder é substituído pelo executor por um arquivo temporário
@@ -48,10 +51,16 @@ func (m *ParamSpiderModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	// --exclude-sources waybackmachine: evita duplicar resultados com waybackurls
 	// que já roda no mesmo stage e consulta a mesma fonte Wayback Machine.
 	if len(ctx.Subdomains) > 1 {
-		args = []string{"-l", StdinFilePlaceholder, "-s", "--exclude-sources", "waybackmachine"}
+		args = []string{"-l", StdinFilePlaceholder}
 	} else {
 		// Sem lista: usa o root domain diretamente (sem stdin).
-		args = []string{"-d", ctx.RootDomain, "-s", "--exclude-sources", "waybackmachine"}
+		args = []string{"-d", ctx.RootDomain}
+	}
+	if stream {
+		args = append(args, "-s")
+	}
+	if excludeSources != "" {
+		args = append(args, "--exclude-sources", excludeSources)
 	}
 
 	return &Command{
@@ -97,3 +106,5 @@ func (m *ParamSpiderModule) ParseLine(line string) (*Output, error) {
 }
 
 func (m *ParamSpiderModule) OnComplete(_ *ScanContext, _ []Output) []Output { return nil }
+
+func (m *ParamSpiderModule) RetainOutputHistory() bool { return false }

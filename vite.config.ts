@@ -6,7 +6,11 @@ import { defineConfig } from "vite";
 const noDeprecation = process.noDeprecation;
 process.noDeprecation = true;
 const { default: tailwindcss } = await import("@tailwindcss/vite");
-process.noDeprecation = noDeprecation;
+if (noDeprecation === undefined) {
+  delete process.noDeprecation;
+} else {
+  process.noDeprecation = noDeprecation;
+}
 
 const reactCompiler = await babel({ presets: [reactCompilerPreset()] });
 

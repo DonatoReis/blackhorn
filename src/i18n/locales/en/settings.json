@@ -1,5 +1,12 @@
 {
   "title": "Settings",
+  "control": "BLACKHORN CONTROL",
+  "close": "Close",
+  "closeSettings": "Close settings",
+  "appSettings": "App settings",
+  "sections": "Settings sections",
+  "toggleOn": "ON",
+  "toggleOff": "OFF",
   "tabs": {
     "general": "GENERAL",
     "appearance": "APPEARANCE",
@@ -24,6 +31,13 @@
     "compactMode": "Compact mode",
     "compactModeDesc": "Denser, more compact interface",
     "uiScale": "UI scale",
+    "runtime": "Runtime",
+    "scale": "Scale",
+    "reset": "Reset",
+    "showOnboardingAgain": "Show onboarding again",
+    "resetColors": "Colors",
+    "resetFont": "Font",
+    "resetGeneral": "General",
     "resetSettings": "Reset to default settings",
     "resetConfirm": "Reset all settings to default?",
     "firstRunComplete": "Intro completed"
@@ -39,6 +53,21 @@
     "glassBlurSubtle": "Subtle",
     "glassBlurMedium": "Medium",
     "glassBlurStrong": "Strong",
+    "windowGlass": "Window Glass",
+    "shellModeGlass": "More glass",
+    "shellModeSolid": "Professional",
+    "preview": "Preview",
+    "reduceEffectsGlassNotice": "Reduce heavy effects is active; glass uses an opaque UI layer for readability.",
+    "themeExchange": "Theme exchange",
+    "copyTerminalTheme": "Copy terminal theme",
+    "backupSettingsYaml": "Backup settings YAML",
+    "importPlaceholder": "paste settings YAML, JSON, or terminal theme YAML...",
+    "ready": "READY",
+    "yamlJson": "YAML / JSON",
+    "lowContrast": "Low contrast: {{fields}}",
+    "contrastBasePrimary": "Base / primary text",
+    "contrastSurfaceSecondary": "Surface / secondary text",
+    "contrastElevatedAccent": "Elevated / accent teal",
     "importTheme": "Import theme",
     "exportTheme": "Export theme",
     "groups": {
@@ -53,7 +82,12 @@
     "family": "Font family",
     "monoFamily": "Monospace font",
     "baseSize": "Base size",
-    "lineHeight": "Line height"
+    "lineHeight": "Line height",
+    "metrics": "Metrics",
+    "preview": "Preview",
+    "previewTitle": "BLACKHORN SECURITY ORCHESTRATOR",
+    "previewTelemetry": "scan.module_completed · assets=489 · status=completed",
+    "previewCommand": "$ blackhorn run --profile stealth --rate-limit 1"
   },
   "workflow": {
     "title": "Workflow",
@@ -64,7 +98,16 @@
     "evidenceDir": "Evidence directory",
     "reportsDir": "Reports directory",
     "moduleTimeouts": "Module timeouts",
-    "reqPerSec": "req/s"
+    "reqPerSec": "req/s",
+    "directories": "Directories",
+    "rateLimit": "Rate limit",
+    "globalRequestsSec": "Global requests/sec",
+    "enableProfile": "Enable profile",
+    "disabledByDefault": "Disabled by default",
+    "disabledByDefaultDesc": "These tools start disabled in new recon plans. Dependency impact is recalculated by the core before execution.",
+    "disabled": "disabled",
+    "moduleTimeoutsDesc": "Override default 300s timeout per module. 0 = use default.",
+    "secondsShort": "s"
   },
   "integrations": {
     "title": "Integrations",
@@ -74,7 +117,11 @@
     "proxy": "Proxy",
     "proxyUrl": "Proxy URL",
     "proxyEnabled": "Proxy enabled",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "httpProxy": "HTTP Proxy",
+    "webhookDesc": "Send events on finding, scan complete",
+    "proxyDesc": "Route scan traffic through proxy",
+    "notificationsDesc": "Critical/High findings alert"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -85,7 +132,9 @@
     "findings": "Findings",
     "report": "Report",
     "tools": "Tools",
-    "recent": "Recent scans"
+    "recent": "Recent scans",
+    "globalShortcuts": "Global shortcuts",
+    "hint": "Use Meta, Control, Alt and Shift separated by +. Example: Meta+K."
   },
   "diagnostics": {
     "title": "Diagnostics",
@@ -98,14 +147,76 @@
     "updating": "Updating...",
     "copyLogs": "Copy logs",
     "exportSettings": "Export settings",
-    "importSettings": "Import settings"
+    "importSettings": "Import settings",
+    "ready": "READY",
+    "notChecked": "NOT CHECKED",
+    "copied": "COPIED",
+    "checking": "CHECKING",
+    "coreHealth": "Core health",
+    "crashDiagnostics": "Crash diagnostics",
+    "crashDiagnosticsDesc": "Diagnostics include frontend logs, runtime flags and non-secret app settings.",
+    "copyDiagnosticsJson": "Copy diagnostics JSON",
+    "coreCrashLog": "Core Crash Log",
+    "updates": "Updates",
+    "updatesDesc": "Updates use a signed HTTPS manifest. Install downloads the verified package, applies it and restarts BLACKHORN.",
+    "checkUpdates": "Check updates",
+    "installUpdate": "Install update",
+    "installingUpdate": "INSTALLING UPDATE",
+    "changelog": "Changelog",
+    "crashLogSize": "{{lines}} lines · {{kb}} KB",
+    "noCrashes": "No crashes recorded",
+    "load": "LOAD",
+    "ok": "OK",
+    "degraded": "DEGRADED",
+    "writable": "WRITABLE",
+    "check": "CHECK",
+    "coreHealthUnavailable": "CORE HEALTH UNAVAILABLE",
+    "changelogItems": {
+      "20260601": "Real scan telemetry, Markdown reports, module stdout/command/PID diagnostics, focus mode and profile rate-limit sync.",
+      "20260531": "Settings hub, premium theme presets, report branding and richer tools diagnostics.",
+      "20260530": "Live Data Matrix, asset radar, observability panel and improved scan plan layout."
+    },
+    "installUpdate": "Install update"
   },
   "branding": {
     "title": "Branding",
     "companyName": "Company name",
     "analystName": "Analyst name",
     "reportFooter": "Report footer",
-    "primaryColor": "Primary color"
+    "primaryColor": "Primary color",
+    "companyPlaceholder": "BLACKHORN Security",
+    "analystPlaceholder": "Your name",
+    "footerPlaceholder": "Confidential — For authorized use only"
+  },
+  "moduleConfig": {
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "intensity": "Intensity",
+    "intensityDesc": {
+      "PASSIVE": "Uses external sources only. No direct contact with the target.",
+      "SAFE": "Safe HTTP probes. Does not modify state or send destructive payloads.",
+      "STANDARD": "Standard active pentest techniques. May generate log noise.",
+      "AGGRESSIVE": "High intensity. May stress fragile systems. Requires explicit approval."
+    },
+    "moduleState": "Module state",
+    "timeout": "Timeout",
+    "timeoutSummary": "~{{effective}}m · default {{defaultValue}}m",
+    "seconds": "sec",
+    "resetDefault": "Reset to default",
+    "commandParameters": "Command parameters",
+    "apiKeys": "API keys / tokens",
+    "produces": "Produces",
+    "requires": "Requires",
+    "category": "Category",
+    "done": "Done",
+    "configured": "configured",
+    "notConfigured": "not configured"
+  },
+  "errors": {
+    "clipboardUnavailable": "Clipboard API unavailable",
+    "copyFailed": "Copy failed: {{error}}",
+    "crashLogFailed": "Failed to load crash log: {{error}}",
+    "coreHealthFailed": "Failed to check core health: {{error}}"
   },
   "savedAt": "Saved at {{time}}",
   "unsavedChanges": "Unsaved changes"

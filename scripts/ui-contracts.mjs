@@ -4,23 +4,33 @@ import { readFile } from "node:fs/promises";
 const contracts = [
   {
     name: "SettingsPanel",
-    files: ["src/components/orbit/SettingsPanel.tsx"],
+    files: ["src/components/orbit/SettingsPanel.tsx", "src/i18n/locales/en/settings.json"],
     needles: ["Theme exchange", "Global shortcuts", "Custom profiles", "Low contrast"],
   },
   {
     name: "Findings",
-    files: ["src/screens/Findings.tsx"],
+    files: ["src/screens/Findings.tsx", "src/i18n/locales/en/findings.json"],
     needles: ["severity", "status", "CLEAR"],
   },
   {
     name: "Tools",
-    files: ["src/screens/Tools.tsx", "src/features/tools/toolUi.tsx"],
-    needles: ["INSTALL", "Retry", "MISSING"],
+    files: ["src/screens/Tools.tsx", "src/features/tools/toolUi.tsx", "src/i18n/locales/en/common.json"],
+    needles: ["Install", "Retry", "MISSING"],
   },
   {
     name: "RecentScans",
-    files: ["src/screens/RecentScans.tsx"],
-    needles: ["Recent scans", "SEARCH TARGET", "ALL STATUS"],
+    files: ["src/screens/RecentScans.tsx", "src/i18n/locales/en/scan.json"],
+    needles: ["Recent scans", "Search target", "All status"],
+  },
+  {
+    name: "DAG responsiveness",
+    files: ["src/components/orbit/ScanDAGWireframe.tsx", "src/components/orbit/ScanPlanStageFlow.tsx"],
+    needles: ["ResizeObserver", "scrollbarGutter", "minmax(280px, 1fr)", "data-module-card"],
+  },
+  {
+    name: "Glass shell modes",
+    files: ["src/components/orbit/GlassSettingsSection.tsx", "src/store/settings.ts", "src/i18n/locales/en/settings.json"],
+    needles: ["shellBackgroundMode", "More glass", "Professional"],
   },
 ];
 

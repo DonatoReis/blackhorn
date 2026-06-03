@@ -149,6 +149,8 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return findings
 }
 
+func (m *SSTIModule) RetainOutputHistory() bool { return false }
+
 // paramURLs retorna até n URLs que contenham query string.
 func paramURLs(endpoints []string, n int) []string {
 	out := make([]string, 0, n)
@@ -179,7 +181,7 @@ func fetchBody(client *http.Client, rawURL string, maxBytes int) (string, int) {
 	if err != nil {
 		return "", 0
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	req.Header.Set("Accept-Encoding", "identity") // desabilita gzip para tamanho real
 	resp, err := client.Do(req)
 	if err != nil {

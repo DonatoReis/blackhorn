@@ -1,441 +1,79 @@
-import React, { Suspense, useState, useEffect, useRef } from 'react'
-import { TargetInput } from './screens/TargetInput'
+import React, { Suspense, useState, useEffect } from 'react'
 import { CoreBooting } from './components/orbit/CoreBooting'
 import { CommandPalette } from './components/orbit/CommandPalette'
 import { OnboardingOverlay } from './components/orbit/OnboardingOverlay'
 import { AppSidebar } from './app/AppSidebar'
+import { AppRoutes } from './app/AppRoutes'
+import { QuickTargetApp } from './app/QuickTargetApp'
+import { isRetryRunningConflict, rateLimitForProfile } from './app/appRuntime'
+import { useAppSettingsState } from './app/useAppSettingsState'
+import { useCoreHealth } from './app/useCoreHealth'
+import { useGlobalShortcuts } from './app/useGlobalShortcuts'
+import { useNoticeState } from './app/useNoticeState'
+import { useQuickTargetPlanListener } from './app/useQuickTargetPlanListener'
+import { useRecentScansState } from './app/useRecentScansState'
 import type { Screen } from './app/navigation'
-import { formatTauriError, orbit, onScanEvent, type FindingStatus, type ScanProfile } from './lib/tauri'
+import { formatTauriError, orbit, type FindingStatus, type ScanProfile } from './lib/tauri'
 import { useScan } from './hooks/useScan'
 import { useScanStore } from './store/scan'
-import { logEvent } from './lib/logger'
-import { matchesShortcut } from './lib/shortcuts'
-import { loadRecentScans, loadRecentScansFromStore, saveRecentScans, upsertRecentScan, type RecentScan } from './store/recentScans'
-import {
-  applyAppSettings,
-  applyNativeWindowBackground,
-  loadAppSettings,
-  loadAppSettingsFromStore,
-  saveAppSettings,
-  type AppSettings,
-} from './store/settings'
-import { changeLanguage } from './i18n'
+import { fingerprintLogValue, logEvent } from './lib/logger'
+import type { RecentScan } from './store/recentScans'
+import type { ExportFormat, ReportType } from './app/appTypes'
 
-type Notice = { kind: 'success' | 'error'; message: string } | null
-type ExportFormat = 'html' | 'pdf' | 'json' | 'zip' | 'csv' | 'sarif' | 'markdown'
-type ReportType = 'technical' | 'executive'
-type ReportExportHandler = (fmt: ExportFormat, reportType?: ReportType) => Promise<void>
-
-const ScanPlan = React.lazy(() => import('./screens/ScanPlan').then(module => ({ default: module.ScanPlan })))
-const ScanProgress = React.lazy(() => import('./screens/ScanProgress').then(module => ({ default: module.ScanProgress })))
-const Findings = React.lazy(() => import('./screens/Findings').then(module => ({ default: module.Findings })))
-const Report = React.lazy(() => import('./screens/Report').then(module => ({ default: module.Report })))
-const Tools = React.lazy(() => import('./screens/Tools').then(module => ({ default: module.Tools })))
-const RecentScans = React.lazy(() => import('./screens/RecentScans').then(module => ({ default: module.RecentScans })))
 const SettingsPanel = React.lazy(() => import('./components/orbit/SettingsPanel').then(module => ({ default: module.SettingsPanel })))
+const IS_QUICK_TARGET_WINDOW = new URLSearchParams(window.location.search).get('quick') === 'target'
 
 function errorMessage(err: unknown) {
   return formatTauriError(err)
 }
 
-function rateLimitForProfile(profile: ScanProfile, globalRateLimit: number) {
-  const base = Number.isFinite(globalRateLimit) && globalRateLimit > 0 ? globalRateLimit : 10
-  const caps: Partial<Record<ScanProfile, number>> = {
-    passive: 1,
-    stealth: 1,
-    fast: 5,
-    safe_active: 2,
-    deep: 10,
-    aggressive: 50,
-  }
-  const cap = caps[profile]
-  return cap ? Math.min(base, cap) : base
-}
-
-function isRetryRunningConflict(message: string) {
-  return message.toLowerCase().includes('scan is already running')
-}
-
-function loadInitialSettings() {
-  const settings = loadAppSettings()
-  applyAppSettings(settings)
-  return settings
-}
-
-function ScreenLoading() {
-  return (
-    <div style={{
-      flex: 1,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      color: 'var(--text-muted)',
-      fontSize: 10,
-      letterSpacing: '0.16em',
-      textTransform: 'uppercase',
-    }}>
-      Loading module…
-    </div>
-  )
-}
-
-interface ScanPlanRouteProps {
-  target: string
-  profile: ScanProfile
-  settings: AppSettings
-  onSettingsChange: React.Dispatch<React.SetStateAction<AppSettings>>
-  onStart: (disabledModules?: string[], moduleStages?: string[][]) => Promise<void>
-  onBack: () => void
-}
-
-function ScanPlanRoute({ target, profile, settings, onSettingsChange, onStart, onBack }: ScanPlanRouteProps) {
-  const plan = useScanStore(state => state.plan)
-
-  return (
-    <ScanPlan
-      target={target}
-      profile={profile}
-      plan={plan}
-      defaultDisabledModules={settings.scan.disabledModules}
-      moduleTimeouts={settings.moduleTimeouts}
-      onSaveDefaultDisabledModules={(disabledModules) => onSettingsChange(current => ({
-        ...current,
-        scan: { ...current.scan, disabledModules },
-      }))}
-      onUpdateModuleTimeouts={(timeouts) => onSettingsChange(current => ({
-        ...current,
-        moduleTimeouts: timeouts,
-      }))}
-      onStart={onStart}
-      onBack={onBack}
-    />
-  )
-}
-
-interface ScanProgressRouteProps {
-  target: string
-  focusMode: boolean
-  onViewFindings: () => void
-  onCancel: () => Promise<void>
-  onPause: () => Promise<void>
-  onResume: () => Promise<void>
-  onRetryModule: (moduleId: string) => Promise<void>
-  onToggleFocus: () => Promise<void>
-}
-
-function ScanProgressRoute({
-  target,
-  focusMode,
-  onViewFindings,
-  onCancel,
-  onPause,
-  onResume,
-  onRetryModule,
-  onToggleFocus,
-}: ScanProgressRouteProps) {
-  const activeScanId = useScanStore(state => state.activeScanId)
-  const plan = useScanStore(state => state.plan)
-  const status = useScanStore(state => state.status)
-  const moduleStates = useScanStore(state => state.moduleStates)
-  const recentOutputs = useScanStore(state => state.recentOutputs)
-  const findings = useScanStore(state => state.findings)
-  const assets = useScanStore(state => state.assets)
-  const summary = useScanStore(state => state.summary)
-  const metrics = useScanStore(state => state.metrics)
-  const decisions = useScanStore(state => state.decisions)
-
-  return (
-    <ScanProgress
-      target={target || plan?.target_value || ''}
-      scanId={activeScanId}
-      plan={plan}
-      status={status}
-      moduleStates={moduleStates}
-      recentOutputs={recentOutputs}
-      findings={findings}
-      assets={assets}
-      summary={summary}
-      metrics={metrics}
-      decisions={decisions}
-      onViewFindings={onViewFindings}
-      onCancel={onCancel}
-      onPause={onPause}
-      onResume={onResume}
-      onRetryModule={onRetryModule}
-      focusMode={focusMode}
-      onToggleFocus={onToggleFocus}
-    />
-  )
-}
-
-function FindingsRoute({
-  onStatusChange,
-  onViewProgress,
-  onViewReport,
-}: {
-  onStatusChange: (id: string, status: FindingStatus) => Promise<void>
-  onViewProgress: () => void
-  onViewReport: () => void
-}) {
-  const findings = useScanStore(state => state.findings)
-  const assets = useScanStore(state => state.assets)
-  const summary = useScanStore(state => state.summary)
-  const moduleStates = useScanStore(state => state.moduleStates)
-
-  return (
-    <Findings
-      findings={findings}
-      assets={assets}
-      summary={summary}
-      moduleStates={moduleStates}
-      onStatusChange={onStatusChange}
-      onViewProgress={onViewProgress}
-      onViewReport={onViewReport}
-    />
-  )
-}
-
-function ReportRoute({
-  target,
-  profile,
-  branding,
-  onExport,
-}: {
-  target: string
-  profile: ScanProfile
-  branding: AppSettings["branding"]
-  onExport: ReportExportHandler
-}) {
-  const activeScanId = useScanStore(state => state.activeScanId)
-  const summary = useScanStore(state => state.summary)
-  const findings = useScanStore(state => state.findings)
-  const assets = useScanStore(state => state.assets)
-
-  return (
-    <Report
-      target={target}
-      scanId={activeScanId}
-      profile={profile}
-      summary={summary}
-      findings={findings}
-      assets={assets}
-      branding={branding}
-      onExport={onExport}
-    />
-  )
-}
-
 // ── App ────────────────────────────────────────────────────────────────────────
 
 export default function App() {
+  if (IS_QUICK_TARGET_WINDOW) return <QuickTargetApp />
+
   const [screen, setScreen] = useState<Screen>('target')
   const [target, setTarget] = useState('')
   const [profile, setProfile] = useState<ScanProfile>('standard')
-  const [notice, setNotice] = useState<Notice>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
-  const [appSettings, setAppSettings] = useState<AppSettings>(() => loadInitialSettings())
-  const [settingsSavedAt, setSettingsSavedAt] = useState<number | null>(null)
-  const [recentScans, setRecentScans] = useState<RecentScan[]>(() => loadRecentScans())
+  const { appSettings, setAppSettings, settingsSavedAt } = useAppSettingsState()
+  const { clearRecentScans, recentScans, rememberScan } = useRecentScansState()
   const [prefill, setPrefill] = useState<{ target: string; profile: ScanProfile; nonce: number } | null>(null)
-  const [coreOnline, setCoreOnline] = useState(false)
-  const [booting, setBooting] = useState(true)
   const [focusMode, setFocusMode] = useState(false)
-  const settingsCanPersistRef = useRef(false)
-  const skipNextSettingsSaveRef = useRef(false)
+  const { notice, pushNotice, setNotice } = useNoticeState(appSettings.general.showNotifications)
+  const { booting, clearBooting, coreOnline } = useCoreHealth()
   const activeScanId = useScanStore(state => state.activeScanId)
   const activePlan = useScanStore(state => state.plan)
   const latestSummary = useScanStore(state => state.summary)
   useScan(activeScanId)
   const hasActiveScan = !!activeScanId
+  const showNavigationRail = !(focusMode && screen === 'progress')
 
-  useEffect(() => {
-    applyAppSettings(appSettings)
-    if (!settingsCanPersistRef.current) return
-    if (skipNextSettingsSaveRef.current) {
-      skipNextSettingsSaveRef.current = false
-      return
-    }
-    void saveAppSettings(appSettings)
-      .then(() => {
-        setSettingsSavedAt(Date.now())
-        logEvent('info', 'settings.saved')
-      })
-      .catch(err => logEvent('warn', 'settings.save_failed', { error: errorMessage(err) }))
-  }, [appSettings])
+  useGlobalShortcuts({
+    shortcuts: appSettings.shortcuts,
+    hasActiveScan,
+    onNavigate: handleNav,
+    onToggleCommandPalette: () => {
+      setCommandOpen(open => !open)
+      setSettingsOpen(false)
+    },
+    onToggleSettings: () => {
+      setSettingsOpen(open => !open)
+      setCommandOpen(false)
+    },
+  })
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void applyNativeWindowBackground(appSettings)
-        .catch(err => logEvent('warn', 'window.background_failed', { error: errorMessage(err) }))
-    }, 50)
-    return () => window.clearTimeout(timer)
-  }, [
-    appSettings.appearance.colors.bgBase,
-    appSettings.appearance.glassEnabled,
-    appSettings.appearance.glassOpacity,
-    appSettings.general.reduceEffects,
-  ])
-
-  useEffect(() => {
-    let active = true
-    void loadAppSettingsFromStore()
-      .then(settings => {
-        if (!active) return
-        applyAppSettings(settings)
-        skipNextSettingsSaveRef.current = true
-        settingsCanPersistRef.current = true
-        setAppSettings(settings)
-        // Sincronizar idioma salvo nas settings com o i18n ao carregar o app
-        if (settings.general.language && settings.general.language !== 'auto') {
-          void changeLanguage(settings.general.language as Parameters<typeof changeLanguage>[0])
-        }
-      })
-      .catch(err => {
-        if (!active) return
-        settingsCanPersistRef.current = true
-        logEvent('warn', 'settings.load_failed', { error: errorMessage(err) })
-      })
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    void loadRecentScansFromStore()
-      .then(scans => {
-        if (active) setRecentScans(scans)
-      })
-      .catch(err => logEvent('warn', 'recent_scans.load_failed', { error: errorMessage(err) }))
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
-    function handleGlobalShortcuts(event: KeyboardEvent) {
-      if (matchesShortcut(event, appSettings.shortcuts.commandPalette)) {
-        event.preventDefault()
-        setCommandOpen(open => !open)
-        setSettingsOpen(false)
-        return
-      }
-      if (matchesShortcut(event, appSettings.shortcuts.settings)) {
-        event.preventDefault()
-        setSettingsOpen(open => !open)
-        setCommandOpen(false)
-        return
-      }
-      const navShortcuts: Array<[Screen, string]> = [
-        ['target', appSettings.shortcuts.target],
-        ['progress', appSettings.shortcuts.progress],
-        ['findings', appSettings.shortcuts.findings],
-        ['report', appSettings.shortcuts.report],
-        ['tools', appSettings.shortcuts.tools],
-        ['recent', appSettings.shortcuts.recent],
-      ]
-      for (const [nextScreen, shortcut] of navShortcuts) {
-        if (matchesShortcut(event, shortcut)) {
-          event.preventDefault()
-          if (nextScreen === 'target' || nextScreen === 'tools' || nextScreen === 'recent' || hasActiveScan) {
-            handleNav(nextScreen)
-          }
-          return
-        }
-      }
-    }
-    window.addEventListener('keydown', handleGlobalShortcuts)
-    return () => window.removeEventListener('keydown', handleGlobalShortcuts)
-  }, [appSettings.shortcuts, hasActiveScan])
-
-  useEffect(() => {
-    let mounted = true
-    let healthTimer: ReturnType<typeof setTimeout> | undefined
-    let inFlight = false
-    let lastOnline = false
-
-    function clearHealthTimer() {
-      if (!healthTimer) return
-      clearTimeout(healthTimer)
-      healthTimer = undefined
-    }
-
-    function scheduleCoreHealth(delayMs: number) {
-      if (!mounted) return
-      clearHealthTimer()
-      healthTimer = setTimeout(() => { void checkCoreHealth() }, delayMs)
-    }
-
-    async function checkCoreHealth() {
-      if (inFlight) return
-      inFlight = true
-      try {
-        await orbit.coreHealth()
-        lastOnline = true
-        if (mounted) {
-          setCoreOnline(true)
-          setBooting(false)
-        }
-      } catch {
-        lastOnline = false
-        if (mounted) setCoreOnline(false)
-      } finally {
-        inFlight = false
-        if (mounted) {
-          scheduleCoreHealth(document.hidden ? 60_000 : lastOnline ? 30_000 : 5_000)
-        }
-      }
-    }
-
-    function handleVisibilityChange() {
-      if (!document.hidden) {
-        clearHealthTimer()
-        void checkCoreHealth()
-      }
-    }
-
-    // mostra o boot screen por pelo menos 3.2s para dar tempo da animação
-    const minBootTimer = setTimeout(() => {
-      if (mounted) setBooting(false)
-    }, 3200)
-
-    void checkCoreHealth()
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-
-    const unlistenReady = onScanEvent("core:ready", () => {
-      if (mounted) {
-        lastOnline = true
-        setCoreOnline(true)
-        setBooting(false)
-        scheduleCoreHealth(30_000)
-      }
-    })
-    const unlistenError = onScanEvent("core:error", () => {
-      if (mounted) {
-        lastOnline = false
-        setCoreOnline(false)
-        scheduleCoreHealth(5_000)
-      }
-    })
-
-    return () => {
-      mounted = false
-      clearTimeout(minBootTimer)
-      clearHealthTimer()
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      void unlistenReady.then((fn) => fn())
-      void unlistenError.then((fn) => fn())
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(null), 4800)
-    return () => clearTimeout(timer)
-  }, [notice])
-
-  useEffect(() => {
-    if (!appSettings.general.showNotifications) {
-      setNotice(null)
-    }
-  }, [appSettings.general.showNotifications])
+  useQuickTargetPlanListener({
+    rememberScan,
+    clearBooting,
+    setCommandOpen,
+    setFocusMode,
+    setProfile,
+    setScreen,
+    setSettingsOpen,
+    setTarget,
+  })
 
   useEffect(() => {
     function syncFullscreenState() {
@@ -444,21 +82,6 @@ export default function App() {
     document.addEventListener('fullscreenchange', syncFullscreenState)
     return () => document.removeEventListener('fullscreenchange', syncFullscreenState)
   }, [])
-
-  function pushNotice(next: Exclude<Notice, null>) {
-    if (appSettings.general.showNotifications) {
-      setNotice(next)
-    }
-  }
-
-  function rememberScan(next: RecentScan) {
-    setRecentScans(current => {
-      const updated = upsertRecentScan(current, next)
-      void saveRecentScans(updated)
-        .catch(err => logEvent('warn', 'recent_scans.save_failed', { error: errorMessage(err) }))
-      return updated
-    })
-  }
 
   useEffect(() => {
     if (!latestSummary || !activeScanId) return
@@ -496,12 +119,12 @@ export default function App() {
         findingsCount: 0,
         updatedAt: new Date().toISOString(),
       })
-      logEvent('info', 'scan.plan_created', { scanId: plan.scan_id, target: plan.target_value || t, profile: selectedProfile })
+      logEvent('info', 'scan.plan_created', { scanId: plan.scan_id, targetHash: fingerprintLogValue(plan.target_value || t), profile: selectedProfile })
       setScreen('plan')
     } catch (err) {
       const message = errorMessage(err)
       useScanStore.getState().setError(message)
-      logEvent('error', 'scan.analyze_failed', { target: t, message })
+      logEvent('error', 'scan.analyze_failed', { targetHash: fingerprintLogValue(t), message })
       pushNotice({ kind: 'error', message: `Falha ao analisar target: ${message}` })
     }
   }
@@ -679,7 +302,7 @@ export default function App() {
       } else {
         path = await orbit.generateReport(scanState.activeScanId, fmt, reportType ?? 'technical')
       }
-      logEvent('info', 'report.exported', { scanId: scanState.activeScanId, format: fmt, path })
+      logEvent('info', 'report.exported', { scanId: scanState.activeScanId, format: fmt, pathHash: fingerprintLogValue(path) })
       pushNotice({ kind: 'success', message: `Exportado: ${path}` })
     } catch (err) {
       logEvent('error', 'report.export_failed', { scanId: useScanStore.getState().activeScanId, format: fmt, message: errorMessage(err) })
@@ -740,21 +363,20 @@ export default function App() {
   }
 
   function handleClearRecentScans() {
-    setRecentScans([])
-    void saveRecentScans([])
-      .catch(err => logEvent('warn', 'recent_scans.save_failed', { error: errorMessage(err) }))
-    logEvent('info', 'recent_scans.cleared')
+    clearRecentScans()
   }
 
   return (
     <div style={{
       width: '100vw', height: '100vh',
       display: 'flex', overflow: 'hidden',
-      background: 'var(--app-window-background, var(--app-bg-base, var(--bg-base)))',
+      background: 'var(--app-shell-background, var(--app-window-background, var(--app-bg-base, var(--bg-base))))',
+      backdropFilter: 'var(--app-shell-backdrop-filter, none)',
+      WebkitBackdropFilter: 'var(--app-shell-backdrop-filter, none)',
       fontFamily: 'var(--app-font-family)',
     }}>
       <CoreBooting visible={booting && appSettings.general.bootAnimation} />
-      {!(focusMode && screen === 'progress') && (
+      {showNavigationRail && (
         <AppSidebar
           current={screen}
           onNav={handleNav}
@@ -765,70 +387,40 @@ export default function App() {
         />
       )}
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <Suspense fallback={<ScreenLoading />}>
-        {screen === 'target' && (
-          <TargetInput
-            onAnalyze={handleAnalyze}
-            coreOnline={coreOnline}
-            recentScans={recentScans}
-            prefill={prefill}
-          />
-        )}
-
-        {screen === 'plan' && (
-          <ScanPlanRoute
-            target={target}
-            profile={profile}
-            settings={appSettings}
-            onSettingsChange={setAppSettings}
-            onStart={handleStartScan}
-            onBack={() => setScreen('target')}
-          />
-        )}
-
-        {screen === 'progress' && (
-          <ScanProgressRoute
-            target={target}
-            onViewFindings={handleViewFindings}
-            onCancel={handleCancel}
-            onPause={handlePause}
-            onResume={handleResume}
-            onRetryModule={handleRetryModule}
-            focusMode={focusMode}
-            onToggleFocus={handleToggleFocus}
-          />
-        )}
-
-        {screen === 'findings' && (
-          <FindingsRoute
-            onStatusChange={handleFindingStatusChange}
-            onViewProgress={() => handleNav('progress')}
-            onViewReport={() => handleNav('report')}
-          />
-        )}
-
-        {screen === 'report' && (
-          <ReportRoute
-            target={target}
-            profile={profile}
-            branding={appSettings.branding}
-            onExport={handleExport}
-          />
-        )}
-
-        {screen === 'tools' && (
-          <Tools />
-        )}
-
-        {screen === 'recent' && (
-          <RecentScans
-            scans={recentScans}
-            onUse={handleUseRecent}
-            onClear={handleClearRecentScans}
-          />
-        )}
-        </Suspense>
+      <div style={{
+        flex: 1,
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        paddingLeft: showNavigationRail ? 'var(--app-nav-rail-offset, 88px)' : 0,
+      }}>
+        <AppRoutes
+          screen={screen}
+          target={target}
+          profile={profile}
+          settings={appSettings}
+          focusMode={focusMode}
+          coreOnline={coreOnline}
+          recentScans={recentScans}
+          prefill={prefill}
+          onAnalyze={handleAnalyze}
+          onSettingsChange={setAppSettings}
+          onStartScan={handleStartScan}
+          onBackToTarget={() => setScreen('target')}
+          onViewFindings={handleViewFindings}
+          onCancel={handleCancel}
+          onPause={handlePause}
+          onResume={handleResume}
+          onRetryModule={handleRetryModule}
+          onToggleFocus={handleToggleFocus}
+          onFindingStatusChange={handleFindingStatusChange}
+          onViewProgress={() => handleNav('progress')}
+          onViewReport={() => handleNav('report')}
+          onExport={handleExport}
+          onUseRecent={handleUseRecent}
+          onClearRecentScans={handleClearRecentScans}
+        />
       </div>
 
       {settingsOpen && (

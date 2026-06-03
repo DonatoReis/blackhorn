@@ -2,6 +2,7 @@ package modules
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 )
 
@@ -27,21 +28,27 @@ func (m *HttpxValidateModule) Preconditions() []ContextKey { return []ContextKey
 func (m *HttpxValidateModule) Produces() []ContextKey      { return []ContextKey{KeyWebEndpoints} }
 
 func (m *HttpxValidateModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	moduleID := m.ID()
+	args := []string{
+		"-list", StdinFilePlaceholder,
+		"-json", "-silent",
+		"-title",
+		"-status-code",
+		"-content-length",
+		"-word-count",
+	}
+	if optionBool(ctx, moduleID, "follow_redirects", true) {
+		args = append(args, "-follow-redirects")
+	}
+	args = append(args,
+		"-timeout", strconv.Itoa(optionInt(ctx, moduleID, "timeout", 8, 2, 60)),
+		"-rate-limit", strconv.Itoa(optionInt(ctx, moduleID, "rate_limit", rateLimitValue(ctx, 40), 1, 1000)),
+		"-threads", strconv.Itoa(optionInt(ctx, moduleID, "threads", 20, 1, 200)),
+		"-retries", strconv.Itoa(optionInt(ctx, moduleID, "retries", 0, 0, 10)),
+	)
 	return &Command{
-		Binary: "httpx",
-		Args: []string{
-			"-list", StdinFilePlaceholder,
-			"-json", "-silent",
-			"-title",
-			"-status-code",
-			"-content-length",
-			"-word-count",
-			"-follow-redirects",
-			"-timeout", "8",
-			"-rate-limit", rateLimitArg(ctx, 40),
-			"-threads", "20",
-			"-retries", "0",
-		},
+		Binary:       "httpx",
+		Args:         args,
 		Timeout:      3 * time.Minute,
 		RateLimitKey: ctx.RootDomain,
 	}, nil
@@ -98,3 +105,5 @@ func (m *HttpxValidateModule) ParseLine(line string) (*Output, error) {
 }
 
 func (m *HttpxValidateModule) OnComplete(_ *ScanContext, _ []Output) []Output { return nil }
+
+func (m *HttpxValidateModule) RetainOutputHistory() bool { return false }

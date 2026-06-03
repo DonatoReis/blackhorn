@@ -1,10 +1,14 @@
-use crate::commands::scan::{proxy_get, proxy_post};
 use crate::core::CoreState;
 use crate::error::{AppError, CommandResult};
+use crate::proxy::{proxy_get, proxy_post};
 use crate::url_encoding;
 use std::path::{Path, PathBuf};
 use std::{fs, process::Command};
 use tauri::{AppHandle, State};
+
+const DEFAULT_REPORT_HISTORY_LIMIT: i32 = 50;
+const MAX_REPORT_HISTORY_LIMIT: i32 = 200;
+const MAX_REPORT_HISTORY_OFFSET: i32 = 1_000_000;
 
 #[tauri::command]
 pub async fn generate_report(
@@ -32,7 +36,7 @@ pub async fn generate_report(
         &app,
     )
     .await?;
-    extract_path_response(response)
+    extract_checked_path_response(response)
 }
 
 #[tauri::command]
@@ -51,20 +55,30 @@ pub async fn export_evidence_zip(
         &app,
     )
     .await?;
-    extract_path_response(response)
+    extract_checked_path_response(response)
 }
 
 #[tauri::command]
 pub async fn get_report_history(
     scan_id: String,
+    limit: Option<i32>,
+    offset: Option<i32>,
     state: State<'_, CoreState>,
     _app: AppHandle,
 ) -> CommandResult<serde_json::Value> {
+    let limit = limit
+        .unwrap_or(DEFAULT_REPORT_HISTORY_LIMIT)
+        .clamp(1, MAX_REPORT_HISTORY_LIMIT);
+    let offset = offset
+        .unwrap_or_default()
+        .clamp(0, MAX_REPORT_HISTORY_OFFSET);
     proxy_get(
         &state.core_url,
         &format!(
-            "/api/v1/scans/{}/reports",
-            url_encoding::component(&scan_id)
+            "/api/v1/scans/{}/reports?limit={}&offset={}",
+            url_encoding::component(&scan_id),
+            limit,
+            offset
         ),
     )
     .await
@@ -143,7 +157,7 @@ fn checked_report_path_in_roots(file_path: &str, roots: &[PathBuf]) -> CommandRe
     }
     if !is_allowed_report_path(&path, roots)? {
         return Err(AppError::permission_denied(
-            "report path is outside ORBIT report/export directories",
+            "report path is outside BLACKHORN report/export directories",
         ));
     }
     if !has_allowed_report_extension(&path) {
@@ -183,7 +197,17 @@ fn has_allowed_report_extension(path: &Path) -> bool {
 
 fn data_dir() -> CommandResult<PathBuf> {
     let home = std::env::var("HOME").map_err(|_| AppError::invalid_input("HOME is not set"))?;
-    Ok(PathBuf::from(home).join(".orbit"))
+    Ok(app_data_dir_for_home(&home))
+}
+
+fn app_data_dir_for_home(home: &str) -> PathBuf {
+    let preferred = PathBuf::from(home).join(".blackhorn");
+    let legacy = PathBuf::from(home).join(".orbit");
+    if preferred.exists() || !legacy.exists() {
+        preferred
+    } else {
+        legacy
+    }
 }
 
 fn downloads_dir() -> CommandResult<PathBuf> {
@@ -198,6 +222,19 @@ fn extract_path_response(value: serde_json::Value) -> CommandResult<String> {
         .filter(|path| !path.trim().is_empty())
         .map(str::to_owned)
         .ok_or_else(|| AppError::internal("core response did not include report path"))
+}
+
+fn extract_checked_path_response(value: serde_json::Value) -> CommandResult<String> {
+    extract_checked_path_response_in_roots(value, &allowed_report_roots()?)
+}
+
+fn extract_checked_path_response_in_roots(
+    value: serde_json::Value,
+    roots: &[PathBuf],
+) -> CommandResult<String> {
+    let path = extract_path_response(value)?;
+    let checked = checked_report_path_in_roots(&path, roots)?;
+    Ok(checked.to_string_lossy().into_owned())
 }
 
 fn unique_destination(dir: &Path, filename: &str) -> PathBuf {
@@ -296,5 +333,46 @@ mod tests {
         let err = extract_path_response(serde_json::json!({ "status": "generated" }))
             .expect_err("missing path must be rejected");
         assert!(matches!(err.code, crate::error::AppErrorCode::Internal));
+    }
+
+    #[test]
+    fn checked_path_response_returns_canonical_allowed_path() {
+        let root = temp_root();
+        let reports = root.join("reports");
+        fs::create_dir_all(&reports).unwrap();
+        let report = reports.join("scan-test-technical.html");
+        fs::write(&report, "<html></html>").unwrap();
+
+        let checked = extract_checked_path_response_in_roots(
+            serde_json::json!({ "path": report }),
+            &[reports],
+        )
+        .unwrap();
+        assert_eq!(checked, report.canonicalize().unwrap().to_string_lossy());
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn checked_path_response_rejects_core_path_outside_report_roots() {
+        let root = temp_root();
+        let reports = root.join("reports");
+        let outside = root.join("outside");
+        fs::create_dir_all(&reports).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        let report = outside.join("scan-test-technical.html");
+        fs::write(&report, "<html></html>").unwrap();
+
+        let err = extract_checked_path_response_in_roots(
+            serde_json::json!({ "path": report }),
+            &[reports],
+        )
+        .expect_err("core path outside report roots must be rejected");
+        assert!(matches!(
+            err.code,
+            crate::error::AppErrorCode::PermissionDenied
+        ));
+
+        let _ = fs::remove_dir_all(root);
     }
 }

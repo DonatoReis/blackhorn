@@ -157,6 +157,20 @@ func (db *DB) UpdateScanCounts(ctx context.Context, scanID string) error {
 }
 
 func (db *DB) ListScans(ctx context.Context, projectID *string) ([]Scan, error) {
+	return db.ListScansPage(ctx, projectID, 100, 0)
+}
+
+func (db *DB) ListScansPage(ctx context.Context, projectID *string, limit, offset int) ([]Scan, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
 	query := `
 		SELECT s.id, s.target_id, t.normalized_value, s.status, s.profile, s.plan,
 		       s.started_at, s.completed_at, s.duration_secs,
@@ -172,7 +186,8 @@ func (db *DB) ListScans(ctx context.Context, projectID *string) ([]Scan, error) 
 		query += ` WHERE t.project_id = ?`
 		args = append(args, *projectID)
 	}
-	query += ` ORDER BY s.created_at DESC LIMIT 100`
+	query += ` ORDER BY s.created_at DESC LIMIT ? OFFSET ?`
+	args = append(args, limit, offset)
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -313,9 +328,22 @@ func (db *DB) GetAssetsPage(ctx context.Context, scanID string, limit, offset in
 }
 
 func (db *DB) GetAssetRelations(ctx context.Context, scanID string) ([]AssetRelation, error) {
-	rows, err := db.QueryContext(ctx,
-		`SELECT id, scan_id, from_id, to_id, relation, created_at
-		 FROM asset_relations WHERE scan_id = ?`, scanID)
+	return db.GetAssetRelationsPage(ctx, scanID, 0, 0)
+}
+
+func (db *DB) GetAssetRelationsPage(ctx context.Context, scanID string, limit, offset int) ([]AssetRelation, error) {
+	query := `SELECT id, scan_id, from_id, to_id, relation, created_at
+		 FROM asset_relations WHERE scan_id = ? ORDER BY created_at DESC, id`
+	args := []any{scanID}
+	if limit > 0 {
+		if offset < 0 {
+			offset = 0
+		}
+		query += ` LIMIT ? OFFSET ?`
+		args = append(args, limit, offset)
+	}
+
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -460,7 +488,7 @@ func (db *DB) UpdateFindingStatus(ctx context.Context, findingID, status string)
 
 func (db *DB) GetFindingEvidence(ctx context.Context, findingID string) ([]Evidence, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT id, finding_id, type, file_path, hash_sha256, size_bytes, preview, collected_at
+		`SELECT id, finding_id, type, file_path, hash_sha256, size_bytes, preview, COALESCE(entropy, 0), collected_at
 		 FROM evidences WHERE finding_id = ?`, findingID)
 	if err != nil {
 		return nil, err
@@ -472,7 +500,7 @@ func (db *DB) GetFindingEvidence(ctx context.Context, findingID string) ([]Evide
 		var e Evidence
 		var collectedAt string
 		if err := rows.Scan(&e.ID, &e.FindingID, &e.Type, &e.FilePath,
-			&e.HashSHA256, &e.SizeBytes, &e.Preview, &collectedAt); err != nil {
+			&e.HashSHA256, &e.SizeBytes, &e.Preview, &e.Entropy, &collectedAt); err != nil {
 			return nil, err
 		}
 		e.CollectedAt, _ = time.Parse(time.RFC3339, collectedAt)

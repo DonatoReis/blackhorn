@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 interface WireframeModule {
   id: string
@@ -47,6 +47,31 @@ const STATUS_STROKE: Record<string, string> = {
 }
 
 export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAGWireframeProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const reactId = useId()
+  const idSuffix = reactId.replace(/[^a-zA-Z0-9_-]/g, '')
+  const glowId = `dag-glow-${idSuffix}`
+  const arrowId = `dag-arrow-${idSuffix}`
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
+
+  useEffect(() => {
+    const node = containerRef.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(entries => {
+      const rect = entries[0]?.contentRect
+      if (!rect) return
+      setContainerSize(prev => {
+        const nextWidth = Math.round(rect.width)
+        const nextHeight = Math.round(rect.height)
+        return prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight }
+      })
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
   const stages = useMemo(() => {
     const map: Record<number, WireframeModule[]> = {}
     for (const m of modules) {
@@ -61,11 +86,22 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
 
   if (stages.length === 0) return null
 
-  const PAD = 32
-  const stageW = (width - PAD * 2) / Math.max(stages.length, 1)
-  const nodeH = 36
-  const nodeW = stageW * 0.78
-  const stageGap = stageW * 0.22
+  const PAD_X = 36
+  const PAD_Y = 48
+  const MIN_STAGE_W = 148
+  const MIN_NODE_W = 118
+  const MAX_NODE_W = 172
+  const nodeH = 38
+  const nodeGap = 8
+  const maxStageModules = Math.max(...stages.map(stage => stage.mods.length), 1)
+  const minWidth = PAD_X * 2 + stages.length * MIN_STAGE_W
+  const nodeAreaHeight = maxStageModules * nodeH + Math.max(0, maxStageModules - 1) * nodeGap
+  const minHeight = PAD_Y * 2 + nodeAreaHeight
+  const layoutWidth = Math.max(width, containerSize.width, minWidth)
+  const layoutHeight = Math.max(height, containerSize.height, minHeight)
+  const stageW = (layoutWidth - PAD_X * 2) / Math.max(stages.length, 1)
+  const nodeW = Math.min(MAX_NODE_W, Math.max(MIN_NODE_W, stageW * 0.64))
+  const labelSize = stageW < 160 ? 6 : 7
 
   // compute node positions
   type NodePos = WireframeModule & { x: number; y: number; w: number; h: number }
@@ -75,9 +111,10 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
     const stageInfo = stages[si]
     if (!stageInfo) continue
     const { mods } = stageInfo
-    const colX = PAD + si * stageW + stageGap / 2
-    const totalH = mods.length * nodeH + (mods.length - 1) * 6
-    const startY = (height - totalH) / 2
+    const stageCenter = PAD_X + si * stageW + stageW / 2
+    const colX = stageCenter - nodeW / 2
+    const totalH = mods.length * nodeH + Math.max(0, mods.length - 1) * nodeGap
+    const startY = Math.max(PAD_Y + 14, (layoutHeight - totalH) / 2)
 
     for (let mi = 0; mi < mods.length; mi++) {
       const mod = mods[mi]
@@ -85,7 +122,7 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
       positioned.push({
         ...mod,
         x: colX,
-        y: startY + mi * (nodeH + 6),
+        y: startY + mi * (nodeH + nodeGap),
         w: nodeW,
         h: nodeH,
       })
@@ -119,47 +156,58 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
   }
 
   return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      style={{ overflow: 'visible' }}
+    <div
+      ref={containerRef}
+      style={{
+        width: '100%',
+        height: '100%',
+        minHeight: height,
+        overflow: 'auto',
+        scrollbarGutter: 'stable both-edges',
+      }}
     >
-      <defs>
-        <filter id="dag-glow">
-          <feGaussianBlur stdDeviation="1.5" result="blur" />
-          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-        <marker id="dag-arrow" markerWidth="6" markerHeight="6"
-          refX="5" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L6,3 Z" fill="var(--accent-teal-dim)" />
-        </marker>
-      </defs>
+      <svg
+        width={layoutWidth}
+        height={layoutHeight}
+        viewBox={`0 0 ${layoutWidth} ${layoutHeight}`}
+        style={{ display: 'block', minWidth: layoutWidth, minHeight: layoutHeight }}
+      >
+        <defs>
+          <filter id={glowId}>
+            <feGaussianBlur stdDeviation="1.5" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+          <marker id={arrowId} markerWidth="6" markerHeight="6"
+            refX="5" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 Z" fill="var(--accent-teal-dim)" />
+          </marker>
+        </defs>
 
       {/* background grid */}
       {Array.from({ length: 20 }).map((_, i) => (
         <line key={`hg-${i}`}
-          x1={0} y1={i * (height / 20)}
-          x2={width} y2={i * (height / 20)}
+          x1={0} y1={i * (layoutHeight / 20)}
+          x2={layoutWidth} y2={i * (layoutHeight / 20)}
           stroke="var(--border)" strokeWidth={0.5} opacity={0.22}
         />
       ))}
       {Array.from({ length: 28 }).map((_, i) => (
         <line key={`vg-${i}`}
-          x1={i * (width / 28)} y1={0}
-          x2={i * (width / 28)} y2={height}
+          x1={i * (layoutWidth / 28)} y1={0}
+          x2={i * (layoutWidth / 28)} y2={layoutHeight}
           stroke="var(--border)" strokeWidth={0.5} opacity={0.22}
         />
       ))}
 
       {/* stage column labels + vertical guide */}
       {stages.map(({ stage }, si) => {
-        const colX = PAD + si * stageW + stageGap / 2 + nodeW / 2
+        const colX = PAD_X + si * stageW + stageW / 2
+        const stageLabel = fitText(STAGE_LABELS[stage] ?? `STAGE ${stage}`, Math.max(8, Math.floor(stageW / 10)))
         return (
           <g key={`stage-${stage}`}>
             <line
-              x1={colX} y1={12}
-              x2={colX} y2={height - 12}
+              x1={colX} y1={18}
+              x2={colX} y2={layoutHeight - 18}
               stroke="var(--accent-teal-dim)"
               opacity={0.12}
               strokeWidth={1}
@@ -168,11 +216,11 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
             <text
               x={colX} y={14}
               textAnchor="middle"
-              fontSize={7} fontFamily="var(--app-font-family)"
+              fontSize={labelSize} fontFamily="var(--app-font-family)"
               letterSpacing="0.18em" fill="var(--accent-teal)"
               opacity={0.45}
             >
-              {STAGE_LABELS[stage] ?? `STAGE ${stage}`}
+              {stageLabel}
             </text>
 
             {/* crosshair corners */}
@@ -182,10 +230,11 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
               { dx: -1, dy: 1 },
               { dx: 1, dy: 1 },
             ].map(({ dx, dy }, i) => {
-              const bx = colX - nodeW / 2 - stageGap / 2
+              const stageLeft = PAD_X + si * stageW + 8
+              const stageRight = PAD_X + (si + 1) * stageW - 8
               const by = 24
               return (
-                <g key={i} transform={`translate(${bx + (dx > 0 ? nodeW + stageGap - 10 : 2)}, ${by + (dy > 0 ? height - 36 : 2)})`}>
+                <g key={i} transform={`translate(${dx > 0 ? stageRight - 8 : stageLeft + 2}, ${by + (dy > 0 ? layoutHeight - 36 : 2)})`}>
                   <line x1={0} y1={0} x2={dx * 8} y2={0} stroke="var(--accent-teal-dim)" strokeWidth={0.8} opacity={0.35} />
                   <line x1={0} y1={0} x2={0} y2={dy * 8} stroke="var(--accent-teal-dim)" strokeWidth={0.8} opacity={0.35} />
                 </g>
@@ -206,7 +255,7 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
             strokeWidth={1}
             opacity={0.45}
             strokeDasharray="4,4"
-            markerEnd="url(#dag-arrow)"
+            markerEnd={`url(#${arrowId})`}
           />
         )
       })}
@@ -220,10 +269,11 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
         const isDone = node.status === 'done'
         const isSkipped = node.status === 'skipped'
 
-        const truncName = node.name.length > 14 ? node.name.slice(0, 12) + '..' : node.name
+        const truncName = fitText(node.name, Math.max(8, Math.floor((node.w - 58) / 6.5)))
+        const category = fitText(node.category.toUpperCase(), Math.max(8, Math.floor((node.w - 34) / 5.2)))
 
         return (
-          <g key={node.id} filter={isRunning ? 'url(#dag-glow)' : undefined}>
+          <g key={node.id} filter={isRunning ? `url(#${glowId})` : undefined}>
             {/* callout line */}
             <line
               x1={node.x + node.w / 2}
@@ -319,7 +369,7 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
               opacity={isSkipped ? 0.45 : 0.72}
               letterSpacing="0.1em"
             >
-              {node.category.toUpperCase().slice(0, 16)}
+              {category}
             </text>
 
             {/* intensity badge (right) */}
@@ -347,17 +397,23 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
       ].map(({ fx, fy, dx, dy }, i) => (
         <g key={`frame-${i}`}>
           <line
-            x1={fx*width + 1} y1={fy*height + 1}
-            x2={fx*width + dx*16} y2={fy*height + 1}
+            x1={fx*layoutWidth + 1} y1={fy*layoutHeight + 1}
+            x2={fx*layoutWidth + dx*16} y2={fy*layoutHeight + 1}
             stroke="var(--accent-teal-dim)" strokeWidth={1} opacity={0.5}
           />
           <line
-            x1={fx*width + 1} y1={fy*height + 1}
-            x2={fx*width + 1} y2={fy*height + dy*16}
+            x1={fx*layoutWidth + 1} y1={fy*layoutHeight + 1}
+            x2={fx*layoutWidth + 1} y2={fy*layoutHeight + dy*16}
             stroke="var(--accent-teal-dim)" strokeWidth={1} opacity={0.5}
           />
         </g>
       ))}
-    </svg>
+      </svg>
+    </div>
   )
+}
+
+function fitText(value: string, maxChars: number) {
+  if (value.length <= maxChars) return value
+  return `${value.slice(0, Math.max(1, maxChars - 2))}..`
 }

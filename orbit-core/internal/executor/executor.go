@@ -19,6 +19,7 @@ import (
 	"github.com/orbit-security/orbit-core/internal/metrics"
 	"github.com/orbit-security/orbit-core/internal/modules"
 	"github.com/orbit-security/orbit-core/internal/planner"
+	"github.com/orbit-security/orbit-core/internal/privacy"
 	"github.com/orbit-security/orbit-core/internal/process"
 	"github.com/orbit-security/orbit-core/internal/risk"
 )
@@ -27,6 +28,9 @@ import (
 type EventEmitter interface {
 	Emit(event string, payload any)
 }
+
+const minOutputPreviewEventInterval = 150 * time.Millisecond
+const maxSuppressedOutputPreviewEvents = 25
 
 // Executor orquestra a execução de um scan completo.
 type Executor struct {
@@ -198,7 +202,10 @@ func (e *Executor) Run(ctx context.Context, scanID string) error {
 	if err := e.DB.UpdateScanStatus(ctx, scanID, "running"); err != nil {
 		return err
 	}
-	e.DB.AuditLog(ctx, "scan.started", "scan", scanID, map[string]any{"target": target.NormalizedValue})
+	e.DB.AuditLog(ctx, "scan.started", "scan", scanID, map[string]any{
+		"target_hash": privacy.Fingerprint("target", target.NormalizedValue),
+		"target_type": target.Type,
+	})
 
 	// Módulos desabilitados pelo usuário
 	disabledModules, _ := e.DB.GetDisabledModules(ctx, scanID)
@@ -425,14 +432,17 @@ func (e *Executor) runModule(ctx context.Context, scanID string, stageIdx int, m
 	)
 
 	outputsCount := 0
+	outputPreviewLimiter := outputPreviewEventLimiter{}
 	handler := func(output *modules.Output) {
 		outputsCount++
 		e.processOutput(ctx, scanID, job.ID, mod, output, scanCtx, m)
-		e.Emitter.Emit("scan:output", map[string]any{
-			"scan_id":   scanID,
-			"module_id": mod.ID(),
-			"preview":   outputPreview(output),
-		})
+		if outputPreviewLimiter.shouldEmit(time.Now()) {
+			e.Emitter.Emit("scan:output", map[string]any{
+				"scan_id":   scanID,
+				"module_id": mod.ID(),
+				"preview":   outputPreview(output),
+			})
+		}
 	}
 
 	customTimeout := e.DB.GetModuleTimeout(ctx, mod.ID())
@@ -719,7 +729,8 @@ func (e *Executor) updateContext(scanCtx *modules.ScanContext, output *modules.O
 		// entrem no contexto e alimentem módulos de ataque downstream.
 		if scanCtx.RootDomain != "" && !isSubdomainInScope(v, scanCtx.RootDomain) {
 			slog.Debug("subdomain out of scope — skipped from context",
-				"subdomain", v, "root", scanCtx.RootDomain)
+				"subdomain_hash", privacy.Fingerprint("subdomain", v),
+				"root_hash", privacy.Fingerprint("root", scanCtx.RootDomain))
 			return
 		}
 		// Wildcard DNS: se o domínio tem wildcard DNS ativo, qualquer subdomínio
@@ -728,7 +739,7 @@ func (e *Executor) updateContext(scanCtx *modules.ScanContext, output *modules.O
 		// para inspeção manual, mas não alimenta httpx/nuclei.
 		if scanCtx.WildcardDNS && !isWildcardConfirmed(v, output) {
 			slog.Debug("wildcard DNS active — subdomain not promoted to context without DNS confirmation",
-				"subdomain", v)
+				"subdomain_hash", privacy.Fingerprint("subdomain", v))
 			return
 		}
 		scanCtx.SeenSubdomains[v] = struct{}{}
@@ -746,7 +757,8 @@ func (e *Executor) updateContext(scanCtx *modules.ScanContext, output *modules.O
 		// Scope check para URLs: o host deve pertencer ao root domain.
 		if scanCtx.RootDomain != "" && !isURLInScope(v, scanCtx.RootDomain) {
 			slog.Debug("url out of scope — skipped from context",
-				"url", v, "root", scanCtx.RootDomain)
+				"url_hash", privacy.Fingerprint("url", v),
+				"root_hash", privacy.Fingerprint("root", scanCtx.RootDomain))
 			return
 		}
 		scanCtx.SeenEndpoints[v] = struct{}{}
@@ -1112,9 +1124,67 @@ func buildStdin(mod modules.Module, ctx *modules.ScanContext) []string {
 	return nil
 }
 
+// assetFingerprint gera um fingerprint estável para deduplicação no DB.
+// Para URLs: normaliza scheme (http→https quando há porta 443, remove www. prefixo,
+// remove trailing slash do path raiz) antes de hashear — evita duplicatas por
+// variações de scheme ou formatação que representam o mesmo recurso.
 func assetFingerprint(assetType, value string) string {
-	h := sha256.Sum256([]byte(assetType + ":" + strings.ToLower(value)))
+	normalized := normalizeAssetValue(assetType, value)
+	h := sha256.Sum256([]byte(assetType + ":" + strings.ToLower(normalized)))
 	return fmt.Sprintf("%x", h[:8])
+}
+
+// normalizeAssetValue normaliza o valor de um asset para deduplicação.
+func normalizeAssetValue(assetType, value string) string {
+	switch assetType {
+	case "url":
+		return normalizeURLForFingerprint(value)
+	case "subdomain":
+		// Remove trailing dot (FQDN notation) e lowercase
+		return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(value), "."))
+	default:
+		return strings.TrimSpace(value)
+	}
+}
+
+// normalizeURLForFingerprint normaliza uma URL para fingerprint de deduplicação.
+// Regras:
+//  1. Lowercase no scheme e host
+//  2. Remove porta padrão (:80 em http, :443 em https)
+//  3. Remove trailing slash do path raiz apenas
+//  4. Remove www. prefix do host (www.acme.com == acme.com para dedup)
+//  5. Mantém path, query e fragment intactos
+func normalizeURLForFingerprint(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	host := strings.ToLower(u.Hostname())
+	port := u.Port()
+
+	// Remove porta padrão
+	if (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+		port = ""
+	}
+	if port != "" {
+		host = host + ":" + port
+	}
+
+	// Remove www. para deduplicação (www.acme.com e acme.com são o mesmo alvo)
+	host = strings.TrimPrefix(host, "www.")
+
+	// Path: remove trailing slash apenas no path raiz
+	path := u.Path
+	if path == "/" {
+		path = ""
+	}
+
+	// Reconstrói URL normalizada
+	result := u.Scheme + "://" + host + path
+	if u.RawQuery != "" {
+		result += "?" + u.RawQuery
+	}
+	return result
 }
 
 // rootEndpoints retorna endpoints raiz únicos (scheme+host) para crawlers como katana.
@@ -1180,7 +1250,24 @@ func min(a, b int) int {
 
 func outputPreview(output *modules.Output) string {
 	if output.Finding != nil {
-		return fmt.Sprintf("[%s] %s", output.Finding.Severity, output.Finding.Title)
+		return process.SanitizePreview(fmt.Sprintf("[%s] %s", output.Finding.Severity, output.Finding.Title))
 	}
-	return output.Value
+	return process.SanitizePreview(output.Value)
+}
+
+type outputPreviewEventLimiter struct {
+	lastEmit   time.Time
+	suppressed int
+}
+
+func (l *outputPreviewEventLimiter) shouldEmit(now time.Time) bool {
+	if l.lastEmit.IsZero() ||
+		now.Sub(l.lastEmit) >= minOutputPreviewEventInterval ||
+		l.suppressed >= maxSuppressedOutputPreviewEvents {
+		l.lastEmit = now
+		l.suppressed = 0
+		return true
+	}
+	l.suppressed++
+	return false
 }

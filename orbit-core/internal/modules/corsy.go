@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
@@ -17,7 +18,7 @@ import (
 //	  ✔ ACAC: true
 type CorsyModule struct{}
 
-func (m *CorsyModule) ID() string          { return "web.corsy" }
+func (m *CorsyModule) ID() string           { return "web.corsy" }
 func (m *CorsyModule) Name() string         { return "corsy" }
 func (m *CorsyModule) BinaryName() string   { return "python3" }
 func (m *CorsyModule) Intensity() Intensity { return IntensitySafeActive }
@@ -27,13 +28,15 @@ func (m *CorsyModule) Produces() []ContextKey      { return []ContextKey{KeyFind
 
 func (m *CorsyModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	scriptPath := corsyScriptPath(ctx.DataDir)
+	moduleID := m.ID()
+	args := []string{scriptPath}
+	if optionBool(ctx, moduleID, "quiet", true) {
+		args = append(args, "-q")
+	}
+	args = append(args, "-t", strconv.Itoa(optionInt(ctx, moduleID, "threads", 10, 1, 100)))
 	return &Command{
-		Binary: "python3",
-		Args: []string{
-			scriptPath,
-			"-q",
-			"-t", "10",
-		},
+		Binary:       "python3",
+		Args:         args,
 		Timeout:      10 * time.Minute,
 		RateLimitKey: "corsy_global",
 	}, nil
@@ -126,6 +129,10 @@ func (m *CorsyModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 
 	return findings
 }
+
+func (m *CorsyModule) RetainOutputHistory() bool { return false }
+
+func (m *CorsyModule) RetainRawOutput() bool { return true }
 
 // corsySeverity mapeia o tipo de misconfiguration para severidade.
 func corsySeverity(miscType string) string {

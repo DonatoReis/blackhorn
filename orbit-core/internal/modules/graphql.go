@@ -144,6 +144,8 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return findings
 }
 
+func (m *GraphQLModule) RetainOutputHistory() bool { return false }
+
 // gqlPost envia query GraphQL via POST JSON e retorna status + corpo.
 func gqlPost(client *http.Client, endpoint, query string) (int, string) {
 	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewBufferString(query))
@@ -151,7 +153,7 @@ func gqlPost(client *http.Client, endpoint, query string) (int, string) {
 		return 0, ""
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, ""
@@ -168,7 +170,7 @@ func checkGraphQLCORS(client *http.Client, endpoint, host string) []Output {
 		return nil
 	}
 	req.Header.Set("Origin", "https://evil-attacker.com")
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil

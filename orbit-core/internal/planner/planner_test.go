@@ -1,6 +1,7 @@
 package planner
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/orbit-security/orbit-core/internal/modules"
@@ -35,6 +36,59 @@ func TestBuildIncludesPassiveHTTPModulesForDomain(t *testing.T) {
 	}
 }
 
+func TestBuildPopulatesTraceMetadata(t *testing.T) {
+	plan := Build("scan-1", "domain", "example.com", "standard", modules.NewRegistry())
+	again := Build("scan-2", "domain", "example.com", "standard", modules.NewRegistry())
+
+	if plan.Trace.PlannerVersion != plannerVersion {
+		t.Fatalf("planner version = %q, want %q", plan.Trace.PlannerVersion, plannerVersion)
+	}
+	if plan.Trace.PolicyVersion != policyVersion {
+		t.Fatalf("policy version = %q, want %q", plan.Trace.PolicyVersion, policyVersion)
+	}
+	if plan.Trace.PlanHash == "" {
+		t.Fatal("plan hash should be populated")
+	}
+	if len(plan.Trace.TargetHash) != 16 {
+		t.Fatalf("target hash length = %d, want 16", len(plan.Trace.TargetHash))
+	}
+	if strings.Contains(plan.Trace.PlanHash, "example") || strings.Contains(plan.Trace.TargetHash, "example") {
+		t.Fatalf("trace hashes leaked raw target: %+v", plan.Trace)
+	}
+	if plan.Trace.PlanHash != again.Trace.PlanHash {
+		t.Fatalf("plan hash should be stable for equivalent plans: %q != %q", plan.Trace.PlanHash, again.Trace.PlanHash)
+	}
+	if plan.Trace.Confidence <= 0 || plan.Trace.Confidence > 100 {
+		t.Fatalf("confidence = %d, want 1..100", plan.Trace.Confidence)
+	}
+	if plan.Trace.DecisionReason == "" {
+		t.Fatal("decision reason should be populated")
+	}
+}
+
+func TestFromJSONBackfillsTraceMetadata(t *testing.T) {
+	plan, err := FromJSON(`{
+		"scan_id":"scan-1",
+		"target_type":"domain",
+		"target_value":"example.com",
+		"profile":"standard",
+		"modules":[{"module_id":"a"}],
+		"stages":[["a"]],
+		"modules_blocked":["sqlmap"],
+		"estimated_duration_mins":3,
+		"requires_approval":false
+	}`)
+	if err != nil {
+		t.Fatalf("FromJSON legacy plan: %v", err)
+	}
+	if plan.Trace.PlanHash == "" {
+		t.Fatal("legacy plan hash should be backfilled")
+	}
+	if plan.Trace.DecisionReason != "legacy plan metadata backfilled from persisted DAG" {
+		t.Fatalf("decision reason = %q", plan.Trace.DecisionReason)
+	}
+}
+
 func TestApplyStageOrderValidatesExactModuleSet(t *testing.T) {
 	plan := &Plan{
 		Modules: []ModuleNode{{ModuleID: "a"}, {ModuleID: "b"}},
@@ -52,6 +106,29 @@ func TestApplyStageOrderValidatesExactModuleSet(t *testing.T) {
 	}
 	if err := ApplyStageOrder(plan, [][]string{{"a"}, {"a"}}); err == nil {
 		t.Fatal("ApplyStageOrder should reject duplicate modules")
+	}
+}
+
+func TestApplyStageOrderUpdatesTraceHash(t *testing.T) {
+	plan := &Plan{
+		ScanID:      "scan-1",
+		TargetType:  "domain",
+		TargetValue: "example.com",
+		Profile:     "standard",
+		Modules:     []ModuleNode{{ModuleID: "a"}, {ModuleID: "b"}},
+		Stages:      [][]string{{"a"}, {"b"}},
+	}
+	plan.ensureTrace()
+	initialHash := plan.Trace.PlanHash
+
+	if err := ApplyStageOrder(plan, [][]string{{"b"}, {"a"}}); err != nil {
+		t.Fatalf("ApplyStageOrder valid override: %v", err)
+	}
+	if plan.Trace.PlanHash == "" || plan.Trace.PlanHash == initialHash {
+		t.Fatalf("plan hash should change after stage override: before=%q after=%q", initialHash, plan.Trace.PlanHash)
+	}
+	if !strings.Contains(plan.Trace.DecisionReason, "override") {
+		t.Fatalf("decision reason should mention override: %q", plan.Trace.DecisionReason)
 	}
 }
 

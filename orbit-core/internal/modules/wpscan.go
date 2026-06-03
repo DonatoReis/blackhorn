@@ -58,23 +58,33 @@ func (m *WpscanModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		target = ctx.RootDomain
 	}
 	target = normalizeWpscanURL(target)
+	moduleID := m.ID()
 	args := []string{
 		"--url", target,
 		"--format", "json",
 		"--no-banner",
-		"--no-update",
-		"--disable-tls-checks",
-		"-e", "vp,vt,tt,cb,dbe,u,m", // enumerate: vulnerable plugins, themes, timthumbs, config backups, db exports, users, media
-		"--plugins-detection", "passive", // passive detection evita requests barulhentos; aggresive no modo deep
 	}
+	if optionBool(ctx, moduleID, "no_update", true) {
+		args = append(args, "--no-update")
+	}
+	if optionBool(ctx, moduleID, "disable_tls_checks", true) {
+		args = append(args, "--disable-tls-checks")
+	}
+	args = append(args,
+		"-e", optionString(ctx, moduleID, "enumerate", "vp,vt,tt,cb,dbe,u,m"),
+		"--plugins-detection", optionString(ctx, moduleID, "plugins_detection", "passive"),
+	)
 	// Perfil aggressive → detecção agressiva de plugins (mais requests, maior cobertura)
-	if ctx != nil && ctx.Profile == "aggressive" {
+	if ctx != nil && ctx.Profile == "aggressive" && moduleOptionUnset(ctx, moduleID, "plugins_detection") {
 		for i, a := range args {
 			if a == "passive" {
 				args[i] = "aggressive"
 				break
 			}
 		}
+	}
+	if token := secretString(ctx, moduleID, "api_token"); token != "" {
+		args = append(args, "--api-token", token)
 	}
 	return &Command{
 		Binary:         "wpscan",
@@ -103,6 +113,10 @@ func (m *WpscanModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	}
 	return parseWpscanJSON(ctx.RawOutput)
 }
+
+func (m *WpscanModule) RetainOutputHistory() bool { return false }
+
+func (m *WpscanModule) RetainRawOutput() bool { return true }
 
 // parseWpscanJSON processa o JSON completo do wpscan e retorna os findings.
 // Chamado pelo executor via saída concatenada quando o módulo termina.
@@ -149,16 +163,88 @@ func wpscanVulnToOutput(v wpscanVuln, component string) Output {
 	refs := make([]string, 0, len(v.References.URL))
 	refs = append(refs, v.References.URL...)
 
+	// Severidade derivada do título e CVEs:
+	// - CVE presente → high (tem registro formal de vulnerabilidade)
+	// - "RCE", "Remote Code", "SQL Injection", "CSRF bypass" → high
+	// - "XSS", "Path Traversal" → medium
+	// - "Information Disclosure", "Disclosure" → low
+	// - Default → medium (wpscan reporta só issues relevantes)
+	sev := wpscanSeverity(v.Title, v.References.CVEIDS)
+
+	// Confidence: CVE confirmado = high; sem CVE = medium (pode ser FP do wpscan DB)
+	confidence := "medium"
+	if len(v.References.CVEIDS) > 0 {
+		confidence = "high"
+	}
+
+	desc := "Component: " + component
+	if v.FixedIn != "" {
+		desc += ". Fixed in: " + v.FixedIn
+	} else {
+		desc += ". No fix available — consider disabling or removing the component."
+	}
+
 	return Output{
 		Type: OutputFinding,
 		Finding: &RawFinding{
 			Title:       v.Title,
-			Description: "Component: " + component + ". Fixed in: " + v.FixedIn,
-			Severity:    "high",
-			Confidence:  "high",
+			Description: desc,
+			Severity:    sev,
+			Confidence:  confidence,
 			CveIDs:      v.References.CVEIDS,
 			References:  refs,
 			Tags:        []string{"wordpress", "wpscan", "cms"},
 		},
 	}
+}
+
+// wpscanSeverity infere a severidade a partir do título e presença de CVE.
+func wpscanSeverity(title string, cveIDs []string) string {
+	lower := strings.ToLower(title)
+
+	// Críticos — impacto direto de execução/controle
+	critPatterns := []string{
+		"remote code execution", "rce", "arbitrary file",
+		"sql injection", "sqli", "object injection", "deserialization",
+		"authentication bypass", "auth bypass", "privilege escalation",
+		"backdoor", "malware",
+	}
+	for _, p := range critPatterns {
+		if strings.Contains(lower, p) {
+			return "critical"
+		}
+	}
+
+	// High — impacto significativo
+	highPatterns := []string{
+		"file inclusion", "lfi", "rfi", "path traversal", "directory traversal",
+		"server side request forgery", "ssrf", "csrf", "cross-site request",
+		"stored xss", "persistent xss", "blind xss",
+		"open redirect", "account takeover",
+	}
+	for _, p := range highPatterns {
+		if strings.Contains(lower, p) {
+			return "high"
+		}
+	}
+
+	// CVE presente sem padrão específico = high (tem registro formal)
+	if len(cveIDs) > 0 {
+		return "high"
+	}
+
+	// Medium — vulnerabilidades comuns
+	mediumPatterns := []string{
+		"cross-site scripting", "xss", "reflected xss",
+		"information disclosure", "sensitive data", "username enumeration",
+		"broken access control", "insecure direct object",
+	}
+	for _, p := range mediumPatterns {
+		if strings.Contains(lower, p) {
+			return "medium"
+		}
+	}
+
+	// Default para vulnerabilidades do wpscan sem padrão conhecido
+	return "medium"
 }

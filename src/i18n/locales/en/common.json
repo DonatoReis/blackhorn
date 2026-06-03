@@ -1,5 +1,6 @@
 {
   "nav": {
+    "main": "Main navigation",
     "target": "Target",
     "progress": "Progress",
     "plan": "Plan",
@@ -65,7 +66,7 @@
     "noResults": "No commands found"
   },
   "onboarding": {
-    "welcome": "Welcome to ORBIT",
+    "welcome": "Welcome to BLACKHORN",
     "subtitle": "Authorized offensive security orchestration platform",
     "step1_title": "Define the target",
     "step1_desc": "Enter a domain, IP, CIDR, or repository you are authorized to test.",
@@ -76,6 +77,67 @@
     "legalNotice": "Use only on authorized targets. Unauthorized use is a crime.",
     "getStarted": "Get Started",
     "skip": "Skip intro"
+  },
+  "tools": {
+    "title": "Tool Registry",
+    "installedCount": "{{installed}}/{{total}} installed",
+    "installAll": "Install all",
+    "repair": "Repair",
+    "repairing": "Repairing…",
+    "diagnostic": "Diagnostic",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "checkingRegistry": "Checking tool registry...",
+    "installing": "Installing…",
+    "install": "Install",
+    "installDone": "DONE",
+    "copyInstallCommand": "Copy install command:\n{{command}}",
+    "copyCmd": "Copy cmd",
+    "openDocs": "Open docs: {{url}}",
+    "docs": "Docs",
+    "updateLatest": "Update to latest",
+    "update": "Update",
+    "diagnosticResult": "Diagnostic result",
+    "toolsDirOk": "✓ Tools dir OK",
+    "toolsDirNotWritable": "⚑ Tools dir not writable",
+    "managedCount": "{{managed}}/{{total}} managed",
+    "permissionIssues": "Permission issues",
+    "externalTools": "External (not managed by BLACKHORN)",
+    "toolsDir": "Tools dir",
+    "noteBinaries": "binaries and shims →",
+    "notePython": "Python packages →",
+    "noteHomebrew": "Homebrew is used when the official tool publishes a formula.",
+    "corePath": "Core PATH",
+    "status": {
+      "installed": "INSTALLED",
+      "missing": "MISSING",
+      "outdated": "OUTDATED",
+      "checking": "CHECKING"
+    },
+    "groups": {
+      "passiveRecon": "PASSIVE RECON",
+      "runtime": "RUNTIME",
+      "subdomainDiscovery": "SUBDOMAIN DISCOVERY",
+      "urlDiscovery": "URL DISCOVERY",
+      "dnsNetwork": "DNS / NETWORK",
+      "webProbing": "WEB PROBING",
+      "urlProcessing": "URL PROCESSING",
+      "vulnScanning": "VULN SCANNING",
+      "xss": "XSS",
+      "cms": "CMS",
+      "secrets": "SECRETS",
+      "other": "OTHER"
+    },
+    "errors": {
+      "pathUnavailable": "Tool path unavailable: {{error}}",
+      "repairFailed": "Repair failed: {{error}}",
+      "updateFailed": "Update {{tool}} failed: {{error}}",
+      "diagnosticFailed": "Diagnostic failed: {{error}}",
+      "installFailed": "Install failed: {{error}}",
+      "copyFailed": "Copy failed: {{error}}",
+      "registryUnavailable": "Tool registry unavailable",
+      "registryUnavailableWithError": "Tool registry unavailable: {{error}}"
+    }
   },
   "errors": {
     "generic": "An unexpected error occurred.",

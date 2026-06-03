@@ -35,11 +35,10 @@ void i18n
       escapeValue: false, // React já faz escape de XSS
     },
     detection: {
-      // 1º: localStorage (preferência salva pelo usuário)
-      // 2º: navigator.language (locale do SO exposto pela WebView Tauri)
-      order: ['localStorage', 'navigator'],
-      caches: ['localStorage'],
-      lookupLocalStorage: 'orbit-language',
+      // A preferência persistida vem de AppSettings/Tauri Store.
+      // O detector usa apenas o locale do SO até as settings carregarem.
+      order: ['navigator'],
+      caches: [],
     },
     // Não bloqueia a renderização — mostra o app imediatamente
     // e atualiza quando as traduções carregarem (imperceptível com lazy-load)
@@ -51,8 +50,7 @@ void i18n
 export default i18n
 
 /**
- * Muda o idioma em runtime e persiste no localStorage.
- * Usado pela UI de configurações.
+ * Muda o idioma em runtime. A persistência fica centralizada em AppSettings.
  * @param code - código de idioma ('pt-BR' | 'en' | 'es' | 'zh' | 'ru') ou 'auto'
  */
 export async function changeLanguage(code: LanguageCode | 'auto') {
@@ -63,10 +61,4 @@ export async function changeLanguage(code: LanguageCode | 'auto') {
   // i18next normaliza automaticamente para o idioma suportado mais próximo
   await i18n.changeLanguage(resolved)
 
-  // Persistir para que o LanguageDetector leia na próxima inicialização
-  if (code === 'auto') {
-    localStorage.removeItem('orbit-language')
-  } else {
-    localStorage.setItem('orbit-language', code)
-  }
 }

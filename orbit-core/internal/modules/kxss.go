@@ -56,10 +56,10 @@ func (m *KxssModule) ParseLine(line string) (*Output, error) {
 					"This is a signal for further testing with dalfox, not a confirmed vulnerability.",
 				param, targetURL, chars,
 			),
-			Severity:    "medium",
-			Host:        targetURL,
-			Confidence:  "low",
-			Tags:        []string{"xss", "reflected", "parameter", "needs-verification"},
+			Severity:   "medium",
+			Host:       targetURL,
+			Confidence: "low",
+			Tags:       []string{"xss", "reflected", "parameter", "needs-verification"},
 			Remediation: "Encode all user-supplied input before reflecting it in HTML responses. " +
 				"Verify exploitability with dalfox before treating as confirmed.",
 		},
@@ -67,6 +67,8 @@ func (m *KxssModule) ParseLine(line string) (*Output, error) {
 }
 
 func (m *KxssModule) OnComplete(_ *ScanContext, _ []Output) []Output { return nil }
+
+func (m *KxssModule) RetainOutputHistory() bool { return false }
 
 // parseKxssLine extrai URL, param e chars de uma linha kxss.
 func parseKxssLine(line string) (targetURL, param, chars string) {

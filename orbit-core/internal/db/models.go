@@ -128,6 +128,7 @@ type Evidence struct {
 	HashSHA256  string    `json:"hash_sha256"`
 	SizeBytes   int64     `json:"size_bytes"`
 	Preview     string    `json:"preview"`
+	Entropy     float64   `json:"entropy"`
 	CollectedAt time.Time `json:"collected_at"`
 }
 

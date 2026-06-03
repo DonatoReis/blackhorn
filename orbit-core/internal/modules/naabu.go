@@ -23,31 +23,43 @@ var webPorts = map[int]bool{
 	3000: true, 4443: true, 5000: true, 7443: true,
 }
 
-// sensitivePorts são portas que expõem serviços críticos publicamente.
-var sensitivePorts = map[int]struct {
-	service  string
-	severity string
-	desc     string
-}{
-	21:    {"FTP", "high", "FTP is unencrypted and may allow anonymous access or credential interception."},
-	22:    {"SSH", "info", "SSH is publicly accessible. Verify brute-force protection and key-only auth."},
-	23:    {"Telnet", "critical", "Telnet transmits data in cleartext including credentials."},
-	25:    {"SMTP", "medium", "SMTP is publicly accessible. Verify relay restrictions."},
-	445:   {"SMB", "high", "SMB publicly accessible. High risk of exploitation (EternalBlue, etc)."},
-	1433:  {"MSSQL", "critical", "Microsoft SQL Server is publicly accessible."},
-	1521:  {"Oracle DB", "critical", "Oracle Database is publicly accessible."},
-	3306:  {"MySQL", "critical", "MySQL is publicly accessible."},
-	3389:  {"RDP", "high", "Remote Desktop Protocol is publicly accessible."},
-	5432:  {"PostgreSQL", "critical", "PostgreSQL is publicly accessible."},
-	5900:  {"VNC", "high", "VNC is publicly accessible. Often unencrypted."},
-	6379:  {"Redis", "critical", "Redis is publicly accessible. Often unauthenticated by default."},
-	9200:  {"Elasticsearch", "critical", "Elasticsearch is publicly accessible. Often unauthenticated."},
-	27017: {"MongoDB", "critical", "MongoDB is publicly accessible. Often unauthenticated."},
+// sensitivePortEntry descreve uma porta sensível e seu impacto.
+type sensitivePortEntry struct {
+	service     string
+	severity    string
+	desc        string
+	remediation string
 }
 
-func (m *NaabuModule) ID() string           { return "scan.naabu" }
-func (m *NaabuModule) Name() string         { return "naabu" }
-func (m *NaabuModule) BinaryName() string   { return "naabu" }
+// sensitivePorts são portas que expõem serviços críticos publicamente.
+// SSH (22) removido — é esperado em servidores e gera ruído sem valor em recon.
+// SMTP (25) mantido apenas como "low" — relays abertos são o problema real, não a porta.
+var sensitivePorts = map[int]sensitivePortEntry{
+	21:    {"FTP", "high", "FTP is unencrypted and may allow anonymous access or credential interception.", "Disable FTP and use SFTP/SCP instead. If FTP is required, enforce TLS and disable anonymous access."},
+	23:    {"Telnet", "critical", "Telnet transmits credentials and session data in cleartext.", "Disable Telnet immediately and replace with SSH."},
+	25:    {"SMTP", "low", "SMTP is publicly accessible. Open relays allow email spoofing and spam abuse.", "Configure SMTP relay restrictions. Only allow authenticated and authorized hosts to relay email."},
+	110:   {"POP3", "medium", "POP3 is accessible without TLS. Credentials may be transmitted in cleartext.", "Enforce POP3S (port 995) or disable POP3 and use IMAP with TLS instead."},
+	143:   {"IMAP", "medium", "IMAP is accessible without TLS. Credentials may be transmitted in cleartext.", "Enforce IMAPS (port 993) or require STARTTLS for all IMAP connections."},
+	445:   {"SMB", "high", "SMB is publicly accessible. Vulnerable to EternalBlue and other critical exploits.", "Block SMB at the network perimeter. SMB should never be exposed to the internet."},
+	1433:  {"MSSQL", "critical", "Microsoft SQL Server is directly accessible from the internet.", "Restrict MSSQL access to application servers only. Use network-level controls (firewall, VPC, security groups)."},
+	1521:  {"Oracle DB", "critical", "Oracle Database listener is directly accessible from the internet.", "Restrict Oracle listener to internal network. Never expose database ports to the internet."},
+	3306:  {"MySQL", "critical", "MySQL is directly accessible from the internet.", "Bind MySQL to localhost or internal network only. Use application-layer access controls."},
+	3389:  {"RDP", "high", "Remote Desktop Protocol is publicly accessible. High risk of credential brute-force and ransomware.", "Restrict RDP access via VPN or IP allowlist. Enforce MFA for all RDP sessions."},
+	5432:  {"PostgreSQL", "critical", "PostgreSQL is directly accessible from the internet.", "Bind PostgreSQL to internal interfaces only. Use network-level access controls."},
+	5900:  {"VNC", "high", "VNC is publicly accessible. VNC is often unencrypted and easy to brute-force.", "Disable VNC or restrict to VPN/allowlisted IPs only. Enforce password authentication and TLS."},
+	6379:  {"Redis", "critical", "Redis is publicly accessible. Redis is unauthenticated by default and allows code execution.", "Bind Redis to localhost or internal network. Enable authentication with a strong password (requirepass)."},
+	9200:  {"Elasticsearch", "critical", "Elasticsearch HTTP API is publicly accessible. Data may be readable without authentication.", "Restrict Elasticsearch to internal network. Enable X-Pack security and authentication."},
+	27017: {"MongoDB", "critical", "MongoDB is directly accessible from the internet. Often unauthenticated by default.", "Bind MongoDB to localhost or internal network. Enable authentication (--auth flag)."},
+	5984:  {"CouchDB", "high", "CouchDB HTTP API is publicly accessible.", "Restrict CouchDB to internal network. Enable admin authentication."},
+	7001:  {"WebLogic", "high", "Oracle WebLogic admin port is publicly accessible.", "Restrict WebLogic admin port to internal management network only."},
+	8161:  {"ActiveMQ", "high", "ActiveMQ web console is publicly accessible.", "Restrict ActiveMQ admin console to internal network only."},
+	9042:  {"Cassandra", "critical", "Cassandra native transport is publicly accessible.", "Restrict Cassandra to internal network. Enable authentication."},
+}
+
+func (m *NaabuModule) ID() string         { return "scan.naabu" }
+func (m *NaabuModule) Name() string       { return "naabu" }
+func (m *NaabuModule) BinaryName() string { return "naabu" }
+
 // SafeActive: naabu usa TCP connect scan (não SYN raw) no modo padrão — não requer root
 // e é seguro o suficiente para perfis safe_active. O scan SYN (requer root) só é ativado
 // no perfil aggressive via -s flag abaixo.
@@ -59,24 +71,22 @@ func (m *NaabuModule) Preconditions() []ContextKey { return []ContextKey{KeySubd
 func (m *NaabuModule) Produces() []ContextKey { return []ContextKey{KeyPorts, KeyWebEndpoints} }
 
 func (m *NaabuModule) BuildCommand(ctx *ScanContext) (*Command, error) {
+	moduleID := m.ID()
+	scanType := optionString(ctx, moduleID, "scan_type", "c")
+	if ctx != nil && ctx.Profile == "aggressive" && moduleOptionUnset(ctx, moduleID, "scan_type") {
+		scanType = "s"
+	}
 	args := []string{
 		"-json", "-silent",
-		"-top-ports", "1000",
-		"-rate", rateLimitArg(ctx, 300),
-		"-timeout", "3000",     // timeout por porta em ms (era 800ms — muito baixo para RTT ≥100ms)
-		"-retries", "1",
+		"-top-ports", fmt.Sprint(optionInt(ctx, moduleID, "top_ports", 1000, 100, 10000)),
+		"-rate", fmt.Sprint(optionInt(ctx, moduleID, "rate", rateLimitValue(ctx, 300), 1, 5000)),
+		"-timeout", fmt.Sprint(optionInt(ctx, moduleID, "timeout_ms", 3000, 500, 30000)),
+		"-retries", fmt.Sprint(optionInt(ctx, moduleID, "retries", 1, 0, 10)),
 		"-exclude-ports", "0",
-		"-exclude-cdn",         // CDN IPs roteiam para infra compartilhada — escanear portas não tem valor
-		"-scan-type", "c",      // connect scan (padrão, sem root) — funciona em todos os ambientes
+		"-scan-type", scanType,
 	}
-	// Perfil aggressive → SYN scan (mais rápido, requer root/setcap)
-	if ctx != nil && ctx.Profile == "aggressive" {
-		for i, a := range args {
-			if a == "c" {
-				args[i] = "s"
-				break
-			}
-		}
+	if optionBool(ctx, moduleID, "exclude_cdn", true) {
+		args = append(args, "-exclude-cdn")
 	}
 	return &Command{
 		Binary:       "naabu",
@@ -155,7 +165,8 @@ func (m *NaabuModule) OnComplete(_ *ScanContext, outputs []Output) []Output {
 			})
 		}
 
-		// Findings para portas sensíveis publicamente acessíveis
+		// Findings para portas sensíveis publicamente acessíveis.
+		// Confidence "confirmed" — naabu faz TCP connect, então a porta está definitivamente aberta.
 		if info, ok := sensitivePorts[port]; ok {
 			extra = append(extra, Output{
 				Type: OutputFinding,
@@ -164,7 +175,8 @@ func (m *NaabuModule) OnComplete(_ *ScanContext, outputs []Output) []Output {
 					Description: info.desc,
 					Severity:    info.severity,
 					Host:        fmt.Sprintf("%s:%d", host, port),
-					Confidence:  "high",
+					Confidence:  "confirmed",
+					Remediation: info.remediation,
 					Tags:        []string{"exposure", "port", strings.ToLower(info.service)},
 				},
 			})

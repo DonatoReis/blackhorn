@@ -1,8 +1,11 @@
 {
-  "name": "orbit",
+  "name": "blackhorn",
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "npm run typecheck && vite build",
@@ -17,13 +20,17 @@
     "release:update-manifest": "node scripts/update-manifest.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
+    "app:build": "node scripts/tauri-build.mjs",
+    "app:build:signed": "node scripts/tauri-build.mjs --signed",
     "core:build": "cd orbit-core && go build -o ../src-tauri/binaries/orbit-core-aarch64-apple-darwin ./cmd/orbit-core",
     "core:build:linux": "cd orbit-core && GOOS=linux GOARCH=amd64 go build -o ../src-tauri/binaries/orbit-core-x86_64-unknown-linux-gnu ./cmd/orbit-core",
     "core:test": "cd orbit-core && go test ./...",
+    "core:bench": "cd orbit-core && go test -bench=. -benchmem ./internal/planner ./internal/evidence",
     "dev:full": "concurrently \"npm run core:build\" \"npm run tauri dev\""
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.0",
+    "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-store": "^2.4.3",
     "@tauri-apps/plugin-updater": "^2.9.1",
     "i18next": "^26.3.0",

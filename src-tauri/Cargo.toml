@@ -1,7 +1,7 @@
 [package]
-name = "orbit"
+name = "blackhorn"
 version = "0.1.0"
-description = "ORBIT Security Orchestrator"
+description = "BLACKHORN Security Orchestrator"
 authors = []
 edition = "2021"
 
@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-shell = "2"
 tauri-plugin-updater = "2"
-tauri-plugin-positioner = { version = "2.3.2", features = ["tray-icon"] }
+tauri-plugin-process = "2"
 window-vibrancy = "0.6"
 
 serde = { version = "1", features = ["derive"] }

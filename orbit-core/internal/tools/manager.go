@@ -13,7 +13,15 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/orbit-security/orbit-core/internal/process"
 	"github.com/orbit-security/orbit-core/internal/pyenv"
+)
+
+const (
+	maxToolOutputPreview      = 1600
+	maxInstallLogLines        = 80
+	maxInstallLogLineLen      = 360
+	maxPythonShimInspectBytes = 16 * 1024
 )
 
 // ToolInfo descreve uma ferramenta gerenciada.
@@ -392,10 +400,11 @@ func (m *Manager) setupSimpleRecon(emitter Emitter) {
 	pipCmd := exec.Command(pythonRuntime.Path, "-m", "pip", "install", "--upgrade", "--target", siteDir, "-r", reqFile, "--quiet")
 	pipCmd.Env = managedEnv(m.toolsDir)
 	if out, err := pipCmd.CombinedOutput(); err != nil {
-		slog.Warn("pip3 install failed", "error", err, "output", string(out))
+		safeOutput := safeToolOutput(out)
+		slog.Warn("pip3 install failed", "error", err, "output", safeOutput)
 		emitter.Emit("tool:download_error", map[string]any{
 			"tool_id": toolID,
-			"error":   fmt.Sprintf("pip3 install: %v — %s", err, string(out)),
+			"error":   fmt.Sprintf("pip3 install: %v — %s", err, safeOutput),
 		})
 		return
 	}
@@ -444,7 +453,7 @@ func (m *Manager) setupPythonBundle(toolName, mainScript string, emitter Emitter
 		cmd := exec.Command(pythonRuntime.Path, "-m", "pip", "install", "--upgrade", "--target", siteDir, "-r", reqFile, "--quiet")
 		cmd.Env = managedEnv(m.toolsDir)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			emitter.Emit("tool:download_error", map[string]any{"tool_id": toolName, "error": fmt.Sprintf("pip: %v — %s", err, out)})
+			emitter.Emit("tool:download_error", map[string]any{"tool_id": toolName, "error": fmt.Sprintf("pip: %v — %s", err, safeToolOutput(out))})
 			return
 		}
 	}
@@ -480,7 +489,7 @@ func (m *Manager) cloneGitBundle(toolName, destDir string) error {
 	cmd := exec.Command(gitPath, "clone", "--depth", "1", repo, destDir)
 	cmd.Env = managedEnv(m.toolsDir)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("git clone %s: %v — %s", repo, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("git clone %s: %v — %s", repo, err, safeToolOutput(out))
 	}
 	return nil
 }
@@ -617,17 +626,14 @@ func (m *Manager) installExternalTool(id string, emitter Emitter) {
 	out, err := cmd.CombinedOutput()
 	// Emite log da saída do instalador para o frontend
 	if len(out) > 0 {
-		logLines := strings.Split(strings.TrimSpace(string(out)), "\n")
-		for _, l := range logLines {
-			if l = strings.TrimSpace(l); l != "" {
-				emitter.Emit("tool:install_log", map[string]any{"tool_id": id, "line": l})
-			}
+		for _, line := range safeInstallLogLines(out) {
+			emitter.Emit("tool:install_log", map[string]any{"tool_id": id, "line": line})
 		}
 	}
 	if err != nil {
 		emitter.Emit("tool:download_error", map[string]any{
 			"tool_id": id,
-			"error":   fmt.Sprintf("%s: %v — %s", installCommand(id), err, strings.TrimSpace(string(out))),
+			"error":   fmt.Sprintf("%s: %v — %s", installCommand(id), err, safeToolOutput(out)),
 		})
 		return
 	}
@@ -672,7 +678,7 @@ func (m *Manager) installWhatWeb(emitter Emitter) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		emitter.Emit("tool:download_error", map[string]any{
 			"tool_id": id,
-			"error":   fmt.Sprintf("git clone %s: %v — %s", repo, err, strings.TrimSpace(string(out))),
+			"error":   fmt.Sprintf("git clone %s: %v — %s", repo, err, safeToolOutput(out)),
 		})
 		return
 	}
@@ -685,7 +691,7 @@ func (m *Manager) installWhatWeb(emitter Emitter) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			emitter.Emit("tool:download_error", map[string]any{
 				"tool_id": id,
-				"error":   fmt.Sprintf("bundle install: %v — %s", err, strings.TrimSpace(string(out))),
+				"error":   fmt.Sprintf("bundle install: %v — %s", err, safeToolOutput(out)),
 			})
 			return
 		}
@@ -718,7 +724,7 @@ func (m *Manager) installPipTool(id, pkg string, emitter Emitter) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		emitter.Emit("tool:download_error", map[string]any{
 			"tool_id": id,
-			"error":   fmt.Sprintf("pip install %s: %v — %s", pkg, err, strings.TrimSpace(string(out))),
+			"error":   fmt.Sprintf("pip install %s: %v — %s", pkg, err, safeToolOutput(out)),
 		})
 		return
 	}
@@ -788,6 +794,44 @@ func installSpecFor(id string) (installSpec, bool) {
 	return installSpec{}, false
 }
 
+func safeToolOutput(out []byte) string {
+	text := process.SanitizePreview(strings.TrimSpace(string(out)))
+	return truncateToolText(text, maxToolOutputPreview)
+}
+
+func safeInstallLogLines(out []byte) []string {
+	rawLines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	capacity := len(rawLines)
+	if capacity > maxInstallLogLines {
+		capacity = maxInstallLogLines
+	}
+	lines := make([]string, 0, capacity)
+	for _, line := range rawLines {
+		line = strings.TrimSpace(process.SanitizePreview(line))
+		if line == "" {
+			continue
+		}
+		lines = append(lines, truncateToolText(line, maxInstallLogLineLen))
+		if len(lines) >= maxInstallLogLines {
+			break
+		}
+	}
+	if len(rawLines) > maxInstallLogLines {
+		lines = append(lines, "… output truncated")
+	}
+	return lines
+}
+
+func truncateToolText(text string, max int) string {
+	if max <= 0 || len(text) <= max {
+		return text
+	}
+	if max == 1 {
+		return "…"
+	}
+	return text[:max-1] + "…"
+}
+
 // InstallHintForPlatform retorna o comando de instalação otimizado para a plataforma atual.
 func InstallHintForPlatform(id string) string {
 	p := CurrentPlatform()
@@ -805,7 +849,7 @@ func InstallHintForPlatform(id string) string {
 		return "go install -v " + mod
 	}
 	if pkg := pipInstallPackage(id); pkg != "" {
-		return fmt.Sprintf("python3 -m pip install --target ~/.orbit/tools/python %s", pkg)
+		return fmt.Sprintf("python3 -m pip install --target ~/.blackhorn/tools/python %s", pkg)
 	}
 	return installCommand(id)
 }
@@ -936,7 +980,13 @@ func writePythonShim(path, siteDir, pkg, pythonPath string) error {
 }
 
 func pythonShimUsesPATHRuntime(path string) bool {
-	content, err := os.ReadFile(path)
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+
+	content, err := io.ReadAll(io.LimitReader(file, maxPythonShimInspectBytes))
 	if err != nil {
 		return false
 	}
@@ -1025,10 +1075,10 @@ func installCommand(id string) string {
 		return "git clone https://github.com/urbanadventurer/WhatWeb.git && bundle install"
 	}
 	if module := goInstallModule(id); module != "" {
-		return fmt.Sprintf("GOBIN=~/.orbit/tools go install %s", module)
+		return fmt.Sprintf("GOBIN=~/.blackhorn/tools go install %s", module)
 	}
 	if pkg := pipInstallPackage(id); pkg != "" {
-		return fmt.Sprintf("python3 -m pip install --target ~/.orbit/tools/python %s", pkg)
+		return fmt.Sprintf("python3 -m pip install --target ~/.blackhorn/tools/python %s", pkg)
 	}
 	if brew, apt := brewOrAptInstall(id); runtime.GOOS == "darwin" && brew != "" {
 		return "brew install " + brew
@@ -1038,7 +1088,7 @@ func installCommand(id string) string {
 	switch id {
 	case "simplerecon":
 		// simplerecon é bundled em tools/simplerecon/ — instalar deps Python
-		return "python3 -m pip install --target ~/.orbit/tools/python -r tools/simplerecon/requirements.txt"
+		return "python3 -m pip install --target ~/.blackhorn/tools/python -r tools/simplerecon/requirements.txt"
 	case "python3":
 		if runtime.GOOS == "darwin" {
 			return "brew install python3"

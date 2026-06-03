@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -46,6 +47,14 @@ type RunResult struct {
 
 type LineHandler func(output *modules.Output)
 
+type outputHistoryPolicy interface {
+	RetainOutputHistory() bool
+}
+
+type rawOutputPolicy interface {
+	RetainRawOutput() bool
+}
+
 // Run executa um módulo e chama handler para cada linha de saída.
 func (r *Runner) Run(
 	ctx context.Context,
@@ -70,6 +79,7 @@ func (r *Runner) RunWithTimeout(
 	if err != nil {
 		return nil, fmt.Errorf("build command for %s: %w", mod.ID(), err)
 	}
+	defer cleanupPaths(cmd.CleanupPaths)
 	if cmd.WorkDir != "" {
 		if err := os.MkdirAll(cmd.WorkDir, 0o750); err != nil {
 			return nil, fmt.Errorf("prepare workdir for %s: %w", mod.ID(), err)
@@ -174,10 +184,11 @@ func (r *Runner) RunWithTimeout(
 					stderrBuf.WriteString(line)
 					stderrBuf.WriteByte('\n')
 				}
+				safeLine := SanitizePreview(line)
 				if isNoiseStderr(line) {
-					slog.Debug("tool stderr", "module", mod.ID(), "line", line)
+					slog.Debug("tool stderr", "module", mod.ID(), "line", safeLine)
 				} else {
-					slog.Warn("tool stderr", "module", mod.ID(), "line", line)
+					slog.Warn("tool stderr", "module", mod.ID(), "line", safeLine)
 				}
 			}
 		}()
@@ -192,8 +203,12 @@ func (r *Runner) RunWithTimeout(
 		ProcessID:      processID,
 	}
 	var allOutputs []modules.Output
+	retainOutputHistory := shouldRetainOutputHistory(mod)
+	retainRawOutput := shouldRetainRawOutput(mod)
 	var rawBuf strings.Builder
 	const rawBufCap = 8 * 1024 * 1024 // 8MB — suficiente para openssl/dig/corsy; nuclei/katana não usam RawOutput
+	var stdoutPreviewBuf strings.Builder
+	const stdoutPreviewBufCap = 4 * 1024
 
 	// 4MB buffer — nuclei/katana podem produzir linhas JSON > 1MB
 	scanner := bufio.NewScanner(stdout)
@@ -206,7 +221,8 @@ func (r *Runner) RunWithTimeout(
 			break
 		}
 		line := strings.TrimSpace(scanner.Text())
-		if rawBuf.Len() < rawBufCap {
+		appendPreviewLine(&stdoutPreviewBuf, line, stdoutPreviewBufCap)
+		if retainRawOutput && rawBuf.Len() < rawBufCap {
 			rawBuf.WriteString(line)
 			rawBuf.WriteByte('\n')
 		}
@@ -219,7 +235,9 @@ func (r *Runner) RunWithTimeout(
 		if output == nil {
 			continue
 		}
-		allOutputs = append(allOutputs, *output)
+		if retainOutputHistory {
+			allOutputs = append(allOutputs, *output)
+		}
 		if handler != nil {
 			handler(output)
 		}
@@ -239,17 +257,23 @@ func (r *Runner) RunWithTimeout(
 	scanCtx.RawOutput = ""
 
 	for i := range extras {
-		allOutputs = append(allOutputs, extras[i])
+		if retainOutputHistory {
+			allOutputs = append(allOutputs, extras[i])
+		}
 		if handler != nil {
 			handler(&extras[i])
 		}
 	}
 
-	result.Outputs = allOutputs
+	if retainOutputHistory {
+		result.Outputs = allOutputs
+	} else {
+		result.Outputs = extras
+	}
 	result.TimedOut = timedOut
 	result.DurationMs = time.Since(start).Milliseconds()
-	result.Stderr = strings.TrimSpace(stderrBuf.String())
-	result.StdoutPreview = truncate(strings.TrimSpace(raw), 2048)
+	result.Stderr = truncate(SanitizePreview(strings.TrimSpace(stderrBuf.String())), 2048)
+	result.StdoutPreview = truncate(SanitizePreview(strings.TrimSpace(stdoutPreviewBuf.String())), 2048)
 	if execCmd.ProcessState != nil {
 		result.ExitCode = execCmd.ProcessState.ExitCode()
 	}
@@ -276,6 +300,44 @@ func (r *Runner) RunWithTimeout(
 	}
 
 	return result, nil
+}
+
+func shouldRetainOutputHistory(mod modules.Module) bool {
+	if policy, ok := mod.(outputHistoryPolicy); ok {
+		return policy.RetainOutputHistory()
+	}
+	return true
+}
+
+func shouldRetainRawOutput(mod modules.Module) bool {
+	if policy, ok := mod.(rawOutputPolicy); ok {
+		return policy.RetainRawOutput()
+	}
+	return false
+}
+
+func appendPreviewLine(buf *strings.Builder, line string, capBytes int) {
+	if capBytes <= 0 || buf.Len() >= capBytes {
+		return
+	}
+	remaining := capBytes - buf.Len()
+	if len(line)+1 <= remaining {
+		buf.WriteString(line)
+		buf.WriteByte('\n')
+		return
+	}
+	if remaining > 0 {
+		buf.WriteString(line[:remaining])
+	}
+}
+
+func cleanupPaths(paths []string) {
+	for _, path := range paths {
+		if strings.TrimSpace(path) == "" {
+			continue
+		}
+		_ = os.RemoveAll(path)
+	}
 }
 
 func (r *Runner) prepareStdinFile(cmd *modules.Command, stdinLines []string) (bool, func(), error) {
@@ -367,7 +429,32 @@ func commandPreview(binary string, args []string) string {
 		parts = append(parts, shellQuote(arg))
 		redactNext = false
 	}
-	return strings.Join(parts, " ")
+	return SanitizePreview(strings.Join(parts, " "))
+}
+
+const redacted = "[redacted]"
+
+var (
+	authorizationSecretRe = regexp.MustCompile(`(?i)\bauthorization\b(\s*[:=]\s*)(?:bearer\s+)?[^\s,'"]+`)
+	bearerTokenRe         = regexp.MustCompile(`(?i)\b(bearer\s+)[a-z0-9._~+/=-]+`)
+	querySecretRe         = regexp.MustCompile(`(?i)([?&](?:token|api[_-]?key|secret|password|passwd|access_token|refresh_token|authorization)=)[^&\s'"]+`)
+	assignSecretRe        = regexp.MustCompile(`(?i)\b(token|api[_-]?key|apikey|secret|password|passwd|private[_-]?key)\b(\s*[:=]\s*)[^\s,'"]+`)
+	commonSecretRe        = regexp.MustCompile(`(?i)\b(?:ghp[_-]|github_pat[_-]|glpat-|xox[baprs]?[-_])[a-z0-9_/-]{12,}\b`)
+	jwtRe                 = regexp.MustCompile(`\beyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{8,}\b`)
+)
+
+// SanitizePreview mascara tokens e credenciais antes de logs, eventos e previews.
+func SanitizePreview(value string) string {
+	if value == "" {
+		return ""
+	}
+	value = authorizationSecretRe.ReplaceAllString(value, `authorization${1}`+redacted)
+	value = bearerTokenRe.ReplaceAllString(value, `${1}`+redacted)
+	value = querySecretRe.ReplaceAllString(value, `${1}`+redacted)
+	value = assignSecretRe.ReplaceAllString(value, `${1}${2}`+redacted)
+	value = commonSecretRe.ReplaceAllString(value, redacted)
+	value = jwtRe.ReplaceAllString(value, redacted)
+	return value
 }
 
 func shellQuote(value string) string {

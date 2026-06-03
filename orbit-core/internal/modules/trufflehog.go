@@ -21,21 +21,21 @@ type trufflehogResult struct {
 			} `json:"Git"`
 		} `json:"Data"`
 	} `json:"SourceMetadata"`
-	SourceID       int    `json:"SourceID"`
-	SourceType     int    `json:"SourceType"`
-	SourceName     string `json:"SourceName"`
-	DetectorType   int    `json:"DetectorType"`
-	DetectorName   string `json:"DetectorName"`
-	DecoderName    string `json:"DecoderName"`
-	Verified       bool   `json:"Verified"`
-	Raw            string `json:"Raw"`
-	RawV2          string `json:"RawV2"`
-	Redacted       string `json:"Redacted"`
+	SourceID       int               `json:"SourceID"`
+	SourceType     int               `json:"SourceType"`
+	SourceName     string            `json:"SourceName"`
+	DetectorType   int               `json:"DetectorType"`
+	DetectorName   string            `json:"DetectorName"`
+	DecoderName    string            `json:"DecoderName"`
+	Verified       bool              `json:"Verified"`
+	Raw            string            `json:"Raw"`
+	RawV2          string            `json:"RawV2"`
+	Redacted       string            `json:"Redacted"`
 	ExtraData      map[string]string `json:"ExtraData"`
-	StructuredData interface{} `json:"StructuredData"`
+	StructuredData interface{}       `json:"StructuredData"`
 }
 
-func (m *TrufflehogModule) ID() string          { return "secret.trufflehog" }
+func (m *TrufflehogModule) ID() string           { return "secret.trufflehog" }
 func (m *TrufflehogModule) Name() string         { return "Trufflehog" }
 func (m *TrufflehogModule) BinaryName() string   { return "trufflehog" }
 func (m *TrufflehogModule) Intensity() Intensity { return IntensitySafeActive }
@@ -52,25 +52,33 @@ func (m *TrufflehogModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	// Target pode ser uma URL de repositório individual (https://github.com/org/repo)
 	// ou um nome de organização (org). Detecta pelo prefixo.
 	isRepo := len(target) > 8 && (target[:8] == "https://" || target[:7] == "http://")
+	moduleID := m.ID()
+	concurrency := fmt.Sprint(optionInt(ctx, moduleID, "concurrency", 4, 1, 64))
 
 	var args []string
 	if isRepo {
 		// Repositório individual: usa subcomando "git" com a URL completa
 		args = []string{
 			"git", target,
-			"--json", "--no-update",
-			"--only-verified",
-			"--concurrency", "4",
+			"--json",
 		}
 	} else {
 		// Organização GitHub: usa subcomando "github --org"
 		args = []string{
 			"github", "--org", target,
-			"--json", "--no-update",
-			"--only-verified",
-			"--concurrency", "4",  // 4 repos paralelos (default é 8, reduzido para rate limits)
+			"--json",
+		}
+		if token := secretString(ctx, moduleID, "github_token"); token != "" {
+			args = append(args, "--token", token)
 		}
 	}
+	if optionBool(ctx, moduleID, "no_update", true) {
+		args = append(args, "--no-update")
+	}
+	if optionBool(ctx, moduleID, "only_verified", true) {
+		args = append(args, "--only-verified")
+	}
+	args = append(args, "--concurrency", concurrency)
 
 	return &Command{
 		Binary:       "trufflehog",
@@ -152,3 +160,5 @@ func min(a, b int) int {
 func (m *TrufflehogModule) OnComplete(_ *ScanContext, _ []Output) []Output {
 	return nil
 }
+
+func (m *TrufflehogModule) RetainOutputHistory() bool { return false }

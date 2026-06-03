@@ -8,7 +8,9 @@
     "json": "JSON",
     "csv": "CSV",
     "sarif": "SARIF",
-    "markdown": "Markdown"
+    "markdown": "Markdown",
+    "md": "MD",
+    "evidenceZip": "Evidence ZIP"
   },
   "sections": {
     "executive": "Sumário executivo",
@@ -16,11 +18,16 @@
     "assets": "Inventário de assets",
     "timeline": "Timeline",
     "methodology": "Metodologia",
-    "remediation": "Plano de remediação"
+    "remediation": "Plano de remediação",
+    "findingsBySeverity": "Achados por severidade",
+    "topFindings": "Principais achados",
+    "exportReport": "Exportar relatório",
+    "reportSnapshots": "Snapshots do relatório"
   },
   "meta": {
     "target": "Alvo",
     "profile": "Perfil",
+    "generated": "Gerado",
     "date": "Data",
     "duration": "Duração",
     "analyst": "Analista",
@@ -36,7 +43,54 @@
     "info": "INFO",
     "totalFindings": "Total de achados",
     "totalAssets": "Total de assets",
-    "riskScore": "Score de risco"
+    "riskScore": "Score de risco",
+    "findings": "Achados",
+    "assets": "Assets",
+    "scanTime": "Tempo de scan"
+  },
+  "header": {
+    "title": "BLACKHORN Security Assessment"
+  },
+  "types": {
+    "technical": "Técnico",
+    "executive": "Executivo"
+  },
+  "summary": {
+    "counts": "{{findings}} achado(s) · {{assets}} assets"
+  },
+  "severity": {
+    "critical": "Crítico",
+    "high": "Alto",
+    "medium": "Médio",
+    "low": "Baixo",
+    "info": "Info"
+  },
+  "riskLabels": {
+    "critical": "Risco crítico",
+    "high": "Risco alto",
+    "medium": "Risco médio",
+    "low": "Risco baixo",
+    "none": "Sem achados"
+  },
+  "empty": {
+    "noFindings": "Nenhum achado registrado para este scan."
+  },
+  "actions": {
+    "exportHtml": "Exportar HTML",
+    "open": "Abrir",
+    "download": "Salvar",
+    "reveal": "Finder"
+  },
+  "notices": {
+    "generated": "Gerado {{file}}",
+    "opened": "Aberto {{file}}",
+    "saved": "Salvo em {{path}}",
+    "revealed": "Revelado no Finder"
+  },
+  "errors": {
+    "loadHistory": "Falha ao carregar histórico de relatórios: {{error}}",
+    "generate": "Falha ao gerar {{format}}: {{error}}",
+    "snapshotAction": "Falha ao executar {{action}} no relatório: {{error}}"
   },
   "noData": "Nenhum dado de scan disponível para gerar relatório.",
   "generating": "Gerando relatório...",

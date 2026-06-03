@@ -11,19 +11,19 @@ import (
 // ─── openredirect: isEvil ────────────────────────────────────────────────────
 
 func TestIsEvil(t *testing.T) {
-	payload := "https://evil-openredirect-test.orbit"
+	payload := "https://evil-openredirect-test.blackhorn"
 
 	cases := []struct {
 		location string
 		want     bool
 	}{
 		// Redirect direto para o host do payload → FP
-		{"https://evil-openredirect-test.orbit/path", true},
-		{"https://evil-openredirect-test.orbit", true},
+		{"https://evil-openredirect-test.blackhorn/path", true},
+		{"https://evil-openredirect-test.blackhorn", true},
 		// Subdomínio do payload host → true
-		{"https://sub.evil-openredirect-test.orbit", true},
+		{"https://sub.evil-openredirect-test.blackhorn", true},
 		// Payload aparece apenas no path/query — não é redirect para ele
-		{"https://acme.com/redirect?next=evil-openredirect-test.orbit", false},
+		{"https://acme.com/redirect?next=evil-openredirect-test.blackhorn", false},
 		// Completamente diferente
 		{"https://acme.com/dashboard", false},
 		// Location vazio
@@ -66,7 +66,7 @@ func TestProbeRedirect_OnlyCountsActual3xx(t *testing.T) {
 func TestProbeRedirect_Real3xxIsDetected(t *testing.T) {
 	// Servidor que retorna 302 para o domínio de teste
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://evil-openredirect-test.orbit/pwned", http.StatusFound)
+		http.Redirect(w, r, "https://evil-openredirect-test.blackhorn/pwned", http.StatusFound)
 	}))
 	defer ts.Close()
 
@@ -79,10 +79,10 @@ func TestProbeRedirect_Real3xxIsDetected(t *testing.T) {
 	if code != 302 {
 		t.Errorf("probeRedirect: esperava 302, got %d", code)
 	}
-	if !strings.Contains(loc, "evil-openredirect-test.orbit") {
+	if !strings.Contains(loc, "evil-openredirect-test.blackhorn") {
 		t.Errorf("probeRedirect: Location não contém o domínio de teste, got %q", loc)
 	}
-	if !isEvil(loc, "https://evil-openredirect-test.orbit") {
+	if !isEvil(loc, "https://evil-openredirect-test.blackhorn") {
 		t.Errorf("isEvil deve retornar true para %q", loc)
 	}
 }

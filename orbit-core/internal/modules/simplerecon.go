@@ -52,7 +52,7 @@ func (m *SimpleReconModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	}
 
 	// Perfil aggressive → ativa brute-force com wordlist embutida
-	if ctx.Profile == "aggressive" {
+	if ctx.Profile == "aggressive" || optionBool(ctx, m.ID(), "brute_force", false) {
 		wordlist := simpleReconWordlistPath(ctx.DataDir)
 		if wordlist != "" {
 			args = append(args, "--brute", wordlist)
@@ -128,6 +128,8 @@ func (m *SimpleReconModule) ParseLine(line string) (*Output, error) {
 func (m *SimpleReconModule) OnComplete(_ *ScanContext, _ []Output) []Output {
 	return nil
 }
+
+func (m *SimpleReconModule) RetainOutputHistory() bool { return false }
 
 // simpleReconScriptPath resolve o caminho do simplerecon.py.
 // Tenta: <dataDir>/tools/simplerecon/simplerecon.py

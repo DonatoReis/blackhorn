@@ -11,7 +11,7 @@ export interface RecentScan {
   updatedAt: string;
 }
 
-const STORAGE_KEY = "orbit.recent_scans.v1";
+const LEGACY_STORAGE_KEY = "orbit.recent_scans.v1";
 const STORE_PATH = "recent-scans.json";
 const STORE_RECENTS_KEY = "recentScans";
 const MAX_RECENTS = 12;
@@ -68,28 +68,17 @@ function cleanRecentList(raw: unknown) {
 }
 
 function loadRecentScansFallback(): RecentScan[] {
-  if (typeof localStorage === "undefined") return [];
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return cleanRecentList(raw);
-  } catch {
-    return [];
-  }
+  return [];
 }
 
 function saveRecentScansFallback(scans: RecentScan[]) {
-  if (typeof localStorage === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(scans.slice(0, MAX_RECENTS)));
-  } catch {
-    // Ignore storage quota/security failures; recent scans are a convenience cache.
-  }
+  void scans;
 }
 
 function clearRecentScansFallback() {
   if (typeof localStorage === "undefined") return;
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     // Store-backed persistence remains authoritative in desktop runtime.
   }
@@ -106,14 +95,10 @@ export async function loadRecentScansFromStore(): Promise<RecentScan[]> {
   try {
     let raw = await store.get<unknown>(STORE_RECENTS_KEY);
     if (raw == null) {
-      raw = typeof localStorage === "undefined"
-        ? []
-        : JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      const migrated = cleanRecentList(raw);
-      await store.set(STORE_RECENTS_KEY, migrated);
+      await store.set(STORE_RECENTS_KEY, []);
       await store.save();
       clearRecentScansFallback();
-      return migrated;
+      return [];
     }
     const recent = cleanRecentList(raw);
     clearRecentScansFallback();

@@ -1,6 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Screen } from './navigation'
+import blackhornLogo from '../assets/brand/deadbolt_white_ui.png'
 
 function IconTarget() {
   return (
@@ -106,38 +107,67 @@ interface AppSidebarProps {
 export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActiveScan, coreOnline }: AppSidebarProps) {
   const { t } = useTranslation('common')
   return (
-    <div className="glass-surface" style={{
-      width: 48, height: '100%', flexShrink: 0,
-      background: 'var(--app-bg-surface, var(--bg-surface))',
-      borderRight: '1px solid var(--border)',
-      display: 'flex', flexDirection: 'column',
-      alignItems: 'center', gap: 2,
-      padding: '12px 0',
-    }}>
+    <nav
+      className="glass-surface floating-nav-rail"
+      aria-label={t('nav.main')}
+      style={{
+        position: 'fixed',
+        left: 16,
+        top: 16,
+        bottom: 16,
+        width: 56,
+        zIndex: 30,
+        background: 'var(--app-bg-surface, var(--bg-surface))',
+        border: '1px solid var(--border)',
+        borderRadius: 14,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 4,
+        padding: '10px 6px',
+        boxShadow: '0 18px 42px rgba(0,0,0,0.36)',
+      }}
+    >
       <button
         type="button"
         aria-label={t('nav.target')}
         title={t('nav_tooltip.target')}
         onClick={() => onNav('target')}
         style={{
-          width: 36,
-          height: 36,
+          width: 42,
+          height: 42,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: 16,
-          border: 'none',
-          background: 'transparent',
+          marginBottom: 8,
+          border: current === 'target' ? '1px solid rgba(230,92,0,0.36)' : '1px solid rgba(255,255,255,0.06)',
+          borderRadius: 12,
+          background: current === 'target'
+            ? 'rgba(230,92,0,0.12)'
+            : 'color-mix(in srgb, var(--app-bg-elevated, var(--bg-elevated)) 72%, transparent)',
           cursor: 'pointer',
+          boxShadow: current === 'target' ? '0 0 16px rgba(230,92,0,0.16)' : 'none',
         }}
       >
-        <svg width="20" height="20" viewBox="0 0 20 20">
-          <polygon points="10,1 19,17 1,17" fill="none" stroke="var(--accent-orange)" strokeWidth="1.5" />
-          <polygon points="10,16 4,7 16,7"  fill="none" stroke="var(--accent-orange)" strokeWidth="0.8" opacity={0.5} />
-        </svg>
+        <img
+          src={blackhornLogo}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          style={{
+            width: 26,
+            height: 26,
+            objectFit: 'contain',
+            filter: current === 'target'
+              ? 'drop-shadow(0 0 8px rgba(230,92,0,0.34))'
+              : 'drop-shadow(0 0 6px rgba(255,255,255,0.12))',
+            opacity: current === 'target' ? 1 : 0.78,
+            userSelect: 'none',
+          }}
+        />
       </button>
 
-      <div style={{ width: '60%', height: 1, background: 'var(--border)', marginBottom: 6 }} />
+      <div style={{ width: 24, height: 1, background: 'var(--border)', marginBottom: 6, flexShrink: 0 }} />
 
       {hasActiveScan && (
         <button
@@ -146,9 +176,9 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
           title={t('nav_tooltip.activeScan')}
           onClick={() => onNav('progress')}
           style={{
-            width: 36,
-            height: 24,
-            borderRadius: 6,
+            width: 40,
+            height: 28,
+            borderRadius: 9,
             border: '1px solid rgba(0,200,204,0.32)',
             background: current === 'progress' || current === 'plan' ? 'rgba(0,200,204,0.12)' : 'transparent',
             color: 'var(--accent-teal)',
@@ -157,6 +187,7 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: 5,
+            flexShrink: 0,
           }}
         >
           <span style={{
@@ -186,15 +217,17 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
             title={tooltip}
             className={!isActive && !isDisabled ? 'sidebar-btn' : ''}
             style={{
-              width: 36, height: 36, borderRadius: 6,
+              width: 40, height: 40, borderRadius: 10,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: isActive ? 'rgba(230,92,0,0.12)' : 'transparent',
-              border: `1px solid ${isActive ? 'rgba(230,92,0,0.35)' : 'transparent'}`,
+              border: `1px solid ${isActive ? 'rgba(230,92,0,0.38)' : 'transparent'}`,
               cursor: isDisabled ? 'not-allowed' : 'pointer',
               color: isActive ? 'var(--accent-orange)'
                 : isDisabled ? 'var(--text-muted)'
                 : 'var(--text-secondary)',
-              transition: 'background 0.15s, color 0.15s',
+              transition: 'background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s',
+              flexShrink: 0,
+              boxShadow: isActive ? '0 0 18px rgba(230,92,0,0.12)' : 'none',
             }}
           >
             <Icon />
@@ -212,14 +245,16 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
         title={t('nav_tooltip.settings')}
         className={!settingsOpen ? 'sidebar-btn' : ''}
         style={{
-          width: 36, height: 36, borderRadius: 6,
+          width: 40, height: 40, borderRadius: 10,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: settingsOpen ? 'rgba(0,200,204,0.12)' : 'transparent',
           border: `1px solid ${settingsOpen ? 'rgba(0,200,204,0.35)' : 'transparent'}`,
           cursor: 'pointer',
           color: settingsOpen ? 'var(--accent-teal)' : 'var(--text-secondary)',
-          transition: 'background 0.15s, color 0.15s',
+          transition: 'background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s',
           marginBottom: 6,
+          flexShrink: 0,
+          boxShadow: settingsOpen ? '0 0 18px rgba(0,200,204,0.12)' : 'none',
         }}
       >
         <IconSettings />
@@ -231,7 +266,8 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
         boxShadow: `0 0 6px ${coreOnline ? 'var(--accent-teal)' : 'var(--critical)'}`,
         animation: coreOnline ? 'pulse-dot 2s ease-in-out infinite' : 'pulse-orange 1.5s ease-in-out infinite',
         marginBottom: 8,
+        flexShrink: 0,
       }} title={t(coreOnline ? 'core.online' : 'core.offline')} />
-    </div>
+    </nav>
   )
 }

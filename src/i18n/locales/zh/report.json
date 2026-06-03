@@ -8,7 +8,9 @@
     "json": "JSON",
     "csv": "CSV",
     "sarif": "SARIF",
-    "markdown": "Markdown"
+    "markdown": "Markdown",
+    "md": "MD",
+    "evidenceZip": "Evidence ZIP"
   },
   "sections": {
     "executive": "执行摘要",
@@ -16,11 +18,16 @@
     "assets": "资产清单",
     "timeline": "时间线",
     "methodology": "方法论",
-    "remediation": "修复计划"
+    "remediation": "修复计划",
+    "findingsBySeverity": "按严重性统计发现",
+    "topFindings": "主要发现",
+    "exportReport": "导出报告",
+    "reportSnapshots": "报告快照"
   },
   "meta": {
     "target": "目标",
     "profile": "配置文件",
+    "generated": "生成时间",
     "date": "日期",
     "duration": "时长",
     "analyst": "分析师",
@@ -36,7 +43,54 @@
     "info": "信息",
     "totalFindings": "发现总数",
     "totalAssets": "资产总数",
-    "riskScore": "风险评分"
+    "riskScore": "风险评分",
+    "findings": "发现",
+    "assets": "资产",
+    "scanTime": "扫描时间"
+  },
+  "header": {
+    "title": "BLACKHORN Security Assessment"
+  },
+  "types": {
+    "technical": "技术",
+    "executive": "执行"
+  },
+  "summary": {
+    "counts": "{{findings}} 个发现 · {{assets}} 个资产"
+  },
+  "severity": {
+    "critical": "严重",
+    "high": "高",
+    "medium": "中",
+    "low": "低",
+    "info": "信息"
+  },
+  "riskLabels": {
+    "critical": "严重风险",
+    "high": "高风险",
+    "medium": "中风险",
+    "low": "低风险",
+    "none": "无发现"
+  },
+  "empty": {
+    "noFindings": "此扫描没有记录发现。"
+  },
+  "actions": {
+    "exportHtml": "导出 HTML",
+    "open": "打开",
+    "download": "保存",
+    "reveal": "Finder"
+  },
+  "notices": {
+    "generated": "已生成 {{file}}",
+    "opened": "已打开 {{file}}",
+    "saved": "已保存到 {{path}}",
+    "revealed": "已在 Finder 中显示"
+  },
+  "errors": {
+    "loadHistory": "无法加载报告历史：{{error}}",
+    "generate": "无法生成 {{format}}：{{error}}",
+    "snapshotAction": "无法对报告执行 {{action}}：{{error}}"
   },
   "noData": "没有可用的扫描数据来生成报告。",
   "generating": "正在生成报告...",

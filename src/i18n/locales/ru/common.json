@@ -1,5 +1,6 @@
 {
   "nav": {
+    "main": "Основная навигация",
     "target": "Цель",
     "progress": "Прогресс",
     "plan": "План",
@@ -65,7 +66,7 @@
     "noResults": "Команды не найдены"
   },
   "onboarding": {
-    "welcome": "Добро пожаловать в ORBIT",
+    "welcome": "Добро пожаловать в BLACKHORN",
     "subtitle": "Авторизованная платформа оркестрации наступательной безопасности",
     "step1_title": "Определите цель",
     "step1_desc": "Введите домен, IP, CIDR или репозиторий, который вы авторизованы тестировать.",
@@ -76,6 +77,67 @@
     "legalNotice": "Используйте только на авторизованных целях. Несанкционированное использование является преступлением.",
     "getStarted": "Начать",
     "skip": "Пропустить"
+  },
+  "tools": {
+    "title": "Реестр инструментов",
+    "installedCount": "{{installed}}/{{total}} установлено",
+    "installAll": "Установить все",
+    "repair": "Исправить",
+    "repairing": "Исправление…",
+    "diagnostic": "Диагностика",
+    "refresh": "Обновить",
+    "retry": "Повторить",
+    "checkingRegistry": "Проверка реестра инструментов...",
+    "installing": "Установка…",
+    "install": "Установить",
+    "installDone": "ГОТОВО",
+    "copyInstallCommand": "Скопировать команду установки:\n{{command}}",
+    "copyCmd": "Копировать cmd",
+    "openDocs": "Открыть docs: {{url}}",
+    "docs": "Docs",
+    "updateLatest": "Обновить до последней версии",
+    "update": "Обновить",
+    "diagnosticResult": "Результат диагностики",
+    "toolsDirOk": "✓ Каталог инструментов OK",
+    "toolsDirNotWritable": "⚑ Нет записи в каталог инструментов",
+    "managedCount": "{{managed}}/{{total}} управляемых",
+    "permissionIssues": "Проблемы прав доступа",
+    "externalTools": "Внешние (не управляются BLACKHORN)",
+    "toolsDir": "Каталог инструментов",
+    "noteBinaries": "бинарные файлы и shims →",
+    "notePython": "пакеты Python →",
+    "noteHomebrew": "Homebrew используется, когда официальный инструмент публикует формулу.",
+    "corePath": "PATH ядра",
+    "status": {
+      "installed": "УСТАНОВЛЕН",
+      "missing": "ОТСУТСТВУЕТ",
+      "outdated": "УСТАРЕЛ",
+      "checking": "ПРОВЕРКА"
+    },
+    "groups": {
+      "passiveRecon": "ПАССИВНАЯ РАЗВЕДКА",
+      "runtime": "RUNTIME",
+      "subdomainDiscovery": "ПОИСК СУБДОМЕНОВ",
+      "urlDiscovery": "ПОИСК URL",
+      "dnsNetwork": "DNS / СЕТЬ",
+      "webProbing": "WEB PROBING",
+      "urlProcessing": "ОБРАБОТКА URL",
+      "vulnScanning": "СКАН УЯЗВИМОСТЕЙ",
+      "xss": "XSS",
+      "cms": "CMS",
+      "secrets": "СЕКРЕТЫ",
+      "other": "ДРУГОЕ"
+    },
+    "errors": {
+      "pathUnavailable": "Путь инструментов недоступен: {{error}}",
+      "repairFailed": "Исправление не удалось: {{error}}",
+      "updateFailed": "Обновление {{tool}} не удалось: {{error}}",
+      "diagnosticFailed": "Диагностика не удалась: {{error}}",
+      "installFailed": "Установка не удалась: {{error}}",
+      "copyFailed": "Копирование не удалось: {{error}}",
+      "registryUnavailable": "Реестр инструментов недоступен",
+      "registryUnavailableWithError": "Реестр инструментов недоступен: {{error}}"
+    }
   },
   "errors": {
     "generic": "Произошла непредвиденная ошибка.",

@@ -4,15 +4,17 @@
   "description": "Permissões padrão BLACKHORN",
   "windows": ["main"],
   "permissions": [
-    "core:default",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "core:webview:allow-set-webview-background-color",
     "core:window:allow-set-background-color",
     "store:allow-load",
     "store:allow-get-store",
     "store:allow-get",
     "store:allow-set",
     "store:allow-save",
-    "updater:allow-check"
+    "updater:allow-check",
+    "updater:allow-download-and-install",
+    "process:allow-restart"
   ]
 }

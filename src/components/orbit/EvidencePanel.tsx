@@ -1,16 +1,11 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { formatTauriError, orbit, type Evidence } from '../../lib/tauri'
 
 const TYPE_ICONS: Record<string, string> = {
   'request_response': '⇄',
   'screenshot':       '⬡',
   'raw_output':       '≡',
-}
-
-const TYPE_LABELS: Record<string, string> = {
-  'request_response': 'REQUEST/RESPONSE',
-  'screenshot':       'SCREENSHOT',
-  'raw_output':       'RAW OUTPUT',
 }
 
 function formatBytes(n: number) {
@@ -23,46 +18,64 @@ function formatError(err: unknown) {
   return formatTauriError(err)
 }
 
+function entropyLabel(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return 'entropy n/a'
+  return `entropy ${value.toFixed(2)}`
+}
+
 interface Props {
   findingId: string
   evidenceCount: number
 }
 
 export function EvidencePanel({ findingId, evidenceCount }: Props) {
+  const { t } = useTranslation('findings')
   const [evidences, setEvidences] = useState<Evidence[]>([])
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    if (evidenceCount === 0) {
-      setEvidences([])
+  useEffect(() => {
+    let cancelled = false
+
+    async function load() {
+      if (evidenceCount === 0) {
+        setEvidences([])
+        setError(null)
+        return
+      }
+      setLoading(true)
       setError(null)
+      try {
+        const data = await orbit.getFindingEvidence(findingId)
+        if (!cancelled) setEvidences(data)
+      } catch (err) {
+        if (!cancelled) {
+          setEvidences([])
+          setError(t('evidenceStore.errors.load', { error: formatError(err) }))
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [findingId, evidenceCount, t])
+
+  async function handleExport() {
+    if (evidenceCount === 0) {
       return
     }
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await orbit.getFindingEvidence(findingId)
-      setEvidences(data)
-    } catch (err) {
-      setEvidences([])
-      setError(`Failed to load evidence: ${formatError(err)}`)
-    } finally {
-      setLoading(false)
-    }
-  }, [findingId, evidenceCount])
-
-  useEffect(() => { void load() }, [load])
-
-  const handleExport = async () => {
     setExporting(true)
     setError(null)
     try {
       await orbit.exportEvidence(findingId)
     } catch (err) {
-      setError(`Failed to export evidence: ${formatError(err)}`)
+      setError(t('evidenceStore.errors.export', { error: formatError(err) }))
     } finally {
       setExporting(false)
     }
@@ -71,10 +84,10 @@ export function EvidencePanel({ findingId, evidenceCount }: Props) {
   const handleCopyHash = async (hash: string) => {
     setError(null)
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
+      if (!navigator.clipboard?.writeText) throw new Error(t('evidenceStore.errors.clipboardUnavailable'))
       await navigator.clipboard.writeText(hash)
     } catch (err) {
-      setError(`Failed to copy hash: ${formatError(err)}`)
+      setError(t('evidenceStore.errors.copyHash', { error: formatError(err) }))
     }
   }
 
@@ -86,7 +99,7 @@ export function EvidencePanel({ findingId, evidenceCount }: Props) {
         <div style={{
           fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)',
           textTransform: 'uppercase',
-        }}>EVIDENCE STORE ({evidenceCount})</div>
+        }}>{t('evidenceStore.title', { count: evidenceCount })}</div>
         {evidences.length > 0 && (
           <button
             type="button"
@@ -99,12 +112,12 @@ export function EvidencePanel({ findingId, evidenceCount }: Props) {
               fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.08em',
               textTransform: 'uppercase',
             }}
-          >{exporting ? '…' : '↓ EXPORT ZIP'}</button>
+          >{exporting ? '…' : `↓ ${t('evidenceStore.exportZip')}`}</button>
         )}
       </div>
 
       {loading && (
-        <div style={{ fontSize: 8, color: 'var(--text-muted)', padding: '4px 0' }}>Loading…</div>
+        <div style={{ fontSize: 8, color: 'var(--text-muted)', padding: '4px 0' }}>{t('evidenceStore.loading')}</div>
       )}
 
       {error && (
@@ -147,11 +160,11 @@ export function EvidencePanel({ findingId, evidenceCount }: Props) {
                   <div style={{
                     fontSize: 8, color: 'var(--text-secondary)',
                     letterSpacing: '0.08em', textTransform: 'uppercase',
-                  }}>{TYPE_LABELS[ev.type] ?? ev.type}</div>
+                  }}>{t(`evidenceStore.types.${ev.type}`, { defaultValue: ev.type })}</div>
                   <div style={{
                     fontSize: 7, color: 'var(--text-muted)', fontFamily: 'var(--app-mono-font-family)',
                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>SHA256: {ev.hash_sha256.substring(0, 16)}… · {formatBytes(ev.size_bytes)}</div>
+                  }}>SHA256: {ev.hash_sha256.substring(0, 16)}… · {formatBytes(ev.size_bytes)} · {entropyLabel(ev.entropy)}</div>
                 </div>
                 <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>{isOpen ? '▲' : '▼'}</span>
               </button>
@@ -187,7 +200,7 @@ export function EvidencePanel({ findingId, evidenceCount }: Props) {
                       cursor: 'pointer', fontFamily: 'inherit',
                       fontSize: 6, color: 'var(--text-muted)', flexShrink: 0,
                     }}
-                  >COPY</button>
+                  >{t('evidenceStore.copy')}</button>
                 </div>
               )}
             </div>

@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
 
 interface AssetNode {
@@ -76,6 +78,7 @@ function layoutNodes(assets: AssetRadarProps['assets'], cx: number, cy: number) 
 }
 
 function RadarSweep({ cx, cy, r, active }: { cx: number; cy: number; r: number; active: boolean }) {
+  const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frameRef = useRef<number | null>(null)
@@ -83,7 +86,7 @@ function RadarSweep({ cx, cy, r, active }: { cx: number; cy: number; r: number; 
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !active || !visualEffectsEnabled) return
+    if (!canvas || !active || !visualEffectsEnabled || !documentVisible) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
@@ -119,7 +122,7 @@ function RadarSweep({ cx, cy, r, active }: { cx: number; cy: number; r: number; 
 
     frameRef.current = requestAnimationFrame(draw)
     return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current) }
-  }, [active, visualEffectsEnabled, cx, cy, r])
+  }, [active, visualEffectsEnabled, documentVisible, cx, cy, r])
 
   return (
     <canvas
@@ -137,20 +140,14 @@ function RadarSweep({ cx, cy, r, active }: { cx: number; cy: number; r: number; 
 }
 
 export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarProps) {
+  const { t } = useTranslation('scan')
+  const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const cx = size / 2
   const cy = size / 2
   const maxR = size / 2 - 20
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [typeFilter, setTypeFilter] = useState('all')
-  const [frame, setFrame] = useState(0)
-
-  // blink effect for findings
-  useEffect(() => {
-    if (!active || !visualEffectsEnabled) return
-    const t = setInterval(() => setFrame(f => f + 1), 800)
-    return () => clearInterval(t)
-  }, [active, visualEffectsEnabled])
 
   // Memoizados — recalcula só quando assets/findings mudam, não a cada blink
   const typeCounts = useMemo(() => {
@@ -166,6 +163,8 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
   const knownCount = Math.max(0, filteredAssets.length - newCount)
   const criticals = useMemo(() => findings.filter(f => f.severity.toLowerCase() === 'critical').length, [findings])
   const highs     = useMemo(() => findings.filter(f => f.severity.toLowerCase() === 'high').length, [findings])
+
+  const alertBlinkActive = active && visualEffectsEnabled && documentVisible
 
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
@@ -279,7 +278,7 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
                       fill="var(--accent-orange)"
                       fontFamily="var(--app-font-family)"
                     >
-                      NEW
+                      {t('progress.radar.new')}
                     </text>
                   )}
                 </g>
@@ -295,16 +294,28 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
 
         {/* finding alert blips */}
         {criticals > 0 && (
-          <circle cx={cx - 18} cy={cy - 18} r={frame % 2 === 0 ? 6 : 5}
-            fill="rgba(255,59,48,0.7)" opacity={frame % 2 === 0 ? 0.9 : 0.5}
-            style={{ transition: 'r 0.4s, opacity 0.4s' }}
-          />
+          <circle cx={cx - 18} cy={cy - 18} r={alertBlinkActive ? 5 : 6}
+            fill="rgba(255,59,48,0.7)" opacity={alertBlinkActive ? 0.5 : 0.85}
+          >
+            {alertBlinkActive && (
+              <>
+                <animate attributeName="r" values="5;6.5;5" dur="800ms" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.5;0.95;0.5" dur="800ms" repeatCount="indefinite" />
+              </>
+            )}
+          </circle>
         )}
         {highs > 0 && (
-          <circle cx={cx + 18} cy={cy - 18} r={frame % 2 === 0 ? 5 : 4}
-            fill="rgba(230,92,0,0.7)" opacity={frame % 2 === 0 ? 0.9 : 0.5}
-            style={{ transition: 'r 0.4s, opacity 0.4s' }}
-          />
+          <circle cx={cx + 18} cy={cy - 18} r={alertBlinkActive ? 4 : 5}
+            fill="rgba(230,92,0,0.7)" opacity={alertBlinkActive ? 0.5 : 0.85}
+          >
+            {alertBlinkActive && (
+              <>
+                <animate attributeName="r" values="4;5.5;4" dur="800ms" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.5;0.95;0.5" dur="800ms" repeatCount="indefinite" />
+              </>
+            )}
+          </circle>
         )}
       </svg>
 
@@ -321,7 +332,7 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
         <select
           value={typeFilter}
           onChange={(event) => setTypeFilter(event.currentTarget.value)}
-          title="Filter asset radar by type"
+          title={t('progress.radar.filterTitle')}
           style={{
             height: 24,
             maxWidth: 140,
@@ -334,7 +345,7 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
             letterSpacing: '0.08em',
           }}
         >
-          <option value="all">ALL TYPES</option>
+          <option value="all">{t('progress.radar.allTypes')}</option>
           {typeCounts.map(([type, count]) => (
             <option key={type} value={type}>{type.toUpperCase()} ({count})</option>
           ))}
@@ -343,7 +354,7 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
           <button
             type="button"
             onClick={() => setTypeFilter('all')}
-            title="Clear asset type filter"
+            title={t('progress.radar.clearTypeFilter')}
             style={{
               width: 24,
               height: 24,
@@ -382,20 +393,20 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
         display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end',
       }}>
         <div style={{ fontSize: 8, color: 'rgba(0,200,204,0.5)', letterSpacing: '0.15em' }}>
-          {nodes.length} NODES
+          {t('progress.radar.nodes', { count: nodes.length })}
         </div>
         <div style={{ fontSize: 7, color: 'var(--accent-orange)', letterSpacing: '0.08em' }}>
-          {newCount} NEW
+          {t('progress.radar.newCount', { count: newCount })}
         </div>
         <div style={{ fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
-          {knownCount} KNOWN
+          {t('progress.radar.knownCount', { count: knownCount })}
         </div>
         {criticals > 0 && (
           <div style={{
             fontSize: 7.5, color: 'var(--critical)', letterSpacing: '0.1em',
-            animation: 'pulse-orange 1s ease-in-out infinite',
+            animation: visualEffectsEnabled && documentVisible ? 'pulse-orange 1s ease-in-out infinite' : 'none',
           }}>
-            ⚑ {criticals} CRITICAL
+            ⚑ {t('progress.radar.criticalCount', { count: criticals })}
           </div>
         )}
       </div>

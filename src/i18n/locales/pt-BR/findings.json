@@ -8,6 +8,7 @@
     "noVulnerabilities": "Nenhuma vulnerabilidade encontrada neste scan.",
     "assetsPreserved": "O recon foi preservado como inventário. Achados aparecem aqui quando um módulo gera uma vulnerabilidade normalizada.",
     "noNormalizedFindings": "Os módulos executados não retornaram achados normalizados para este alvo.",
+    "noNormalizedAssets": "Nenhum asset normalizado ficou associado a este scan.",
     "noMatches": "Nenhuma correspondência",
     "noMatchesDesc": "Nenhuma vulnerabilidade corresponde aos filtros atuais."
   },
@@ -87,7 +88,11 @@
     "tags": "TAGS",
     "addTagPlaceholder": "Adicionar tag...",
     "reasonPlaceholder": "Motivo para {{status}}...",
+    "copyMarkdownTitle": "Copiar como Markdown",
     "copyMd": "MD",
+    "copied": "COPIADO",
+    "confirm": "CONFIRMAR",
+    "cancel": "CANCELAR",
     "progress": "PROGRESSO",
     "report": "RELATÓRIO"
   },
@@ -104,5 +109,28 @@
     "changeStatus": "Alterar status…",
     "apply": "APLICAR",
     "clear": "LIMPAR"
+  },
+  "evidenceStore": {
+    "title": "EVIDENCE STORE ({{count}})",
+    "exportZip": "EXPORTAR ZIP",
+    "loading": "Carregando…",
+    "copy": "COPIAR",
+    "types": {
+      "request_response": "REQUEST/RESPONSE",
+      "screenshot": "SCREENSHOT",
+      "raw_output": "RAW OUTPUT"
+    },
+    "errors": {
+      "load": "Falha ao carregar evidências: {{error}}",
+      "export": "Falha ao exportar evidências: {{error}}",
+      "copyHash": "Falha ao copiar hash: {{error}}",
+      "clipboardUnavailable": "API de clipboard indisponível"
+    }
+  },
+  "errors": {
+    "saveNotes": "Falha ao salvar notas: {{error}}",
+    "saveTags": "Falha ao salvar tags: {{error}}",
+    "copyMarkdown": "Falha ao copiar Markdown: {{error}}",
+    "updateStatus": "Falha ao atualizar status: {{error}}"
   }
 }

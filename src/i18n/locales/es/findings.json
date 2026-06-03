@@ -8,6 +8,7 @@
     "noVulnerabilities": "No se encontraron vulnerabilidades en este scan.",
     "assetsPreserved": "El reconocimiento fue preservado como inventario. Los hallazgos aparecen aquí cuando un módulo genera una vulnerabilidad normalizada.",
     "noNormalizedFindings": "Los módulos ejecutados no retornaron hallazgos normalizados para este objetivo.",
+    "noNormalizedAssets": "Ningún activo normalizado quedó asociado a este scan.",
     "noMatches": "Sin coincidencias",
     "noMatchesDesc": "Ninguna vulnerabilidad coincide con los filtros actuales."
   },
@@ -87,7 +88,11 @@
     "tags": "ETIQUETAS",
     "addTagPlaceholder": "Añadir etiqueta...",
     "reasonPlaceholder": "Motivo para {{status}}...",
+    "copyMarkdownTitle": "Copiar como Markdown",
     "copyMd": "MD",
+    "copied": "COPIADO",
+    "confirm": "CONFIRMAR",
+    "cancel": "CANCELAR",
     "progress": "PROGRESO",
     "report": "INFORME"
   },
@@ -104,5 +109,28 @@
     "changeStatus": "Cambiar estado…",
     "apply": "APLICAR",
     "clear": "LIMPIAR"
+  },
+  "evidenceStore": {
+    "title": "EVIDENCE STORE ({{count}})",
+    "exportZip": "EXPORTAR ZIP",
+    "loading": "Cargando…",
+    "copy": "COPIAR",
+    "types": {
+      "request_response": "REQUEST/RESPONSE",
+      "screenshot": "SCREENSHOT",
+      "raw_output": "RAW OUTPUT"
+    },
+    "errors": {
+      "load": "Error al cargar evidencia: {{error}}",
+      "export": "Error al exportar evidencia: {{error}}",
+      "copyHash": "Error al copiar hash: {{error}}",
+      "clipboardUnavailable": "API de portapapeles no disponible"
+    }
+  },
+  "errors": {
+    "saveNotes": "Error al guardar notas: {{error}}",
+    "saveTags": "Error al guardar etiquetas: {{error}}",
+    "copyMarkdown": "Error al copiar Markdown: {{error}}",
+    "updateStatus": "Error al actualizar estado: {{error}}"
   }
 }

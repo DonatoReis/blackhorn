@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,13 +14,26 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/orbit-security/orbit-core/internal/classifier"
 	"github.com/orbit-security/orbit-core/internal/db"
 	"github.com/orbit-security/orbit-core/internal/evidence"
+	"github.com/orbit-security/orbit-core/internal/modules"
 	"github.com/orbit-security/orbit-core/internal/planner"
+	"github.com/orbit-security/orbit-core/internal/privacy"
+	"github.com/orbit-security/orbit-core/internal/process"
 	"github.com/orbit-security/orbit-core/internal/reports"
+)
+
+const (
+	maxCrashLogTailBytes   int64 = 256 * 1024
+	defaultCollectionLimit       = 1000
+	maxCollectionLimit           = 5000
+	maxCollectionOffset          = 1_000_000
+	assetCSVBatchSize            = 1000
+	maxJSONBodyBytes       int64 = 1 * 1024 * 1024
 )
 
 // ─── Health ──────────────────────────────────────────────────────
@@ -51,12 +66,28 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 			"os":   runtime.GOOS,
 			"arch": runtime.GOARCH,
 		},
+		"memory":        runtimeMemoryStats(),
+		"planner_cache": s.plans.Snapshot(),
 	})
+}
+
+func runtimeMemoryStats() map[string]uint64 {
+	var mem runtime.MemStats
+	runtime.ReadMemStats(&mem)
+	return map[string]uint64{
+		"alloc_bytes":      mem.Alloc,
+		"sys_bytes":        mem.Sys,
+		"heap_alloc_bytes": mem.HeapAlloc,
+		"heap_inuse_bytes": mem.HeapInuse,
+		"heap_idle_bytes":  mem.HeapIdle,
+		"next_gc_bytes":    mem.NextGC,
+		"num_gc":           uint64(mem.NumGC),
+	}
 }
 
 func (s *Server) handleCrashLog(w http.ResponseWriter, r *http.Request) {
 	logPath := filepath.Join(s.cfg.DataDir, "crash.log")
-	content, err := os.ReadFile(logPath)
+	content, sizeBytes, err := readFileTail(logPath, maxCrashLogTailBytes)
 	if err != nil {
 		if os.IsNotExist(err) {
 			writeJSON(w, http.StatusOK, map[string]any{"entries": []string{}, "size_bytes": 0})
@@ -70,10 +101,38 @@ func (s *Server) handleCrashLog(w http.ResponseWriter, r *http.Request) {
 	if len(lines) > 200 {
 		lines = lines[len(lines)-200:]
 	}
+	for i := range lines {
+		lines[i] = process.SanitizePreview(lines[i])
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"entries":    lines,
-		"size_bytes": len(content),
+		"size_bytes": sizeBytes,
 	})
+}
+
+func readFileTail(path string, maxBytes int64) ([]byte, int64, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil {
+		return nil, 0, err
+	}
+	size := info.Size()
+	if maxBytes <= 0 || maxBytes > size {
+		maxBytes = size
+	}
+	if _, err := file.Seek(size-maxBytes, io.SeekStart); err != nil {
+		return nil, size, err
+	}
+	content, err := io.ReadAll(io.LimitReader(file, maxBytes))
+	if err != nil {
+		return nil, size, err
+	}
+	return content, size, nil
 }
 
 func (s *Server) handleUpdateManifest(w http.ResponseWriter, r *http.Request) {
@@ -111,9 +170,9 @@ func (s *Server) handleUpdateManifest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.Header().Set("X-Orbit-Update-Target", target)
-	w.Header().Set("X-Orbit-Update-Arch", arch)
-	w.Header().Set("X-Orbit-Current-Version", currentVersion)
+	w.Header().Set("X-Blackhorn-Update-Target", target)
+	w.Header().Set("X-Blackhorn-Update-Arch", arch)
+	w.Header().Set("X-Blackhorn-Current-Version", currentVersion)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(payload)
@@ -156,6 +215,37 @@ func boundedQueryInt(r *http.Request, key string, fallback, min, max int) int {
 	return value
 }
 
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
+	decoder := json.NewDecoder(r.Body)
+	decoder.UseNumber()
+	if err := decoder.Decode(dst); err != nil {
+		return err
+	}
+	var extra struct{}
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return errors.New("request body must contain a single JSON value")
+	}
+	return nil
+}
+
+func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
+	decoder := json.NewDecoder(r.Body)
+	decoder.UseNumber()
+	if err := decoder.Decode(dst); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return err
+	}
+	var extra struct{}
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return errors.New("request body must contain a single JSON value")
+	}
+	return nil
+}
+
 // ─── Projects ────────────────────────────────────────────────────
 
 func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +263,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		Client      *string `json:"client"`
 		Description *string `json:"description"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -208,7 +298,7 @@ func (s *Server) handleAnalyzeTarget(w http.ResponseWriter, r *http.Request) {
 		Profile           string  `json:"profile"`
 		AuthorizationNote *string `json:"authorization_note"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -257,14 +347,27 @@ func (s *Server) handleAnalyzeTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	plan := planner.Build(scan.ID, string(profile.Type), profile.NormalizedValue, scanProfile, s.reg)
+	plan, planCacheHit := s.plans.Get(scan.ID, string(profile.Type), profile.NormalizedValue, scanProfile)
+	if !planCacheHit {
+		plan = planner.Build(scan.ID, string(profile.Type), profile.NormalizedValue, scanProfile, s.reg)
+		s.plans.Store(plan)
+	}
+	planCacheStats := s.plans.Snapshot()
 
 	// Salva o plano no scan
 	s.cfg.DB.SetScanPlan(r.Context(), scan.ID, plan.ToJSON())
 
 	s.cfg.DB.AuditLog(r.Context(), "scan.analyzed", "scan", scan.ID, map[string]any{
-		"target":  body.RawInput,
-		"profile": scanProfile,
+		"target_hash":     privacy.Fingerprint("target", body.RawInput),
+		"target_type":     string(profile.Type),
+		"profile":         scanProfile,
+		"planner_version": plan.Trace.PlannerVersion,
+		"policy_version":  plan.Trace.PolicyVersion,
+		"plan_hash":       plan.Trace.PlanHash,
+		"confidence":      plan.Trace.Confidence,
+		"cache_key":       plan.Trace.CacheKey,
+		"cache_hit":       planCacheHit,
+		"cache_hit_rate":  planCacheStats.HitRate,
 	})
 
 	writeJSON(w, http.StatusOK, plan)
@@ -277,8 +380,10 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 		RateLimitPerSec int        `json:"rate_limit_per_sec"`
 		ModuleStages    [][]string `json:"module_stages"`
 	}
-	// Body é opcional — ignora erros de decode (ex: body vazio)
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	if err := decodeOptionalJSONBody(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	scan, err := s.cfg.DB.GetScan(r.Context(), scanID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "scan not found")
@@ -310,7 +415,10 @@ func (s *Server) handlePreviewScanModulePolicy(w http.ResponseWriter, r *http.Re
 		DisabledModules []string   `json:"disabled_modules"`
 		ModuleStages    [][]string `json:"module_stages"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	if err := decodeOptionalJSONBody(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	scan, err := s.cfg.DB.GetScan(r.Context(), scanID)
 	if err != nil {
@@ -363,7 +471,10 @@ func (s *Server) handleApproveScan(w http.ResponseWriter, r *http.Request) {
 		RateLimitPerSec int        `json:"rate_limit_per_sec"`
 		ModuleStages    [][]string `json:"module_stages"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	if err := decodeOptionalJSONBody(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	scan, err := s.cfg.DB.GetScan(r.Context(), scanID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "scan not found")
@@ -486,17 +597,58 @@ func (s *Server) startScanByID(w http.ResponseWriter, r *http.Request, scanID st
 
 func (s *Server) handleExportAssetsCSV(w http.ResponseWriter, r *http.Request) {
 	scanID := chi.URLParam(r, "id")
-	assets, err := s.cfg.DB.GetAssets(r.Context(), scanID)
+	firstPage, err := s.cfg.DB.GetAssetsPage(r.Context(), scanID, assetCSVBatchSize, 0)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	nameID := scanID
+	if len(nameID) > 8 {
+		nameID = nameID[:8]
+	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="assets-`+scanID[:8]+`.csv"`)
-	fmt.Fprintf(w, "type,value,criticality,in_scope,first_seen,last_seen\n")
-	for _, a := range assets {
-		fmt.Fprintf(w, "%s,%s,%.2f,%v,%s,%s\n",
-			a.Type, a.Value, a.Criticality, a.InScope, a.FirstSeen, a.LastSeen)
+	w.Header().Set("Content-Disposition", `attachment; filename="assets-`+nameID+`.csv"`)
+
+	writer := csv.NewWriter(w)
+	if err := writer.Write([]string{"type", "value", "criticality", "in_scope", "first_seen", "last_seen"}); err != nil {
+		return
+	}
+	writeAssetCSVPage := func(assets []db.Asset) error {
+		for _, a := range assets {
+			if err := writer.Write([]string{
+				a.Type,
+				a.Value,
+				fmt.Sprintf("%.2f", a.Criticality),
+				strconv.FormatBool(a.InScope),
+				a.FirstSeen.Format(time.RFC3339),
+				a.LastSeen.Format(time.RFC3339),
+			}); err != nil {
+				return err
+			}
+		}
+		writer.Flush()
+		return writer.Error()
+	}
+	if err := writeAssetCSVPage(firstPage); err != nil {
+		slog.Warn("failed to stream first assets CSV page", "scan_id", scanID, "error", err)
+		return
+	}
+	for offset := assetCSVBatchSize; len(firstPage) == assetCSVBatchSize; offset += assetCSVBatchSize {
+		assets, err := s.cfg.DB.GetAssetsPage(r.Context(), scanID, assetCSVBatchSize, offset)
+		if err != nil {
+			slog.Warn("failed to stream assets CSV page", "scan_id", scanID, "offset", offset, "error", err)
+			return
+		}
+		if len(assets) == 0 {
+			return
+		}
+		if err := writeAssetCSVPage(assets); err != nil {
+			slog.Warn("failed to stream assets CSV page", "scan_id", scanID, "offset", offset, "error", err)
+			return
+		}
+		if len(assets) < assetCSVBatchSize {
+			return
+		}
 	}
 }
 
@@ -535,7 +687,12 @@ func (s *Server) handleListScans(w http.ResponseWriter, r *http.Request) {
 	if pid != "" {
 		pidPtr = &pid
 	}
-	scans, err := s.cfg.DB.ListScans(r.Context(), pidPtr)
+	scans, err := s.cfg.DB.ListScansPage(
+		r.Context(),
+		pidPtr,
+		boundedQueryInt(r, "limit", 100, 1, 500),
+		boundedQueryInt(r, "offset", 0, 0, 1_000_000),
+	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -549,70 +706,48 @@ func (s *Server) handleCompareScans(w http.ResponseWriter, r *http.Request) {
 	scanID := chi.URLParam(r, "id")
 	otherID := chi.URLParam(r, "other_id")
 	ctx := r.Context()
+	limit := boundedQueryInt(r, "limit", 200, 1, 1000)
 
-	findingsA, err := s.cfg.DB.GetFindings(ctx, scanID)
+	findingsACount, err := s.cfg.DB.CountFindings(ctx, scanID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	findingsB, err := s.cfg.DB.GetFindings(ctx, otherID)
+	findingsBCount, err := s.cfg.DB.CountFindings(ctx, otherID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	assetsA, err := s.cfg.DB.GetAssets(ctx, scanID)
+	assetsACount, err := s.cfg.DB.CountAssets(ctx, scanID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	assetsB, err := s.cfg.DB.GetAssets(ctx, otherID)
+	assetsBCount, err := s.cfg.DB.CountAssets(ctx, otherID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	// Índice de títulos para findings
-	titlesA := make(map[string]bool, len(findingsA))
-	for _, f := range findingsA {
-		titlesA[f.Title+"|"+f.AssetValue] = true
+	newFindings, err := s.cfg.DB.FindingsAbsentFromScan(ctx, otherID, scanID, limit)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
-	titlesB := make(map[string]bool, len(findingsB))
-	for _, f := range findingsB {
-		titlesB[f.Title+"|"+f.AssetValue] = true
+	fixedFindings, err := s.cfg.DB.FindingsAbsentFromScan(ctx, scanID, otherID, limit)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
-
-	var newFindings, fixedFindings []any
-	for _, f := range findingsB {
-		if !titlesA[f.Title+"|"+f.AssetValue] {
-			newFindings = append(newFindings, f)
-		}
+	newAssets, err := s.cfg.DB.AssetsAbsentFromScan(ctx, otherID, scanID, limit)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
-	for _, f := range findingsA {
-		if !titlesB[f.Title+"|"+f.AssetValue] {
-			fixedFindings = append(fixedFindings, f)
-		}
-	}
-
-	// Assets comparados por value
-	valuesA := make(map[string]bool, len(assetsA))
-	for _, a := range assetsA {
-		valuesA[a.Value] = true
-	}
-	valuesB := make(map[string]bool, len(assetsB))
-	for _, a := range assetsB {
-		valuesB[a.Value] = true
-	}
-
-	var newAssets, removedAssets []any
-	for _, a := range assetsB {
-		if !valuesA[a.Value] {
-			newAssets = append(newAssets, a)
-		}
-	}
-	for _, a := range assetsA {
-		if !valuesB[a.Value] {
-			removedAssets = append(removedAssets, a)
-		}
+	removedAssets, err := s.cfg.DB.AssetsAbsentFromScan(ctx, scanID, otherID, limit)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -622,10 +757,10 @@ func (s *Server) handleCompareScans(w http.ResponseWriter, r *http.Request) {
 		"findings_fixed":   fixedFindings,
 		"assets_new":       newAssets,
 		"assets_removed":   removedAssets,
-		"findings_a_count": len(findingsA),
-		"findings_b_count": len(findingsB),
-		"assets_a_count":   len(assetsA),
-		"assets_b_count":   len(assetsB),
+		"findings_a_count": findingsACount,
+		"findings_b_count": findingsBCount,
+		"assets_a_count":   assetsACount,
+		"assets_b_count":   assetsBCount,
 	})
 }
 
@@ -633,8 +768,8 @@ func (s *Server) handleGetAssets(w http.ResponseWriter, r *http.Request) {
 	assets, err := s.cfg.DB.GetAssetsPage(
 		r.Context(),
 		chi.URLParam(r, "id"),
-		boundedQueryInt(r, "limit", 0, 0, 5000),
-		boundedQueryInt(r, "offset", 0, 0, 1_000_000),
+		boundedQueryInt(r, "limit", defaultCollectionLimit, 1, maxCollectionLimit),
+		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
 	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -644,7 +779,12 @@ func (s *Server) handleGetAssets(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetAssetRelations(w http.ResponseWriter, r *http.Request) {
-	rels, err := s.cfg.DB.GetAssetRelations(r.Context(), chi.URLParam(r, "id"))
+	rels, err := s.cfg.DB.GetAssetRelationsPage(
+		r.Context(),
+		chi.URLParam(r, "id"),
+		boundedQueryInt(r, "limit", defaultCollectionLimit, 1, maxCollectionLimit),
+		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
+	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -658,8 +798,8 @@ func (s *Server) handleGetFindings(w http.ResponseWriter, r *http.Request) {
 	findings, err := s.cfg.DB.GetFindingsPage(
 		r.Context(),
 		chi.URLParam(r, "id"),
-		boundedQueryInt(r, "limit", 0, 0, 5000),
-		boundedQueryInt(r, "offset", 0, 0, 1_000_000),
+		boundedQueryInt(r, "limit", defaultCollectionLimit, 1, maxCollectionLimit),
+		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
 	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -673,7 +813,7 @@ func (s *Server) handleUpdateFindingStatus(w http.ResponseWriter, r *http.Reques
 		Status string `json:"status"`
 		Reason string `json:"reason"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -693,7 +833,7 @@ func (s *Server) handleUpdateFindingNotes(w http.ResponseWriter, r *http.Request
 	var body struct {
 		Notes string `json:"notes"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -709,7 +849,7 @@ func (s *Server) handleUpdateFindingTags(w http.ResponseWriter, r *http.Request)
 	var body struct {
 		Tags []string `json:"tags"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -745,7 +885,7 @@ func (s *Server) handleExportFindingGitHub(w http.ResponseWriter, r *http.Reques
 	var body struct {
 		RepoURL string `json:"repo_url"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -755,7 +895,7 @@ func (s *Server) handleExportFindingGitHub(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	title := fmt.Sprintf("[SECURITY] %s — %s", strings.ToUpper(findings.Severity), findings.Title)
-	body2 := fmt.Sprintf("## Security Finding\n\n**Severity:** %s\n**Risk Score:** %.1f\n**Asset:** %s\n**Module:** %s\n\n### Description\n%s\n\n### Remediation\n%s\n\n---\n*Generated by ORBIT Security*",
+	body2 := fmt.Sprintf("## Security Finding\n\n**Severity:** %s\n**Risk Score:** %.1f\n**Asset:** %s\n**Module:** %s\n\n### Description\n%s\n\n### Remediation\n%s\n\n---\n*Generated by BLACKHORN Security*",
 		findings.Severity, findings.RiskScore, findings.AssetValue, findings.ModuleID, findings.Description,
 		func() string {
 			if findings.Remediation != nil {
@@ -774,7 +914,7 @@ func (s *Server) handleExportFindingJira(w http.ResponseWriter, r *http.Request)
 		JiraURL    string `json:"jira_url"`
 		ProjectKey string `json:"project_key"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -828,7 +968,7 @@ func (s *Server) handleRetryModule(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ModuleID string `json:"module_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -874,7 +1014,7 @@ func (s *Server) handleGenerateReport(w http.ResponseWriter, r *http.Request) {
 		FooterText   string `json:"footer_text"`
 		PrimaryColor string `json:"primary_color"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -901,7 +1041,12 @@ func (s *Server) handleGenerateReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetReportHistory(w http.ResponseWriter, r *http.Request) {
-	history, err := s.cfg.DB.GetReportHistory(r.Context(), chi.URLParam(r, "id"))
+	history, err := s.cfg.DB.GetReportHistoryPage(
+		r.Context(),
+		chi.URLParam(r, "id"),
+		boundedQueryInt(r, "limit", 50, 1, 200),
+		boundedQueryInt(r, "offset", 0, 0, 1_000_000),
+	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -936,7 +1081,7 @@ func (s *Server) handleDownloadTools(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ToolIDs []string `json:"tool_ids"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -979,12 +1124,196 @@ func (s *Server) handleGetModuleTimeouts(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, timeouts)
 }
 
+func (s *Server) handleGetModuleSettingsSchema(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, modules.ModuleSettingsSchemas())
+}
+
+func (s *Server) handleGetModuleSettings(w http.ResponseWriter, r *http.Request) {
+	settings, err := s.cfg.DB.GetAllModuleSettings(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	redacted := make(map[string]db.ModuleSettings, len(settings))
+	for moduleID, value := range settings {
+		copySettings := db.ModuleSettings{
+			Options: value.Options,
+			Secrets: map[string]string{},
+		}
+		for key, secret := range value.Secrets {
+			if strings.TrimSpace(secret) != "" {
+				copySettings.Secrets[key] = "configured"
+			}
+		}
+		redacted[moduleID] = copySettings
+	}
+	writeJSON(w, http.StatusOK, redacted)
+}
+
+func (s *Server) handleSetModuleSettings(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ModuleID     string            `json:"module_id"`
+		Options      map[string]any    `json:"options"`
+		Secrets      map[string]string `json:"secrets"`
+		ClearSecrets []string          `json:"clear_secrets"`
+	}
+	if err := decodeJSONBody(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	body.ModuleID = strings.TrimSpace(body.ModuleID)
+	if body.ModuleID == "" {
+		writeError(w, http.StatusBadRequest, "module_id is required")
+		return
+	}
+	if _, ok := s.reg.Get(body.ModuleID); !ok {
+		writeError(w, http.StatusBadRequest, "module_id is not registered")
+		return
+	}
+
+	options, secrets, err := sanitizeModuleSettings(r.Context(), s.cfg.DB, body.ModuleID, body.Options, body.Secrets, body.ClearSecrets)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.cfg.DB.SetModuleSettings(r.Context(), body.ModuleID, options, secrets); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func sanitizeModuleSettings(ctx context.Context, database *db.DB, moduleID string, rawOptions map[string]any, rawSecrets map[string]string, clearSecrets []string) (map[string]any, map[string]string, error) {
+	schema, ok := moduleSettingsSchemaByID(moduleID)
+	if !ok {
+		return map[string]any{}, map[string]string{}, nil
+	}
+	optionSchema := make(map[string]modules.ModuleOptionSchema, len(schema.Options))
+	for _, opt := range schema.Options {
+		optionSchema[opt.Key] = opt
+	}
+	secretSchema := make(map[string]modules.ModuleSecretSchema, len(schema.Secrets))
+	for _, secret := range schema.Secrets {
+		secretSchema[secret.Key] = secret
+	}
+
+	options := make(map[string]any, len(rawOptions))
+	for key, value := range rawOptions {
+		spec, ok := optionSchema[key]
+		if !ok {
+			return nil, nil, fmt.Errorf("unsupported option %q for %s", key, moduleID)
+		}
+		normalized, include, err := normalizeModuleOption(spec, value)
+		if err != nil {
+			return nil, nil, err
+		}
+		if include {
+			options[key] = normalized
+		}
+	}
+
+	current, err := database.GetAllModuleSettings(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	secrets := map[string]string{}
+	if existing, ok := current[moduleID]; ok {
+		for key, value := range existing.Secrets {
+			if _, allowed := secretSchema[key]; allowed && strings.TrimSpace(value) != "" {
+				secrets[key] = value
+			}
+		}
+	}
+	for _, key := range clearSecrets {
+		delete(secrets, strings.TrimSpace(key))
+	}
+	for key, value := range rawSecrets {
+		if _, ok := secretSchema[key]; !ok {
+			return nil, nil, fmt.Errorf("unsupported secret %q for %s", key, moduleID)
+		}
+		value = strings.TrimSpace(value)
+		if value != "" && value != "configured" {
+			secrets[key] = value
+		}
+	}
+	return options, secrets, nil
+}
+
+func moduleSettingsSchemaByID(moduleID string) (modules.ModuleSettingsSchema, bool) {
+	for _, schema := range modules.ModuleSettingsSchemas() {
+		if schema.ModuleID == moduleID {
+			return schema, true
+		}
+	}
+	return modules.ModuleSettingsSchema{}, false
+}
+
+func normalizeModuleOption(spec modules.ModuleOptionSchema, value any) (any, bool, error) {
+	if value == nil {
+		return nil, false, nil
+	}
+	switch spec.Type {
+	case "boolean":
+		v, ok := value.(bool)
+		if !ok {
+			return nil, false, fmt.Errorf("%s must be boolean", spec.Key)
+		}
+		return v, true, nil
+	case "integer":
+		n, ok := numericInt(value)
+		if !ok {
+			return nil, false, fmt.Errorf("%s must be integer", spec.Key)
+		}
+		if spec.Min > 0 && n < spec.Min {
+			n = spec.Min
+		}
+		if spec.Max > 0 && n > spec.Max {
+			n = spec.Max
+		}
+		return n, true, nil
+	case "string":
+		v, ok := value.(string)
+		if !ok {
+			return nil, false, fmt.Errorf("%s must be string", spec.Key)
+		}
+		return strings.TrimSpace(v), strings.TrimSpace(v) != "", nil
+	case "choice":
+		v, ok := value.(string)
+		if !ok {
+			return nil, false, fmt.Errorf("%s must be string", spec.Key)
+		}
+		v = strings.TrimSpace(v)
+		for _, choice := range spec.Choices {
+			if v == choice {
+				return v, true, nil
+			}
+		}
+		return nil, false, fmt.Errorf("%s must be one of: %s", spec.Key, strings.Join(spec.Choices, ", "))
+	default:
+		return nil, false, fmt.Errorf("unsupported option type %q", spec.Type)
+	}
+}
+
+func numericInt(value any) (int, bool) {
+	switch v := value.(type) {
+	case float64:
+		return int(v), true
+	case int:
+		return v, true
+	case json.Number:
+		n, err := v.Int64()
+		return int(n), err == nil
+	default:
+		return 0, false
+	}
+}
+
 func (s *Server) handleSetModuleTimeout(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ModuleID   string `json:"module_id"`
 		TimeoutSec int    `json:"timeout_sec"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -1003,7 +1332,7 @@ func (s *Server) handleReplaceModuleTimeouts(w http.ResponseWriter, r *http.Requ
 	var body struct {
 		Timeouts map[string]int `json:"timeouts"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}

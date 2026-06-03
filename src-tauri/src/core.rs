@@ -7,6 +7,8 @@ use tauri_plugin_shell::process::CommandChild;
 use tauri_plugin_shell::ShellExt;
 use tokio::time::{sleep, Duration};
 
+const MAX_SSE_BUFFER_BYTES: usize = 1024 * 1024;
+
 pub struct CoreState {
     pub core_url: String,
 }
@@ -80,10 +82,10 @@ pub async fn start_sidecar(app: AppHandle, core_url: String, core_process: CoreP
                     while let Some(event) = rx.recv().await {
                         match event {
                             tauri_plugin_shell::process::CommandEvent::Stdout(line) => {
-                                tracing::debug!("core: {}", String::from_utf8_lossy(&line));
+                                tracing::debug!(bytes = line.len(), "core stdout line");
                             }
                             tauri_plugin_shell::process::CommandEvent::Stderr(line) => {
-                                tracing::warn!("core err: {}", String::from_utf8_lossy(&line));
+                                tracing::warn!(bytes = line.len(), "core stderr line");
                             }
                             tauri_plugin_shell::process::CommandEvent::Error(e) => {
                                 tracing::error!("core error: {}", e);
@@ -129,10 +131,11 @@ async fn bridge_sse_events(app: AppHandle, core_url: String) {
                 while let Some(chunk) = stream.next().await {
                     match chunk {
                         Ok(bytes) => {
-                            buffer.push_str(&String::from_utf8_lossy(&bytes));
-                            while let Some(idx) = buffer.find("\n\n") {
-                                let frame = buffer[..idx].to_string();
-                                buffer = buffer[idx + 2..].to_string();
+                            if append_sse_chunk(&mut buffer, &bytes, MAX_SSE_BUFFER_BYTES) {
+                                tracing::warn!("dropped oversized orbit-core SSE buffer");
+                                continue;
+                            }
+                            while let Some(frame) = next_sse_frame(&mut buffer) {
                                 emit_sse_frame(&app, &frame);
                             }
                         }
@@ -153,6 +156,22 @@ async fn bridge_sse_events(app: AppHandle, core_url: String) {
 
         sleep(Duration::from_secs(2)).await;
     }
+}
+
+fn append_sse_chunk(buffer: &mut String, bytes: &[u8], max_bytes: usize) -> bool {
+    buffer.push_str(&String::from_utf8_lossy(bytes));
+    if buffer.len() <= max_bytes {
+        return false;
+    }
+    buffer.clear();
+    true
+}
+
+fn next_sse_frame(buffer: &mut String) -> Option<String> {
+    let idx = buffer.find("\n\n")?;
+    let frame = buffer[..idx].to_string();
+    buffer.replace_range(..idx + 2, "");
+    Some(frame)
 }
 
 fn emit_sse_frame(app: &AppHandle, frame: &str) {
@@ -222,5 +241,80 @@ async fn wait_for_core_ready(app: &AppHandle, core_url: &str) {
 }
 
 fn data_dir_path() -> String {
-    std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string()) + "/.orbit"
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+    app_data_dir_for_home(&home)
+}
+
+fn app_data_dir_for_home(home: &str) -> String {
+    let preferred = std::path::PathBuf::from(home).join(".blackhorn");
+    let legacy = std::path::PathBuf::from(home).join(".orbit");
+    if preferred.exists() || !legacy.exists() {
+        preferred
+    } else {
+        legacy
+    }
+    .to_string_lossy()
+    .into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn append_sse_chunk_keeps_buffer_under_limit() {
+        let mut buffer = String::from("event: scan\n");
+
+        let dropped = append_sse_chunk(&mut buffer, br#"data: {"ok":true}"#, 128);
+
+        assert!(!dropped);
+        assert!(buffer.contains(r#"{"ok":true}"#));
+    }
+
+    #[test]
+    fn append_sse_chunk_drops_oversized_buffer() {
+        let mut buffer = String::from("event: scan\n");
+
+        let dropped = append_sse_chunk(&mut buffer, b"xxxxxxxx", 12);
+
+        assert!(dropped);
+        assert!(buffer.is_empty());
+    }
+
+    #[test]
+    fn next_sse_frame_drains_one_frame_at_a_time() {
+        let mut buffer =
+            String::from("event: one\ndata: {}\n\nevent: two\ndata: {\"n\":2}\n\npartial");
+
+        let first = next_sse_frame(&mut buffer).expect("first frame");
+        let second = next_sse_frame(&mut buffer).expect("second frame");
+
+        assert!(first.contains("event: one"));
+        assert!(second.contains("event: two"));
+        assert_eq!(buffer, "partial");
+    }
+
+    #[test]
+    fn app_data_dir_prefers_blackhorn_for_new_installs() {
+        let home = std::env::temp_dir().join("blackhorn-data-dir-new");
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+
+        let got = app_data_dir_for_home(home.to_str().unwrap());
+
+        assert!(got.ends_with(".blackhorn"));
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn app_data_dir_keeps_legacy_orbit_when_only_legacy_exists() {
+        let home = std::env::temp_dir().join("blackhorn-data-dir-legacy");
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join(".orbit")).unwrap();
+
+        let got = app_data_dir_for_home(home.to_str().unwrap());
+
+        assert!(got.ends_with(".orbit"));
+        let _ = std::fs::remove_dir_all(home);
+    }
 }

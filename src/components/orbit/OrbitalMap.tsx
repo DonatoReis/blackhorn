@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
 
 interface OrbitalNode {
@@ -36,6 +38,7 @@ const ORBIT_CONFIG = [
   { radius: 168, maxNodes: 14, color: 'var(--accent-orange)',  lineOpacity: 0.15 },
   { radius: 210, maxNodes: 18, color: 'var(--medium)',         lineOpacity: 0.1 },
 ]
+const MAX_ORBITAL_NODES = ORBIT_CONFIG.reduce((total, orbit) => total + orbit.maxNodes, 0)
 const DEFAULT_ORBIT_CONFIG = ORBIT_CONFIG[0] ?? {
   radius: 72,
   maxNodes: 6,
@@ -65,10 +68,10 @@ function nodeRadius(type: OrbitalNode['type']): number {
   }
 }
 
-function fmtTime(value?: string): string {
+function fmtTime(value: string | undefined, locale: string | undefined): string {
   if (!value) return '--:--:--'
   const ms = Date.parse(value)
-  return Number.isFinite(ms) ? new Date(ms).toLocaleTimeString('pt-BR', { hour12: false }) : '--:--:--'
+  return Number.isFinite(ms) ? new Date(ms).toLocaleTimeString(locale, { hour12: false }) : '--:--:--'
 }
 
 function optionalNodeField<K extends keyof OrbitalNode>(
@@ -100,12 +103,16 @@ function assetToNode(asset: OrbitalMapProps['assets'][number], idx: number): Orb
 }
 
 export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapProps) {
+  const { t, i18n } = useTranslation('scan')
+  const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
+  const locale = i18n.language || undefined
   const cx = size / 2
   const cy = size / 2
   const [rotation, setRotation] = useState(0)
   const frameRef = useRef<number | null>(null)
   const startRef = useRef<number | null>(null)
+  const lastRotationUpdateRef = useRef(0)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [zoom, setZoom] = useState(1)
@@ -114,15 +121,18 @@ export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapPro
 
   // Rotação via rAF — pausa automaticamente quando aba/documento oculto
   useEffect(() => {
-    if (!active || !visualEffectsEnabled) return
+    if (!active || !visualEffectsEnabled || !documentVisible) return
     const animate = (ts: number) => {
       if (!startRef.current) startRef.current = ts
-      setRotation(((ts - startRef.current) / 60000) * 360)
+      if (ts - lastRotationUpdateRef.current >= 120) {
+        lastRotationUpdateRef.current = ts
+        setRotation(((ts - startRef.current) / 60000) * 360)
+      }
       frameRef.current = requestAnimationFrame(animate)
     }
     frameRef.current = requestAnimationFrame(animate)
     return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current) }
-  }, [active, visualEffectsEnabled])
+  }, [active, visualEffectsEnabled, documentVisible])
 
   // Distribuição de nodes memoizada — recalcula apenas quando assets muda
   const nodes = useMemo<OrbitalNode[]>(() => {
@@ -140,6 +150,7 @@ export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapPro
         node.orbit = orbitIdx
         bucket.push(node)
         result.push(node)
+        if (result.length >= MAX_ORBITAL_NODES) break
       }
     }
     for (let oi = 0; oi < orbitBuckets.length; oi++) {
@@ -355,7 +366,7 @@ export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapPro
             fontFamily="var(--app-font-family)"
             letterSpacing="0.15em"
           >
-            {nodes.length} ASSETS
+            {t('progress.orbital.assetsCount', { count: nodes.length })}
           </text>
         </g>
       </svg>
@@ -369,9 +380,9 @@ export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapPro
         alignItems: 'center',
       }}>
         {[
-          { label: '-', title: 'Zoom out', run: () => setZoom(value => Math.max(0.55, value - 0.15)) },
-          { label: '+', title: 'Zoom in', run: () => setZoom(value => Math.min(2.2, value + 0.15)) },
-          { label: '0', title: 'Reset view', run: resetViewport },
+          { label: '-', title: t('progress.orbital.zoomOut'), run: () => setZoom(value => Math.max(0.55, value - 0.15)) },
+          { label: '+', title: t('progress.orbital.zoomIn'), run: () => setZoom(value => Math.min(2.2, value + 0.15)) },
+          { label: '0', title: t('progress.orbital.resetView'), run: resetViewport },
         ].map(action => (
           <button
             key={action.title}
@@ -420,7 +431,7 @@ export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapPro
             </span>
             <button
               type="button"
-              aria-label="Close asset details"
+              aria-label={t('progress.orbital.closeDetails')}
               onClick={() => setSelectedId(null)}
               style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 10 }}
             >
@@ -438,20 +449,20 @@ export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapPro
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 10 }}>
             <div>
-              <div style={{ fontSize: 6.5, color: 'var(--text-muted)', letterSpacing: '0.12em' }}>CRIT</div>
+              <div style={{ fontSize: 6.5, color: 'var(--text-muted)', letterSpacing: '0.12em' }}>{t('progress.orbital.criticality')}</div>
               <div style={{ fontSize: 9, color: 'var(--text-secondary)' }}>{selectedNode.criticality ?? '-'}</div>
             </div>
             <div>
-              <div style={{ fontSize: 6.5, color: 'var(--text-muted)', letterSpacing: '0.12em' }}>SCOPE</div>
+              <div style={{ fontSize: 6.5, color: 'var(--text-muted)', letterSpacing: '0.12em' }}>{t('progress.orbital.scope')}</div>
               <div style={{ fontSize: 9, color: selectedNode.inScope === false ? 'var(--medium)' : 'var(--accent-teal)' }}>
-                {selectedNode.inScope === false ? 'OUT' : 'IN'}
+                {selectedNode.inScope === false ? t('progress.orbital.outOfScope') : t('progress.orbital.inScope')}
               </div>
             </div>
           </div>
           {(selectedNode.firstSeen || selectedNode.lastSeen) && (
             <div style={{ marginTop: 9, fontSize: 7, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              {selectedNode.firstSeen && <div>first {fmtTime(selectedNode.firstSeen)}</div>}
-              {selectedNode.lastSeen && <div>last {fmtTime(selectedNode.lastSeen)}</div>}
+              {selectedNode.firstSeen && <div>{t('progress.orbital.firstSeen', { time: fmtTime(selectedNode.firstSeen, locale) })}</div>}
+              {selectedNode.lastSeen && <div>{t('progress.orbital.lastSeen', { time: fmtTime(selectedNode.lastSeen, locale) })}</div>}
             </div>
           )}
         </div>

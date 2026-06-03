@@ -1,38 +1,39 @@
 import type { ToolInfo } from '@/lib/tauri'
+import { useTranslation } from 'react-i18next'
 
 export const STATUS_CONFIG = {
-  installed: { color: 'var(--accent-teal)',   label: 'INSTALLED', dot: 'var(--accent-teal)' },
-  missing:   { color: 'var(--critical)',       label: 'MISSING',   dot: 'var(--critical)' },
-  outdated:  { color: 'var(--medium)',         label: 'OUTDATED',  dot: 'var(--medium)' },
-  checking:  { color: 'var(--text-secondary)', label: 'CHECKING',  dot: 'var(--text-secondary)' },
+  installed: { color: 'var(--accent-teal)',   label: 'INSTALLED', labelKey: 'installed', dot: 'var(--accent-teal)' },
+  missing:   { color: 'var(--critical)',       label: 'MISSING',   labelKey: 'missing',   dot: 'var(--critical)' },
+  outdated:  { color: 'var(--medium)',         label: 'OUTDATED',  labelKey: 'outdated',  dot: 'var(--medium)' },
+  checking:  { color: 'var(--text-secondary)', label: 'CHECKING',  labelKey: 'checking',  dot: 'var(--text-secondary)' },
 }
 
 export const TOOL_GROUPS: Record<string, string> = {
-  whois: 'RECON PASSIVO',
-  dig: 'RECON PASSIVO',
-  openssl: 'RECON PASSIVO',
-  python3: 'RUNTIME',
-  simplerecon: 'SUBDOMAIN DISCOVERY',
-  subfinder: 'SUBDOMAIN DISCOVERY',
-  waybackurls: 'URL DISCOVERY',
-  paramspider: 'URL DISCOVERY',
-  dnsx: 'DNS / REDE',
-  naabu: 'DNS / REDE',
-  httpx: 'WEB PROBING',
-  whatweb: 'WEB PROBING',
-  uro: 'URL PROCESSING',
-  unfurl: 'URL PROCESSING',
-  nuclei: 'VULN SCANNING',
-  katana: 'VULN SCANNING',
-  testssl: 'VULN SCANNING',
-  'testssl.sh': 'VULN SCANNING',
-  corsy: 'VULN SCANNING',
-  arjun: 'VULN SCANNING',
-  kxss: 'XSS',
-  dalfox: 'XSS',
-  wpscan: 'CMS',
-  trufflehog: 'SECRETS',
-  gitleaks: 'SECRETS',
+  whois: 'passiveRecon',
+  dig: 'passiveRecon',
+  openssl: 'passiveRecon',
+  python3: 'runtime',
+  simplerecon: 'subdomainDiscovery',
+  subfinder: 'subdomainDiscovery',
+  waybackurls: 'urlDiscovery',
+  paramspider: 'urlDiscovery',
+  dnsx: 'dnsNetwork',
+  naabu: 'dnsNetwork',
+  httpx: 'webProbing',
+  whatweb: 'webProbing',
+  uro: 'urlProcessing',
+  unfurl: 'urlProcessing',
+  nuclei: 'vulnScanning',
+  katana: 'vulnScanning',
+  testssl: 'vulnScanning',
+  'testssl.sh': 'vulnScanning',
+  corsy: 'vulnScanning',
+  arjun: 'vulnScanning',
+  kxss: 'xss',
+  dalfox: 'xss',
+  wpscan: 'cms',
+  trufflehog: 'secrets',
+  gitleaks: 'secrets',
 }
 
 export function ProgressBar({ value }: { value: number }) {
@@ -50,11 +51,13 @@ export function ProgressBar({ value }: { value: number }) {
   )
 }
 
-export function InstallButton({ tool, progress, onInstall }: {
+export function InstallButton({ tool, progress, onInstall, disabled = false }: {
   tool: ToolInfo
   progress?: number
   onInstall: () => void
+  disabled?: boolean
 }) {
+  const { t } = useTranslation('common')
   if (tool.status === 'installed') return null
   const isInstalling = progress !== undefined
   const isUpdate = tool.status === 'outdated'
@@ -75,7 +78,7 @@ export function InstallButton({ tool, progress, onInstall }: {
           textAlign: 'right',
           animation: 'pulse-orange 1.5s ease-in-out infinite',
         }}>
-          {progress < 100 ? `${Math.round(progress)}%` : 'DONE'}
+          {progress < 100 ? `${Math.round(progress)}%` : t('tools.installDone')}
         </span>
       </div>
     )
@@ -85,23 +88,25 @@ export function InstallButton({ tool, progress, onInstall }: {
     <button
       type="button"
       onClick={onInstall}
+      disabled={disabled}
       className="tool-install-btn"
       style={{
         padding: '5px 14px',
         borderRadius: 100,
         background: bg,
         border: `1px solid ${border}`,
-        cursor: 'pointer',
+        cursor: disabled ? 'default' : 'pointer',
         fontFamily: 'inherit',
         fontSize: 8,
         letterSpacing: '0.12em',
-        color,
+        color: disabled ? 'var(--text-muted)' : color,
+        opacity: disabled ? 0.58 : 1,
         textTransform: 'uppercase',
         flexShrink: 0,
         transition: 'background 0.15s',
       }}
     >
-      {isUpdate ? 'UPDATE' : 'INSTALL'}
+      {isUpdate ? t('tools.update') : t('tools.install')}
     </button>
   )
 }

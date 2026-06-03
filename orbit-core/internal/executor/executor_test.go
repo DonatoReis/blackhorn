@@ -3,6 +3,7 @@ package executor
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/orbit-security/orbit-core/internal/db"
 	"github.com/orbit-security/orbit-core/internal/modules"
@@ -38,6 +39,36 @@ func TestDirectURLSeedsWebModules(t *testing.T) {
 	seedDirectTarget(ctx)
 	if got := buildStdin(&modules.KatanaModule{}, ctx); !reflect.DeepEqual(got, []string{"https://app.example.com"}) {
 		t.Fatalf("katana stdin after refresh seed = %#v", got)
+	}
+}
+
+func TestOutputPreviewEventLimiterThrottlesBurst(t *testing.T) {
+	limiter := outputPreviewEventLimiter{}
+	now := time.Unix(1_700_000_000, 0)
+	if !limiter.shouldEmit(now) {
+		t.Fatal("first output preview should emit")
+	}
+	for i := 0; i < maxSuppressedOutputPreviewEvents; i++ {
+		if limiter.shouldEmit(now.Add(10 * time.Millisecond)) {
+			t.Fatalf("preview %d emitted before interval/max suppression threshold", i)
+		}
+	}
+	if !limiter.shouldEmit(now.Add(20 * time.Millisecond)) {
+		t.Fatal("preview should emit after suppression threshold")
+	}
+}
+
+func TestOutputPreviewEventLimiterAllowsInterval(t *testing.T) {
+	limiter := outputPreviewEventLimiter{}
+	now := time.Unix(1_700_000_000, 0)
+	if !limiter.shouldEmit(now) {
+		t.Fatal("first output preview should emit")
+	}
+	if limiter.shouldEmit(now.Add(minOutputPreviewEventInterval / 2)) {
+		t.Fatal("preview emitted before interval elapsed")
+	}
+	if !limiter.shouldEmit(now.Add(minOutputPreviewEventInterval)) {
+		t.Fatal("preview should emit once interval elapses")
 	}
 }
 

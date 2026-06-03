@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { HexIcon } from '../components/orbit/HexIcon'
 import { InstallButton, STATUS_CONFIG, TOOL_GROUPS } from '../features/tools/toolUi'
 import { useTools } from '../hooks/useTools'
@@ -6,6 +7,7 @@ import { formatTauriError, orbit, type ToolDiagnosticResult } from '../lib/tauri
 import type { ToolInfo } from '../lib/tauri'
 
 export function Tools() {
+  const { t } = useTranslation('common')
   const { tools, downloading, errors, registryError, loading, refresh, downloadTools } = useTools()
   const [resolvedPath, setResolvedPath] = useState<string>('')
   const [expandedTool, setExpandedTool] = useState<string | null>(null)
@@ -13,9 +15,11 @@ export function Tools() {
   const [diagnostic, setDiagnostic] = useState<ToolDiagnosticResult | null>(null)
   const [diagLoading, setDiagLoading] = useState(false)
   const [updatingTool, setUpdatingTool] = useState<string | null>(null)
+  const [updatingAll, setUpdatingAll] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const mountedRef = useRef(true)
   const delayedActionTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
+  const updateAllIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const formatError = (err: unknown) => formatTauriError(err)
 
@@ -25,6 +29,10 @@ export function Tools() {
       mountedRef.current = false
       delayedActionTimersRef.current.forEach(clearTimeout)
       delayedActionTimersRef.current = []
+      if (updateAllIdleTimerRef.current) {
+        clearTimeout(updateAllIdleTimerRef.current)
+        updateAllIdleTimerRef.current = null
+      }
     }
   }, [])
 
@@ -44,20 +52,25 @@ export function Tools() {
     }).catch(err => {
       if (cancelled) return
       setResolvedPath('')
-      setActionError(prev => prev ?? `Tool path unavailable: ${formatError(err)}`)
+      setActionError(prev => prev ?? t('tools.errors.pathUnavailable', { error: formatError(err) }))
     })
     return () => {
       cancelled = true
     }
-  }, [tools])
+  }, [])
+
+  const anyInstalling = Object.keys(downloading).length > 0
+  const toolsBusy = anyInstalling || updatingAll || repairing || updatingTool !== null
+  const canShowRepairAction = !anyInstalling && !updatingAll && updatingTool === null
 
   const handleRepair = async () => {
+    if (toolsBusy) return
     setRepairing(true)
     setActionError(null)
     try {
       await orbit.repairTools()
     } catch (err) {
-      if (mountedRef.current) setActionError(`Repair failed: ${formatError(err)}`)
+      if (mountedRef.current) setActionError(t('tools.errors.repairFailed', { error: formatError(err) }))
     } finally {
       if (mountedRef.current) {
         scheduleDelayedAction(() => { setRepairing(false); void refresh() }, 1000)
@@ -66,15 +79,30 @@ export function Tools() {
   }
 
   const handleUpdateTool = async (toolId: string) => {
+    if (toolsBusy) return
     setUpdatingTool(toolId)
     setActionError(null)
     try {
       await orbit.updateTool(toolId)
     } catch (err) {
-      if (mountedRef.current) setActionError(`Update ${toolId} failed: ${formatError(err)}`)
+      if (mountedRef.current) setActionError(t('tools.errors.updateFailed', { tool: toolId, error: formatError(err) }))
     } finally {
       if (mountedRef.current) {
         scheduleDelayedAction(() => { setUpdatingTool(null); void refresh() }, 500)
+      }
+    }
+  }
+
+  const handleUpdateAll = async () => {
+    if (toolsBusy || loading || tools.length === 0) return
+    setUpdatingAll(true)
+    setActionError(null)
+    try {
+      await orbit.updateTools()
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(t('tools.errors.updateFailed', { tool: t('tools.title'), error: formatError(err) }))
+        setUpdatingAll(false)
       }
     }
   }
@@ -87,32 +115,55 @@ export function Tools() {
       if (!mountedRef.current) return
       setDiagnostic(result)
     } catch (err) {
-      if (mountedRef.current) setActionError(`Diagnostic failed: ${formatError(err)}`)
+      if (mountedRef.current) setActionError(t('tools.errors.diagnosticFailed', { error: formatError(err) }))
     } finally {
       if (mountedRef.current) setDiagLoading(false)
     }
   }
 
   const handleDownloadTools = async (toolIds: string[]) => {
+    if (toolsBusy) return
     setActionError(null)
     try {
       await downloadTools(toolIds)
     } catch (err) {
-      if (mountedRef.current) setActionError(`Install failed: ${formatError(err)}`)
+      if (mountedRef.current) setActionError(t('tools.errors.installFailed', { error: formatError(err) }))
     }
   }
 
   const handleCopyText = async (text: string) => {
     setActionError(null)
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
+      if (!navigator.clipboard?.writeText) throw new Error(t('errors.clipboard'))
       await navigator.clipboard.writeText(text)
     } catch (err) {
-      if (mountedRef.current) setActionError(`Copy failed: ${formatError(err)}`)
+      if (mountedRef.current) setActionError(t('tools.errors.copyFailed', { error: formatError(err) }))
     }
   }
 
-  const anyInstalling = Object.keys(downloading).length > 0
+  useEffect(() => {
+    if (!updatingAll) return
+    if (updateAllIdleTimerRef.current) {
+      clearTimeout(updateAllIdleTimerRef.current)
+      updateAllIdleTimerRef.current = null
+    }
+    if (anyInstalling) return
+
+    updateAllIdleTimerRef.current = setTimeout(() => {
+      updateAllIdleTimerRef.current = null
+      if (!mountedRef.current) return
+      setUpdatingAll(false)
+      void refresh()
+    }, 1800)
+
+    return () => {
+      if (updateAllIdleTimerRef.current) {
+        clearTimeout(updateAllIdleTimerRef.current)
+        updateAllIdleTimerRef.current = null
+      }
+    }
+  }, [anyInstalling, refresh, updatingAll])
+
   const toolStats = useMemo(() => {
     const grouped: Record<string, ToolInfo[]> = {}
     let installed = 0
@@ -124,7 +175,7 @@ export function Tools() {
       else pendingToolIds.push(tool.id)
       if (tool.status === 'outdated') outdated += 1
 
-      const group = TOOL_GROUPS[tool.id] ?? 'OUTROS'
+      const group = TOOL_GROUPS[tool.id] ?? 'other'
       grouped[group] = grouped[group] ?? []
       grouped[group].push(tool)
     }
@@ -140,17 +191,17 @@ export function Tools() {
   }, [tools])
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', background: 'var(--app-bg-base, var(--bg-base))', padding: '24px 32px' }}>
+    <div className="app-screen-surface" style={{ flex: 1, overflowY: 'auto', padding: '24px 32px' }}>
       <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>
 
         {/* ── Header ── */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <div>
             <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-primary)', letterSpacing: '0.05em' }}>
-              Tool Registry
+              {t('tools.title')}
             </div>
             <div style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 3, letterSpacing: '0.1em' }}>
-              {toolStats.installed}/{tools.length} INSTALLED
+              {t('tools.installedCount', { installed: toolStats.installed, total: tools.length })}
             </div>
           </div>
 
@@ -168,7 +219,7 @@ export function Tools() {
           </span>
 
           <div style={{ display: 'flex', gap: 6 }}>
-            {toolStats.pendingToolIds.length > 0 && !anyInstalling && (
+            {toolStats.pendingToolIds.length > 0 && !toolsBusy && (
               <button type="button" className="tool-install-btn"
                 onClick={() => handleDownloadTools(toolStats.pendingToolIds)}
                 style={{
@@ -178,9 +229,9 @@ export function Tools() {
                   cursor: 'pointer', fontFamily: 'inherit',
                   fontSize: 8, letterSpacing: '0.12em',
                   color: 'var(--accent-teal)', textTransform: 'uppercase',
-                }}>INSTALL ALL</button>
+                }}>{t('tools.installAll')}</button>
             )}
-            {(toolStats.outdated > 0 || toolStats.pendingToolIds.length > 0) && !anyInstalling && (
+            {(toolStats.outdated > 0 || toolStats.pendingToolIds.length > 0) && canShowRepairAction && (
               <button type="button" onClick={handleRepair} disabled={repairing}
                 style={{
                   padding: '5px 12px', borderRadius: 100,
@@ -189,7 +240,7 @@ export function Tools() {
                   cursor: repairing ? 'default' : 'pointer', fontFamily: 'inherit',
                   fontSize: 8, letterSpacing: '0.12em',
                   color: 'var(--medium)', textTransform: 'uppercase',
-                }}>{repairing ? 'REPAIRING…' : 'REPAIR'}</button>
+                }}>{repairing ? t('tools.repairing') : t('tools.repair')}</button>
             )}
             <button type="button" onClick={handleDiagnostic} disabled={diagLoading}
               style={{
@@ -199,16 +250,16 @@ export function Tools() {
                 cursor: diagLoading ? 'default' : 'pointer', fontFamily: 'inherit',
                 fontSize: 8, letterSpacing: '0.1em',
                 color: 'var(--text-muted)', textTransform: 'uppercase',
-              }}>{diagLoading ? '…' : '⚙ DIAGNOSTIC'}</button>
-            <button type="button" onClick={() => refresh()}
+              }}>{diagLoading ? '…' : `⚙ ${t('tools.diagnostic')}`}</button>
+            <button type="button" onClick={handleUpdateAll} disabled={toolsBusy || loading || tools.length === 0}
               style={{
                 padding: '5px 10px', borderRadius: 100,
                 background: 'transparent',
                 border: '1px solid var(--border)',
-                cursor: 'pointer', fontFamily: 'inherit',
+                cursor: toolsBusy || loading || tools.length === 0 ? 'default' : 'pointer', fontFamily: 'inherit',
                 fontSize: 8, letterSpacing: '0.1em',
-                color: 'var(--text-muted)', textTransform: 'uppercase',
-              }}>↺ REFRESH</button>
+                color: updatingAll ? 'var(--accent-teal)' : 'var(--text-muted)', textTransform: 'uppercase',
+              }}>{updatingAll ? '…' : '↺'} {t('tools.update')}</button>
           </div>
         </div>
 
@@ -226,7 +277,7 @@ export function Tools() {
             alignItems: 'center',
             gap: 8,
           }}>
-            <span style={{ flex: 1 }}>⚑ {actionError ?? `Tool registry unavailable: ${registryError}`}</span>
+            <span style={{ flex: 1 }}>⚑ {actionError ?? t('tools.errors.registryUnavailableWithError', { error: registryError })}</span>
             <button
               type="button"
               onClick={() => {
@@ -260,7 +311,11 @@ export function Tools() {
             textTransform: 'uppercase',
             textAlign: 'center',
           }}>
-            {loading ? 'Checking tool registry...' : registryError ? `Tool registry unavailable: ${registryError}` : 'Tool registry unavailable'}
+            {loading
+              ? t('tools.checkingRegistry')
+              : registryError
+                ? t('tools.errors.registryUnavailableWithError', { error: registryError })
+                : t('tools.errors.registryUnavailable')}
             {!loading && (
               <button
                 type="button"
@@ -281,7 +336,7 @@ export function Tools() {
                   textTransform: 'uppercase',
                 }}
               >
-                Retry
+                {t('tools.retry')}
               </button>
             )}
           </div>
@@ -292,7 +347,7 @@ export function Tools() {
             <div style={{
               fontSize: 8, letterSpacing: '0.22em', color: 'var(--text-muted)',
               textTransform: 'uppercase', marginBottom: 6, paddingLeft: 2,
-            }}>{group}</div>
+            }}>{t(`tools.groups.${group}`)}</div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {groupTools.map(tool => {
@@ -352,7 +407,7 @@ export function Tools() {
                               fontSize: 8, letterSpacing: '0.15em',
                               color: 'var(--accent-orange)', textTransform: 'uppercase',
                               animation: 'pulse-orange 1s ease-in-out infinite',
-                            }}>INSTALLING…</span>
+                            }}>{t('tools.installing')}</span>
                           )}
                         </div>
                         <div style={{
@@ -379,50 +434,51 @@ export function Tools() {
                           <span style={{
                             fontSize: 8, letterSpacing: '0.1em',
                             color: sc.color, textTransform: 'uppercase', fontWeight: 500,
-                          }}>{sc.label}</span>
+                          }}>{t(`tools.status.${sc.labelKey}`)}</span>
                         </div>
                       )}
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         {tool.install_hint && isMissing && !isInstalling && (
                           <button type="button"
-                            title={`Copy install command:\n${tool.install_hint}`}
+                            title={t('tools.copyInstallCommand', { command: tool.install_hint })}
                             onClick={() => handleCopyText(tool.install_hint!)}
                             style={{
                               padding: '3px 7px', borderRadius: 4,
                               border: '1px solid var(--border)', background: 'transparent',
                               cursor: 'pointer', fontFamily: 'inherit',
                               fontSize: 7, color: 'var(--text-muted)',
-                            }}>COPY CMD</button>
+                            }}>{t('tools.copyCmd')}</button>
                         )}
                         {tool.docs_url && (
                           <button type="button"
-                            title={`Open docs: ${tool.docs_url}`}
+                            title={t('tools.openDocs', { url: tool.docs_url })}
                             onClick={() => window.open(tool.docs_url, '_blank')}
                             style={{
                               padding: '3px 7px', borderRadius: 4,
                               border: '1px solid var(--border)', background: 'transparent',
                               cursor: 'pointer', fontFamily: 'inherit',
                               fontSize: 7, color: 'var(--text-muted)',
-                            }}>DOCS</button>
+                            }}>{t('tools.docs')}</button>
                         )}
                         {/* Update individual para ferramentas instaladas/outdated */}
                         {tool.status === 'installed' && !isInstalling && (
                           <button type="button"
-                            title="Update to latest"
-                            disabled={updatingTool === tool.id}
+                            title={t('tools.updateLatest')}
+                            disabled={updatingTool === tool.id || toolsBusy}
                             onClick={() => handleUpdateTool(tool.id)}
                             style={{
                               padding: '3px 7px', borderRadius: 4,
                               border: '1px solid var(--border)', background: 'transparent',
-                              cursor: updatingTool === tool.id ? 'default' : 'pointer', fontFamily: 'inherit',
+                              cursor: updatingTool === tool.id || toolsBusy ? 'default' : 'pointer', fontFamily: 'inherit',
                               fontSize: 7, color: updatingTool === tool.id ? 'var(--accent-teal)' : 'var(--text-muted)',
-                            }}>{updatingTool === tool.id ? '…' : '↑ UPDATE'}</button>
+                            }}>{updatingTool === tool.id ? '…' : `↑ ${t('tools.update')}`}</button>
                         )}
                         <InstallButton
                           tool={tool}
                           {...(progress === undefined ? {} : { progress })}
                           onInstall={() => handleDownloadTools([tool.id])}
+                          disabled={toolsBusy}
                         />
                       </div>
                     </div>
@@ -453,7 +509,7 @@ export function Tools() {
             display: 'flex', flexDirection: 'column', gap: 10,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 9, letterSpacing: '0.14em', color: 'var(--text-primary)', textTransform: 'uppercase', fontWeight: 500 }}>DIAGNOSTIC RESULT</span>
+              <span style={{ fontSize: 9, letterSpacing: '0.14em', color: 'var(--text-primary)', textTransform: 'uppercase', fontWeight: 500 }}>{t('tools.diagnosticResult')}</span>
               <button type="button" onClick={() => setDiagnostic(null)}
                 style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 12 }}>×</button>
             </div>
@@ -465,20 +521,23 @@ export function Tools() {
                 border: `1px solid ${diagnostic.tools_dir_ok ? 'rgba(0,200,204,0.2)' : 'rgba(255,59,48,0.2)'}`,
                 fontSize: 8, color: diagnostic.tools_dir_ok ? 'var(--accent-teal)' : 'var(--critical)',
               }}>
-                {diagnostic.tools_dir_ok ? '✓ TOOLS DIR OK' : '⚑ TOOLS DIR NOT WRITABLE'}
+                {diagnostic.tools_dir_ok ? t('tools.toolsDirOk') : t('tools.toolsDirNotWritable')}
               </div>
               <div style={{
                 padding: '6px 10px', borderRadius: 4,
                 background: 'var(--app-bg-elevated, var(--bg-elevated))', border: '1px solid var(--border)',
                 fontSize: 8, color: 'var(--text-secondary)',
               }}>
-                {diagnostic.system_tools.filter(t => t.managed).length}/{diagnostic.system_tools.length} MANAGED
+                {t('tools.managedCount', {
+                  managed: diagnostic.system_tools.filter(tool => tool.managed).length,
+                  total: diagnostic.system_tools.length,
+                })}
               </div>
             </div>
 
             {diagnostic.perm_issues.length > 0 && (
               <div>
-                <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--critical)', textTransform: 'uppercase', marginBottom: 4 }}>PERMISSION ISSUES</div>
+                <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--critical)', textTransform: 'uppercase', marginBottom: 4 }}>{t('tools.permissionIssues')}</div>
                 {diagnostic.perm_issues.map((issue, i) => (
                   <div key={i} style={{ fontSize: 8, color: 'var(--critical)', padding: '2px 0' }}>⚑ {issue}</div>
                 ))}
@@ -487,7 +546,7 @@ export function Tools() {
 
             {diagnostic.system_tools.filter(t => !t.managed).length > 0 && (
               <div>
-                <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>EXTERNAL (not managed by ORBIT)</div>
+                <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('tools.externalTools')}</div>
                 {diagnostic.system_tools.filter(t => !t.managed).map(t => (
                   <div key={t.name} style={{ fontSize: 8, color: 'var(--text-secondary)', padding: '2px 0', fontFamily: 'var(--app-mono-font-family)' }}>
                     <span style={{ color: 'var(--accent-orange)' }}>{t.name}</span> → {t.path}
@@ -497,7 +556,7 @@ export function Tools() {
             )}
 
             <div>
-              <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>TOOLS DIR</div>
+              <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('tools.toolsDir')}</div>
               <code style={{ fontSize: 8, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>{diagnostic.tools_dir}</code>
             </div>
           </div>
@@ -512,12 +571,12 @@ export function Tools() {
           color: 'var(--text-muted)', lineHeight: 1.7,
         }}>
           <span style={{ color: 'var(--accent-teal)' }}>◈ </span>
-          binários e shims → <code style={{ color: 'var(--text-secondary)' }}>~/.orbit/tools/</code> ·
-          pacotes Python → <code style={{ color: 'var(--text-secondary)' }}>~/.orbit/tools/python/</code> ·
-          Homebrew usado quando a ferramenta oficial publica fórmula.
+          {t('tools.noteBinaries')} <code style={{ color: 'var(--text-secondary)' }}>~/.blackhorn/tools/</code> ·
+          {t('tools.notePython')} <code style={{ color: 'var(--text-secondary)' }}>~/.blackhorn/tools/python/</code> ·
+          {t('tools.noteHomebrew')}
           {resolvedPath && (
             <div style={{ marginTop: 6 }}>
-              <span style={{ color: 'var(--accent-teal)' }}>◈ PATH do core: </span>
+              <span style={{ color: 'var(--accent-teal)' }}>◈ {t('tools.corePath')}: </span>
               <code style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', fontSize: 8 }}>{resolvedPath}</code>
             </div>
           )}

@@ -95,3 +95,5 @@ func (m *UnfurlModule) ParseLine(line string) (*Output, error) {
 }
 
 func (m *UnfurlModule) OnComplete(_ *ScanContext, _ []Output) []Output { return nil }
+
+func (m *UnfurlModule) RetainOutputHistory() bool { return false }

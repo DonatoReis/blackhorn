@@ -1,5 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useDocumentVisible } from '../../hooks/useDocumentVisible'
+import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
 
 interface MatrixEvent {
   module_id: string
@@ -31,9 +33,13 @@ interface DataMatrixFeedProps {
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*'
 const COLS = 18
 const MAX_ROWS = 1500
+const MAX_SEEN_EVENTS = MAX_ROWS * 2
+const MAX_QUEUE_ROWS = MAX_ROWS
 const ANIMATED_ROWS = 36
 const ROW_HEIGHT = 19
 const ROW_OVERSCAN = 10
+const DRAIN_BATCH_ACTIVE = 3
+const DRAIN_BATCH_IDLE = 8
 
 function randomChar() {
   return CHARS[Math.floor(Math.random() * CHARS.length)] ?? 'X'
@@ -141,6 +147,23 @@ function makeMatrixRow(event: MatrixEvent): MatrixRow {
   }
 }
 
+function pruneSeenEvents(seen: Set<string>) {
+  while (seen.size > MAX_SEEN_EVENTS) {
+    const oldest = seen.values().next().value
+    if (!oldest) break
+    seen.delete(oldest)
+  }
+}
+
+function appendBoundedQueue(queue: MatrixRow[], incoming: MatrixRow[]) {
+  if (incoming.length === 0) return queue
+  queue.push(...incoming)
+  if (queue.length > MAX_QUEUE_ROWS) {
+    queue.splice(0, queue.length - MAX_QUEUE_ROWS)
+  }
+  return queue
+}
+
 const CELL_COLORS: Record<DataCell['type'], string> = {
   normal:  'rgba(0,200,204,0.48)',
   alert:   'var(--critical)',
@@ -180,7 +203,7 @@ const MatrixLine = React.memo(function MatrixLine({ row, active, paused, animate
 
   return (
     <div
-      className="animate-fade-in-up"
+      className={animate ? "animate-fade-in-up" : undefined}
       style={{
         padding: '2.5px 16px',
         display: 'grid',
@@ -263,7 +286,9 @@ const MatrixLine = React.memo(function MatrixLine({ row, active, paused, animate
 })
 
 export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
+  const { t } = useTranslation('scan')
   const documentVisible = useDocumentVisible()
+  const visualEffectsEnabled = useVisualEffectsEnabled()
   const [rows, setRows] = useState<MatrixRow[]>([])
   const [follow, setFollow] = useState(true)
   const [paused, setPaused] = useState(false)
@@ -275,7 +300,7 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const seenEvents = useRef<Set<string>>(new Set())
   const queueRef = useRef<MatrixRow[]>([])
-  const drainTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const drainTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollFrameRef = useRef<number | null>(null)
   const pausedRef = useRef(false)
   const autoScrollRef = useRef(false)
@@ -285,32 +310,40 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
     pausedRef.current = paused
   }, [paused])
 
+  const matrixAnimating = active && !paused && follow && documentVisible && visualEffectsEnabled && rows.length > 0
+
   useEffect(() => {
-    if (!active || paused || !documentVisible) return
+    if (!matrixAnimating) return
     const id = setInterval(() => {
       setCipherTick(t => (t + 1) % 10_000)
-    }, 170)
+    }, 260)
     return () => clearInterval(id)
-  }, [active, paused, documentVisible])
+  }, [matrixAnimating])
 
   const clearDrainTimer = useCallback(() => {
     if (!drainTimer.current) return
-    clearInterval(drainTimer.current)
+    clearTimeout(drainTimer.current)
     drainTimer.current = null
   }, [])
 
   const startDrainTimer = useCallback(() => {
     if (drainTimer.current != null || !documentVisible) return
-    drainTimer.current = setInterval(() => {
-      if (pausedRef.current) return
-      const next = queueRef.current.shift()
-      if (!next) {
-        clearDrainTimer()
+    const scheduleNext = () => {
+      drainTimer.current = setTimeout(drainQueue, active ? 145 : 260)
+    }
+    const drainQueue = () => {
+      drainTimer.current = null
+      if (!documentVisible || pausedRef.current) return
+      if (queueRef.current.length === 0) {
         return
       }
-      setRows(prev => [...prev, next].slice(-MAX_ROWS))
-    }, active ? 145 : 70)
-  }, [active, clearDrainTimer, documentVisible])
+      const batchSize = active ? DRAIN_BATCH_ACTIVE : DRAIN_BATCH_IDLE
+      const nextRows = queueRef.current.splice(0, batchSize)
+      setRows(prev => [...prev, ...nextRows].slice(-MAX_ROWS))
+      if (queueRef.current.length > 0) scheduleNext()
+    }
+    scheduleNext()
+  }, [active, documentVisible])
 
   const standbyRows = useMemo<MatrixRow[]>(() => (
     Array.from({ length: 10 }).map((_, i) => ({
@@ -322,13 +355,14 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
         type: 'dim' as const,
       })),
       timestamp: '--:--:--',
-      module: 'STANDBY',
-      preview: 'Waiting for discovery events',
+      module: t('progress.matrix.standby'),
+      preview: t('progress.matrix.waitingEvents'),
     }))
-  ), [])
+  ), [t])
 
   useEffect(() => {
-    const incoming = events
+    const boundedEvents = events.length > MAX_SEEN_EVENTS ? events.slice(-MAX_SEEN_EVENTS) : events
+    const incoming = boundedEvents
       .slice()
       .sort((a, b) => a.ts - b.ts)
       .map(makeMatrixRow)
@@ -339,7 +373,8 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
       })
 
     if (incoming.length === 0) return
-    queueRef.current.push(...incoming)
+    pruneSeenEvents(seenEvents.current)
+    appendBoundedQueue(queueRef.current, incoming)
     startDrainTimer()
   }, [events, startDrainTimer])
 
@@ -367,7 +402,8 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
 
   useEffect(() => {
     if (!follow) return
-    window.requestAnimationFrame(scrollToBottom)
+    const frame = window.requestAnimationFrame(scrollToBottom)
+    return () => window.cancelAnimationFrame(frame)
   }, [follow, rows.length, scrollToBottom])
 
   const handleMatrixScroll = useCallback(() => {
@@ -440,9 +476,9 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `orbit-data-matrix-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+    link.download = `blackhorn-data-matrix-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
     link.click()
-    URL.revokeObjectURL(url)
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
   return (
@@ -460,17 +496,17 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
           background: active ? 'var(--accent-teal)' : '#333',
           boxShadow: active ? '0 0 6px var(--accent-teal)' : 'none',
           transition: 'all 0.3s',
-          animation: active ? 'pulse-dot 2s ease-in-out infinite' : 'none',
+          animation: active && visualEffectsEnabled ? 'pulse-dot 2s ease-in-out infinite' : 'none',
         }} />
         <span style={{
           fontSize: 8, letterSpacing: '0.25em',
           color: 'var(--accent-teal)', textTransform: 'uppercase',
-        }}>DATA MATRIX</span>
+        }}>{t('progress.matrix.title')}</span>
         <div style={{ flex: 1 }} />
         <input
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}
-          placeholder="SEARCH"
+          placeholder={t('progress.matrix.search')}
           spellCheck={false}
           style={{
             width: 92,
@@ -500,7 +536,7 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
             fontSize: 7,
           }}
         >
-          <option value="all">ALL MOD</option>
+          <option value="all">{t('progress.matrix.allModules')}</option>
           {modules.map(module => (
             <option key={module} value={module}>{module}</option>
           ))}
@@ -519,10 +555,10 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
             fontSize: 7,
           }}
         >
-          <option value="all">ALL</option>
-          <option value="normal">NORMAL</option>
-          <option value="finding">FINDING</option>
-          <option value="alert">ALERT</option>
+          <option value="all">{t('progress.matrix.allKinds')}</option>
+          <option value="normal">{t('progress.matrix.normal')}</option>
+          <option value="finding">{t('progress.matrix.finding')}</option>
+          <option value="alert">{t('progress.matrix.alert')}</option>
         </select>
         <button
           type="button"
@@ -540,7 +576,7 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
             cursor: 'pointer',
           }}
         >
-          {paused ? 'RESUME' : 'PAUSE'}
+          {paused ? t('progress.resume') : t('progress.pause')}
         </button>
         <button
           type="button"
@@ -564,7 +600,7 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
             cursor: 'pointer',
           }}
         >
-          FOLLOW
+          {t('progress.matrix.follow')}
         </button>
         <button
           type="button"
@@ -582,7 +618,7 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
             cursor: filteredRows.length === 0 ? 'not-allowed' : 'pointer',
           }}
         >
-          EXPORT
+          {t('progress.matrix.export')}
         </button>
         <button
           type="button"
@@ -603,10 +639,12 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
             cursor: rows.length === 0 ? 'not-allowed' : 'pointer',
           }}
         >
-          CLEAR
+          {t('progress.matrix.clear')}
         </button>
         <span style={{ fontSize: 7, color: 'rgba(0,200,204,0.3)', letterSpacing: '0.1em' }}>
-          {rows.length ? `${filteredRows.length}/${rows.length} FRAMES` : 'STANDBY'}
+          {rows.length
+            ? t('progress.matrix.frames', { visible: filteredRows.length, total: rows.length })
+            : t('progress.matrix.standby')}
         </span>
       </div>
 
@@ -619,8 +657,8 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
         borderBottom: '1px solid rgba(0,200,204,0.06)',
         flexShrink: 0,
       }}>
-        <span style={{ fontSize: 6.5, color: 'rgba(0,200,204,0.25)', letterSpacing: '0.1em' }}>TIME</span>
-        <span style={{ fontSize: 6.5, color: 'rgba(0,200,204,0.25)', letterSpacing: '0.1em' }}>MODULE</span>
+        <span style={{ fontSize: 6.5, color: 'rgba(0,200,204,0.25)', letterSpacing: '0.1em' }}>{t('progress.matrix.time')}</span>
+        <span style={{ fontSize: 6.5, color: 'rgba(0,200,204,0.25)', letterSpacing: '0.1em' }}>{t('progress.matrix.module')}</span>
         {Array.from({ length: COLS }).map((_, i) => (
           <span key={i} style={{
             fontSize: 6, color: 'rgba(0,200,204,0.15)',
@@ -652,20 +690,20 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
             letterSpacing: '0.14em',
             textTransform: 'uppercase',
           }}>
-            No frames match current filters
+            {t('progress.matrix.noFrames')}
           </div>
         ) : (
           <>
             {virtualRows.topPad > 0 && <div style={{ height: virtualRows.topPad, flexShrink: 0 }} />}
             {virtualRows.rows.map((row, offset) => {
               const index = virtualRows.start + offset
-              const animate = active && !paused && rows.length > 0 && index >= displayRows.length - ANIMATED_ROWS
+              const animate = matrixAnimating && index >= displayRows.length - ANIMATED_ROWS
               return (
                 <MatrixLine
                   key={row.id}
                   row={row}
-                  active={active && !paused && rows.length > 0}
-                  paused={paused}
+                  active={matrixAnimating}
+                  paused={!matrixAnimating}
                   animate={animate}
                   cipherTick={animate ? cipherTick : 0}
                 />
@@ -688,8 +726,8 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
           <span style={{
             fontSize: 7.5, letterSpacing: '0.2em',
             color: 'var(--critical)', textTransform: 'uppercase',
-            animation: 'pulse-orange 1s ease-in-out infinite',
-          }}>⚑ CRITICAL FRAME DETECTED</span>
+            animation: visualEffectsEnabled ? 'pulse-orange 1s ease-in-out infinite' : 'none',
+          }}>⚑ {t('progress.matrix.criticalFrameDetected')}</span>
         </div>
       )}
     </div>

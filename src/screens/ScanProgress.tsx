@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ModuleDetailPanel } from '../components/orbit/ModuleDetailPanel'
 import { ScanTimeline } from '../components/orbit/ScanTimeline'
+import { ScanPercentDial } from '../components/orbit/ScanPercentDial'
 import { Waveform } from '../components/orbit/Waveform'
 import { DataMatrixFeed } from '../components/orbit/DataMatrixFeed'
 import { OrbitalMap } from '../components/orbit/OrbitalMap'
@@ -10,30 +12,35 @@ import { useNetworkTelemetry } from '../hooks/useNetworkTelemetry'
 import { useDocumentVisible } from '../hooks/useDocumentVisible'
 import type { Asset, Finding, ScanPlanPreview, ScanStatus, ScanSummary, ScanMetrics, Decision } from '../lib/tauri'
 import type { ModuleState as StoreModuleState } from '../store/scan'
-
-interface LogEntry {
-  id: number
-  time: string
-  module: string
-  value: string
-  type: 'SUBDOMAIN' | 'RESOLVED' | 'WEB' | 'FINDING' | 'PORT' | 'SECRET'
-  severity?: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
-}
-
-interface ModuleState {
-  id: string
-  name: string
-  category: string
-  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped'
-  progress: number
-  assets: number
-  findings: number
-  elapsed: number
-  stage: number
-  error?: string
-}
+import {
+  elapsedSecondsFor,
+  deriveObservabilityMetrics,
+  formatDb,
+  formatDbm,
+  formatElapsed,
+  formatEventTime,
+  formatFrequencyMhz,
+  formatModuleElapsed,
+  formatRate,
+  logSeverity,
+  logTypeFor,
+  logTypeForAsset,
+  moduleColor,
+  moduleLineColor,
+  progressFor,
+  shortChannel,
+  storeStatusToView,
+  timestampMs,
+  type LogEntry,
+  type ProgressModuleState as ModuleState,
+} from './scanProgressModel'
 
 type CriticalAlert = { id: string; title: string } | null
+
+const MATRIX_OUTPUT_EVENT_LIMIT = 600
+const MATRIX_ASSET_EVENT_LIMIT = 600
+const MATRIX_FINDING_EVENT_LIMIT = 400
+const MATRIX_TOTAL_EVENT_LIMIT = 1500
 
 interface ScanProgressProps {
   target: string
@@ -56,133 +63,6 @@ interface ScanProgressProps {
   onToggleFocus?: () => void
 }
 
-const TYPE_COLORS: Record<string, string> = {
-  SUBDOMAIN: 'var(--text-primary)',
-  RESOLVED:  'var(--text-primary)',
-  WEB:       'var(--accent-teal)',
-  FINDING:   'var(--accent-orange)',
-  PORT:      'var(--text-secondary)',
-  SECRET:    'var(--critical)',
-}
-
-const STATUS_ICONS: Record<string, string> = {
-  pending: '○',
-  running: '◉',
-  done:    '●',
-  failed:  '⚠',
-  skipped: '⊘',
-}
-
-function logTypeFor(moduleId: string, preview: string): LogEntry['type'] {
-  if (preview.startsWith('[')) return 'FINDING'
-  if (moduleId.includes('subfinder')) return 'SUBDOMAIN'
-  if (moduleId.includes('dnsx')) return 'RESOLVED'
-  if (moduleId.includes('naabu')) return 'PORT'
-  if (moduleId.includes('trufflehog') || moduleId.includes('gitleaks')) return 'SECRET'
-  return 'WEB'
-}
-
-function logSeverity(value: string): LogEntry['severity'] {
-  const normalized = value.toUpperCase()
-  if (
-    normalized === 'CRITICAL' ||
-    normalized === 'HIGH' ||
-    normalized === 'MEDIUM' ||
-    normalized === 'LOW'
-  ) {
-    return normalized
-  }
-  return undefined
-}
-
-function storeStatusToView(status?: StoreModuleState['status']): ModuleState['status'] {
-  if (status === 'completed' || status === 'timed_out') return 'done'
-  if (status === 'skipped') return 'skipped'
-  if (status === 'running') return 'running'
-  if (status === 'failed') return 'failed'
-  return 'pending'
-}
-
-function progressFor(status: ModuleState['status']) {
-  if (status === 'done' || status === 'failed' || status === 'skipped') return 100
-  if (status === 'running') return 35
-  return 0
-}
-
-function timestampMs(value?: string) {
-  if (!value) return undefined
-  const ms = Date.parse(value)
-  return Number.isFinite(ms) ? ms : undefined
-}
-
-function formatEventTime(value: number | undefined) {
-  if (value == null || !Number.isFinite(value)) return '--:--:--'
-  return new Date(value).toLocaleTimeString('pt-BR', { hour12: false })
-}
-
-function elapsedSecondsFor(state: StoreModuleState | undefined, viewStatus: ModuleState['status'], nowMs: number) {
-  if (!state) return 0
-  if (state.duration_ms != null) {
-    return state.duration_ms > 0 ? Math.max(1, Math.ceil(state.duration_ms / 1000)) : 0
-  }
-
-  const started = timestampMs(state.started_at)
-  const completed = timestampMs(state.completed_at)
-  if (started && completed && completed >= started) {
-    const durationMs = completed - started
-    return durationMs > 0 ? Math.max(1, Math.ceil(durationMs / 1000)) : 0
-  }
-
-  if (viewStatus === 'running' && started) {
-    return Math.max(0, Math.floor((nowMs - started) / 1000))
-  }
-
-  return 0
-}
-
-function formatBytes(bytes: number) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
-}
-
-function formatRate(bytesPerSecond: number) {
-  return `${formatBytes(bytesPerSecond)}/s`
-}
-
-function formatDb(value?: number) {
-  return value == null ? '—' : `${Math.round(value)}dB`
-}
-
-function formatDbm(value?: number) {
-  return value == null ? '—' : `${Math.round(value)}dBm`
-}
-
-function formatFrequencyMhz(value?: number) {
-  if (!value) return '—'
-  return `${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 2)}GHz`
-}
-
-function shortChannel(value?: string) {
-  if (!value) return '—'
-  const match = value.match(/\d+/)
-  return match ? `CH ${match[0]}` : value
-}
-
-function logTypeForAsset(asset: Asset): LogEntry['type'] {
-  if (asset.type === 'subdomain') return 'SUBDOMAIN'
-  if (asset.type === 'ip' || asset.type === 'dns_record') return 'RESOLVED'
-  if (asset.type === 'port') return 'PORT'
-  if (asset.type === 'repository') return 'SECRET'
-  return 'WEB'
-}
-
 export function ScanProgress({
   target,
   scanId,
@@ -203,8 +83,9 @@ export function ScanProgress({
   focusMode = false,
   onToggleFocus,
 }: ScanProgressProps) {
+  const { t } = useTranslation('scan')
   const documentVisible = useDocumentVisible()
-  const [logs, setLogs] = useState<LogEntry[]>([])
+  const [logs] = useState<LogEntry[]>([])
   const [criticalAlert, setCriticalAlert] = useState<CriticalAlert>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null)
@@ -285,131 +166,36 @@ export function ScanProgress({
   // Eventos para a matrix — memoizados separadamente (aba diferente do log)
   const matrixEvents = useMemo(() => {
     if (!plan) return recentOutputs
+    const outputEvents = recentOutputs
+      .slice(-MATRIX_OUTPUT_EVENT_LIMIT)
+      .map(entry => ({ module_id: entry.module_id, preview: entry.preview, ts: entry.ts }))
+    const assetEvents = assets.slice(-MATRIX_ASSET_EVENT_LIMIT).map(asset => ({
+      module_id: `asset.${asset.type}`,
+      preview: asset.value,
+      ts: timestampMs(asset.last_seen || asset.first_seen) ?? Date.now(),
+    }))
+    const findingEvents = findings.slice(-MATRIX_FINDING_EVENT_LIMIT).map(finding => ({
+      module_id: finding.module_id,
+      preview: `[${finding.severity.toUpperCase()}] ${finding.title}`,
+      ts: timestampMs(finding.found_at) ?? Date.now(),
+    }))
     return [
-      ...recentOutputs.map(entry => ({ module_id: entry.module_id, preview: entry.preview, ts: entry.ts })),
-      ...assets.map(asset => ({
-        module_id: `asset.${asset.type}`,
-        preview: asset.value,
-        ts: timestampMs(asset.last_seen || asset.first_seen) ?? Date.now(),
-      })),
-      ...findings.map(finding => ({
-        module_id: finding.module_id,
-        preview: `[${finding.severity.toUpperCase()}] ${finding.title}`,
-        ts: timestampMs(finding.found_at) ?? Date.now(),
-      })),
-    ].sort((a, b) => a.ts - b.ts)
+      ...outputEvents,
+      ...assetEvents,
+      ...findingEvents,
+    ].sort((a, b) => a.ts - b.ts).slice(-MATRIX_TOTAL_EVENT_LIMIT)
   }, [plan, recentOutputs, assets, findings])
 
   const derivedObservability = useMemo(() => {
-    const planModules = plan?.modules ?? []
-    const planStages = plan?.stages ?? []
-    const sourceModules = planModules.length > 0
-      ? planModules.map((mod) => ({
-        id: mod.id,
-        name: mod.name,
-        stage: Math.max(1, (planStages.findIndex(s => s.includes(mod.id)) + 1) || 1),
-      }))
-      : Object.values(moduleStates).map((mod) => ({
-        id: mod.id,
-        name: mod.name,
-        stage: mod.stage ?? 1,
-      }))
-
-    if (sourceModules.length === 0) return null
-
-    let outputsTotal = 0
-    let executed = 0
-    let skipped = 0
-    let failed = 0
-    let firstStart = Number.POSITIVE_INFINITY
-    let lastSeen = 0
-    const durations: number[] = []
-
-    const derivedDecisions: Decision[] = []
-    const modules = sourceModules.map((mod) => {
-      const state = moduleStates[mod.id]
-      const started = timestampMs(state?.started_at)
-      const completed = timestampMs(state?.completed_at)
-      const duration = state?.duration_ms ?? (
-        started && completed && completed >= started
-          ? completed - started
-          : state?.status === 'running' && started
-            ? Math.max(0, nowMs - started)
-            : 0
-      )
-      const status = state?.status ?? 'queued'
-      const outputs = state?.outputs_count ?? 0
-
-      outputsTotal += outputs
-      if (duration > 0) durations.push(duration)
-      if (started) firstStart = Math.min(firstStart, started)
-      if (completed) lastSeen = Math.max(lastSeen, completed)
-      if (started && status === 'running') lastSeen = Math.max(lastSeen, nowMs)
-
-      if (status === 'completed') executed += 1
-      if (status === 'skipped') skipped += 1
-      if (status === 'failed' || status === 'timed_out') failed += 1
-
-      if (status === 'completed' || status === 'failed' || status === 'timed_out' || status === 'skipped') {
-        const action: Decision['action'] = status === 'skipped'
-          ? 'skipped'
-          : status === 'failed' || status === 'timed_out'
-            ? 'failed'
-            : 'executed'
-        const reason = state?.skip_reason
-          ?? state?.error_message
-          ?? (status === 'timed_out'
-            ? 'module timed out'
-            : outputs > 0
-              ? `produced ${outputs} normalized output${outputs === 1 ? '' : 's'}`
-              : 'completed with no normalized outputs')
-
-        derivedDecisions.push({
-          timestamp: state?.completed_at ?? state?.started_at ?? new Date(nowMs).toISOString(),
-          module_id: mod.id,
-          module_name: state?.name ?? mod.name,
-          action,
-          reason,
-          duration_ms: duration,
-          outputs,
-          stage: state?.stage ?? mod.stage,
-        })
-      }
-
-      return {
-        module_id: mod.id,
-        status,
-        duration_ms: duration,
-        outputs,
-      }
+    return deriveObservabilityMetrics({
+      plan,
+      moduleStates,
+      nowMs,
+      summary,
+      scanId,
+      assetsCount: assets.length,
+      findingsCount: findings.length,
     })
-
-    const elapsedMs = summary?.duration_secs
-      ? Math.max(0, summary.duration_secs * 1000)
-      : Number.isFinite(firstStart)
-        ? Math.max(0, (lastSeen || nowMs) - firstStart)
-        : durations.reduce((sum, value) => sum + value, 0)
-    const avgLatency = durations.length
-      ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length)
-      : 0
-
-    const fallbackMetrics: ScanMetrics = {
-      scan_id: scanId ?? '',
-      elapsed_ms: elapsedMs,
-      modules_total: sourceModules.length,
-      modules_executed: executed,
-      modules_skipped: skipped,
-      modules_failed: failed,
-      outputs_total: outputsTotal,
-      assets_found: summary?.assets_found ?? assets.length,
-      findings_found: summary?.findings_count ?? findings.length,
-      avg_latency_ms: avgLatency,
-      skip_rate: sourceModules.length > 0 ? skipped / sourceModules.length : 0,
-      modules,
-      decisions: derivedDecisions.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)),
-    }
-
-    return { metrics: fallbackMetrics, decisions: fallbackMetrics.decisions }
   }, [assets.length, findings.length, moduleStates, nowMs, plan, scanId, summary])
 
   const observabilityDecisions = decisions.length > 0
@@ -458,18 +244,18 @@ export function ScanProgress({
       band: band === '—' ? 'LINK' : band,
       channel: shortChannel(networkSignal.channel),
       tooltip: [
-        `signal ${quality}%`,
+        t('progress.networkTooltip.signal', { value: quality }),
         `RSSI ${formatDbm(networkSignal.rssiDbm)}`,
-        `noise ${formatDbm(networkSignal.noiseDbm)}`,
+        t('progress.networkTooltip.noise', { value: formatDbm(networkSignal.noiseDbm) }),
         `SNR ${formatDb(snrDb)}`,
-        `band ${band}`,
-        `channel ${networkSignal.channel ?? '—'}`,
+        t('progress.networkTooltip.band', { value: band }),
+        t('progress.networkTooltip.channel', { value: networkSignal.channel ?? '—' }),
         `RX ${formatRate(networkSignal.rxBps)}`,
         `TX ${formatRate(networkSignal.txBps)}`,
-        `${Math.round(networkSignal.packetRate)} pkt/s`,
+        t('progress.networkTooltip.packetRate', { value: Math.round(networkSignal.packetRate) }),
       ].join(' · '),
     }
-  }, [networkSignal])
+  }, [networkSignal, t])
 
   useEffect(() => {
     const latestCritical = findings
@@ -540,55 +326,23 @@ export function ScanProgress({
     return 0
   }, [summary, observabilityMetrics])
 
-  function formatElapsed(secs: number) {
-    if (secs <= 0) return '0s'
-    const h = Math.floor(secs / 3600)
-    const m = Math.floor((secs % 3600) / 60)
-    const s = secs % 60
-    if (h > 0) return `${h}h ${m}m`
-    if (m > 0) return `${m}m ${s}s`
-    return `${s}s`
-  }
-
   const completedModules = useMemo(() =>
     displayModules.filter(m => m.status === 'done' || m.status === 'failed' || m.status === 'skipped').length,
     [displayModules]
   )
 
-  function moduleColor(modStatus: ModuleState['status']) {
-    if (modStatus === 'running') return 'var(--accent-teal)'
-    if (modStatus === 'failed') return 'var(--critical)'
-    if (modStatus === 'skipped') return 'var(--text-muted)'
-    if (modStatus === 'done') return 'var(--text-secondary)'
-    return 'rgba(139,152,168,0.75)'
-  }
-
-  function moduleLineColor(modStatus: ModuleState['status']) {
-    if (modStatus === 'running') return 'var(--accent-teal)'
-    if (modStatus === 'failed') return 'var(--critical)'
-    if (modStatus === 'skipped') return 'rgba(139,152,168,0.38)'
-    return 'rgba(139,152,168,0.55)'
-  }
-
-  function formatModuleElapsed(mod: ModuleState) {
-    if (mod.elapsed <= 0) return '00:00'
-    const mins = Math.floor(mod.elapsed / 60)
-    const secs = mod.elapsed % 60
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-  }
-
   const visualizationTabs = [
-    { id: 'matrix',        label: 'DATA MATRIX' },
-    { id: 'orbital',       label: 'ORBITAL MAP' },
-    { id: 'radar',         label: 'ASSET RADAR' },
-    { id: 'observability', label: 'OBSERVABILITY' },
-    { id: 'timeline',      label: 'TIMELINE' },
+    { id: 'matrix',        label: t('progress.tabs.dataMatrix') },
+    { id: 'orbital',       label: t('progress.tabs.orbitalMap') },
+    { id: 'radar',         label: t('progress.tabs.assetRadar') },
+    { id: 'observability', label: t('progress.tabs.observability') },
+    { id: 'timeline',      label: t('progress.tabs.timeline') },
   ] as const
 
   return (
-    <div style={{
+    <div className="app-screen-surface" style={{
       flex: 1, display: 'flex', flexDirection: 'column',
-      background: 'var(--app-bg-base, var(--bg-base))', overflow: 'hidden', minHeight: 0,
+      overflow: 'hidden', minHeight: 0,
     }}>
       {/* critical alert banner */}
       {criticalAlert && (
@@ -607,7 +361,7 @@ export function ScanProgress({
             fontSize: 10, letterSpacing: '0.2em', fontWeight: 500,
             color: 'var(--critical)', textTransform: 'uppercase',
           }}>
-            CRITICAL — {criticalAlert.title}
+            {t('progress.criticalAlert', { title: criticalAlert.title })}
           </span>
           <button
             type="button"
@@ -631,7 +385,7 @@ export function ScanProgress({
         gap: '14px 24px',
       }}>
         <div style={{ gridColumn: '1 / 2', justifySelf: 'center' }}>
-          <ScanPercentDial value={totalProgress} complete={isComplete} />
+          <ScanPercentDial value={totalProgress} complete={isComplete} label={t('progress.status.complete')} />
         </div>
 
         <div style={{ minWidth: 0, gridColumn: '2 / 3' }}>
@@ -643,7 +397,12 @@ export function ScanProgress({
             marginBottom: 10,
             textTransform: 'uppercase',
           }}>
-            {isComplete ? 'COMPLETE' : (status as string) === 'paused' ? 'PAUSED' : 'SCANNING'} <span style={{ color: 'var(--accent-teal)' }}>...</span>
+            {isComplete
+              ? t('progress.status.complete')
+              : (status as string) === 'paused'
+                ? t('progress.status.paused')
+                : t('progress.status.scanning')}{' '}
+            <span style={{ color: 'var(--accent-teal)' }}>...</span>
           </div>
           <div
             title={target}
@@ -667,7 +426,11 @@ export function ScanProgress({
             overflow: 'hidden',
             textOverflow: 'ellipsis',
           }}>
-            Stage {currentStage || '—'} · {activeModules} modules active · {assetsFound} assets
+            {t('progress.currentMeta', {
+              stage: currentStage || '—',
+              modules: activeModules,
+              assets: assetsFound,
+            })}
           </div>
         </div>
 
@@ -679,7 +442,7 @@ export function ScanProgress({
             textTransform: 'uppercase',
             marginBottom: 8,
           }}>
-            ▪ Network ///
+            ▪ {t('progress.network')} ///
           </div>
           <div
             title={networkDisplay.tooltip}
@@ -703,7 +466,7 @@ export function ScanProgress({
             fontSize: 8,
             letterSpacing: '0.08em',
           }}>
-            <span style={{ color: networkDisplay.qualityColor }}>{networkSignal.online ? `${networkDisplay.quality}%` : 'offline'}</span>
+            <span style={{ color: networkDisplay.qualityColor }}>{networkSignal.online ? `${networkDisplay.quality}%` : t('progress.offline')}</span>
             <span>SNR {formatDb(networkDisplay.snrDb)}</span>
             <span>RTT {networkSignal.latencyMs != null ? `${Math.round(networkSignal.latencyMs)}ms` : '—'}</span>
           </div>
@@ -725,7 +488,7 @@ export function ScanProgress({
                 fontFamily: 'inherit', fontSize: 9, letterSpacing: '0.15em',
                 color: 'var(--accent-teal)', textTransform: 'uppercase',
               }}
-            >{focusMode ? 'EXIT FOCUS' : 'FOCUS'}</button>
+            >{focusMode ? t('progress.exitFocus') : t('progress.focus')}</button>
           )}
           {status === 'running' && onPause && (
             <button type="button" onClick={onPause}
@@ -735,7 +498,7 @@ export function ScanProgress({
                 fontFamily: 'inherit', fontSize: 9, letterSpacing: '0.15em',
                 color: 'var(--accent-orange)', textTransform: 'uppercase',
               }}
-            >⏸ PAUSE</button>
+            >⏸ {t('progress.pause')}</button>
           )}
           {(status as string) === 'paused' && onResume && (
             <button type="button" onClick={onResume}
@@ -745,7 +508,7 @@ export function ScanProgress({
                 fontFamily: 'inherit', fontSize: 9, letterSpacing: '0.15em',
                 color: 'var(--accent-teal)', textTransform: 'uppercase',
               }}
-            >▶ RESUME</button>
+            >▶ {t('progress.resume')}</button>
           )}
           {isComplete ? (
             <button type="button" onClick={onViewFindings}
@@ -756,7 +519,7 @@ export function ScanProgress({
                 fontSize: 9, letterSpacing: '0.18em',
                 color: '#fff', textTransform: 'uppercase', fontWeight: 600,
               }}
-            >VIEW FINDINGS →</button>
+            >{t('progress.viewFindings')} →</button>
           ) : !cancelConfirm ? (
             <button type="button" onClick={() => setCancelConfirm(true)}
               style={{
@@ -765,10 +528,10 @@ export function ScanProgress({
                 fontFamily: 'inherit', fontSize: 9, letterSpacing: '0.15em',
                 color: 'var(--critical)', textTransform: 'uppercase',
               }}
-            >CANCEL</button>
+            >{t('progress.cancel')}</button>
           ) : (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <span style={{ fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>CONFIRM?</span>
+              <span style={{ fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>{t('progress.confirm')}</span>
               <button type="button" onClick={() => { setCancelConfirm(false); onCancel() }}
                 style={{
                   padding: '6px 10px', borderRadius: 6,
@@ -776,7 +539,7 @@ export function ScanProgress({
                   cursor: 'pointer', fontFamily: 'inherit', fontSize: 8, letterSpacing: '0.12em',
                   color: 'var(--critical)', textTransform: 'uppercase',
                 }}
-              >YES, STOP</button>
+              >{t('progress.yesStop')}</button>
               <button type="button" onClick={() => setCancelConfirm(false)}
                 style={{
                   padding: '6px 10px', borderRadius: 6,
@@ -784,13 +547,13 @@ export function ScanProgress({
                   cursor: 'pointer', fontFamily: 'inherit', fontSize: 8, letterSpacing: '0.12em',
                   color: 'var(--text-muted)', textTransform: 'uppercase',
                 }}
-              >NO</button>
+              >{t('progress.no')}</button>
             </div>
           )}
         </div>
       </div>
 
-      <div role="tablist" aria-label="Scan visualizations" style={{
+      <div role="tablist" aria-label={t('progress.visualizations')} style={{
         height: 58,
         padding: '0 32px',
         borderBottom: '1px solid var(--border)',
@@ -837,7 +600,7 @@ export function ScanProgress({
           letterSpacing: '0.08em',
           textAlign: 'right',
           lineHeight: 1.35,
-        }}>{displayLogs.length}<br />events</span>
+        }}>{displayLogs.length}<br />{t('progress.events')}</span>
       </div>
 
       <div className="scan-progress-layout" style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
@@ -857,7 +620,7 @@ export function ScanProgress({
                     textTransform: 'uppercase',
                     marginBottom: 12,
                   }}>
-                    Stage {stageNum}
+                    {t('progress.stageNumber', { stage: stageNum })}
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -1006,7 +769,7 @@ export function ScanProgress({
                 textTransform: 'uppercase',
                 textAlign: 'center',
               }}>
-                Awaiting execution plan
+                {t('progress.awaitingPlan')}
               </div>
             )}
 
@@ -1022,10 +785,16 @@ export function ScanProgress({
               letterSpacing: '0.14em',
               textTransform: 'uppercase',
             }}>
-              <span><span style={{ color: 'var(--accent-teal)' }}>●</span> {completedModules}/{displayModules.length} complete</span>
-              <span><span style={{ color: 'var(--accent-orange)' }}>⚑</span> {findings.length} findings</span>
-              <span>{formatElapsed(elapsedSecs)} elapsed</span>
-              <span>critical {sevCounts.critical} · high {sevCounts.high} · med {sevCounts.medium} · low {sevCounts.low} · info {sevCounts.info}</span>
+              <span><span style={{ color: 'var(--accent-teal)' }}>●</span> {t('progress.completeCount', { completed: completedModules, total: displayModules.length })}</span>
+              <span><span style={{ color: 'var(--accent-orange)' }}>⚑</span> {t('progress.findingsCount', { count: findings.length })}</span>
+              <span>{t('progress.elapsedValue', { value: formatElapsed(elapsedSecs) })}</span>
+              <span>{t('progress.severitySummary', {
+                critical: sevCounts.critical,
+                high: sevCounts.high,
+                medium: sevCounts.medium,
+                low: sevCounts.low,
+                info: sevCounts.info,
+              })}</span>
             </div>
           </div>
 
@@ -1071,103 +840,10 @@ export function ScanProgress({
             {rightTab === 'timeline' && scanId && <ScanTimeline scanId={scanId} />}
             {rightTab === 'timeline' && !scanId && (
               <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 9 }}>
-                No scan active.
+                {t('progress.noActiveScan')}
               </div>
             )}
           </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ScanPercentDial({ value, complete }: { value: number; complete: boolean }) {
-  const pct = Math.round(Math.max(0, Math.min(100, value)))
-  const size = 124
-  const center = size / 2
-  const tickCount = 52
-  const activeTicks = Math.round((pct / 100) * tickCount)
-  const ticks = Array.from({ length: tickCount }, (_, index) => {
-    const angle = (index / tickCount) * Math.PI * 2 - Math.PI / 2
-    const major = index % 4 === 0
-    const inner = major ? 51 : 55
-    const outer = 63
-    const active = index < activeTicks
-    return {
-      active,
-      x1: center + Math.cos(angle) * inner,
-      y1: center + Math.sin(angle) * inner,
-      x2: center + Math.cos(angle) * outer,
-      y2: center + Math.sin(angle) * outer,
-      width: major ? 2 : 1.4,
-    }
-  })
-
-  return (
-    <div style={{
-      width: size,
-      height: size,
-      maxWidth: size,
-      maxHeight: size,
-      position: 'relative',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-      overflow: 'hidden',
-      contain: 'layout paint size',
-      isolation: 'isolate',
-    }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: 'absolute', inset: 0 }}>
-        {ticks.map((tick, index) => (
-          <line
-            key={index}
-            x1={tick.x1}
-            y1={tick.y1}
-            x2={tick.x2}
-            y2={tick.y2}
-            stroke={tick.active ? 'var(--accent-teal)' : 'rgba(139,152,168,0.22)'}
-            strokeWidth={tick.width}
-            strokeLinecap="round"
-            style={{ filter: tick.active && !complete ? 'drop-shadow(0 0 4px var(--accent-teal))' : 'none' }}
-          />
-        ))}
-        <circle
-          cx={center}
-          cy={center}
-          r={41}
-          fill="rgba(0,0,0,0.1)"
-          stroke="rgba(139,152,168,0.24)"
-          strokeWidth={2}
-        />
-      </svg>
-      <div style={{
-        width: 82,
-        height: 82,
-        borderRadius: '50%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        position: 'relative',
-        zIndex: 1,
-      }}>
-        <div style={{
-          color: complete ? 'var(--accent-teal)' : 'var(--accent-teal)',
-          fontSize: 18,
-          fontWeight: 700,
-          lineHeight: 1,
-        }}>
-          {pct}%
-        </div>
-        <div style={{
-          marginTop: 6,
-          color: 'var(--text-muted)',
-          fontSize: 9,
-          letterSpacing: '0.15em',
-          textTransform: 'uppercase',
-        }}>
-          Complete
         </div>
       </div>
     </div>

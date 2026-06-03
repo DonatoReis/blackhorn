@@ -8,6 +8,7 @@
     "noVulnerabilities": "No vulnerabilities found in this scan.",
     "assetsPreserved": "Recon was preserved as inventory. Findings appear here when a module generates a normalized vulnerability.",
     "noNormalizedFindings": "Modules executed did not return normalized findings for this target.",
+    "noNormalizedAssets": "No normalized asset was associated with this scan.",
     "noMatches": "No matches",
     "noMatchesDesc": "No vulnerabilities match the current filters."
   },
@@ -87,7 +88,11 @@
     "tags": "TAGS",
     "addTagPlaceholder": "Add tag...",
     "reasonPlaceholder": "Reason for {{status}}...",
+    "copyMarkdownTitle": "Copy as Markdown",
     "copyMd": "MD",
+    "copied": "COPIED",
+    "confirm": "CONFIRM",
+    "cancel": "CANCEL",
     "progress": "PROGRESS",
     "report": "REPORT"
   },
@@ -104,5 +109,28 @@
     "changeStatus": "Change status…",
     "apply": "APPLY",
     "clear": "CLEAR"
+  },
+  "evidenceStore": {
+    "title": "EVIDENCE STORE ({{count}})",
+    "exportZip": "EXPORT ZIP",
+    "loading": "Loading…",
+    "copy": "COPY",
+    "types": {
+      "request_response": "REQUEST/RESPONSE",
+      "screenshot": "SCREENSHOT",
+      "raw_output": "RAW OUTPUT"
+    },
+    "errors": {
+      "load": "Failed to load evidence: {{error}}",
+      "export": "Failed to export evidence: {{error}}",
+      "copyHash": "Failed to copy hash: {{error}}",
+      "clipboardUnavailable": "Clipboard API unavailable"
+    }
+  },
+  "errors": {
+    "saveNotes": "Failed to save notes: {{error}}",
+    "saveTags": "Failed to save tags: {{error}}",
+    "copyMarkdown": "Failed to copy Markdown: {{error}}",
+    "updateStatus": "Failed to update status: {{error}}"
   }
 }

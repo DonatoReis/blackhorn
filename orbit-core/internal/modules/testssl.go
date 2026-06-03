@@ -2,8 +2,11 @@ package modules
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -34,23 +37,33 @@ func (m *TestsslModule) Intensity() Intensity { return IntensitySafeActive }
 func (m *TestsslModule) Preconditions() []ContextKey { return []ContextKey{KeyWebEndpoints} }
 func (m *TestsslModule) Produces() []ContextKey      { return []ContextKey{KeyFindings} }
 
-const testsslResultFile = "result.json"
+const (
+	testsslResultFile     = "result.json"
+	maxTestsslResultBytes = 2 * 1024 * 1024
+)
 
 func (m *TestsslModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	target := testsslTarget(ctx)
 	workDir := filepath.Join(os.TempDir(), "orbit-testssl-"+sanitizeDirName(target))
+	moduleID := m.ID()
+	args := []string{"--color", "0"}
+	if optionBool(ctx, moduleID, "quiet", true) {
+		args = append(args, "--quiet")
+	}
+	if dnsMode := optionString(ctx, moduleID, "nodns", "min"); dnsMode != "none" {
+		args = append(args, "--nodns", dnsMode)
+	}
+	args = append(args,
+		"--connect-timeout", strconv.Itoa(optionInt(ctx, moduleID, "connect_timeout", 10, 1, 120)),
+		"--openssl-timeout", strconv.Itoa(optionInt(ctx, moduleID, "openssl_timeout", 10, 1, 120)),
+	)
+	if optionBool(ctx, moduleID, "fast", true) {
+		args = append(args, "--fast")
+	}
+	args = append(args, "--jsonfile-pretty", testsslResultFile, target)
 	return &Command{
-		Binary: "testssl.sh",
-		Args: []string{
-			"--color", "0",
-			"--quiet",
-			"--nodns", "min",           // resolução DNS mínima (evita lookups desnecessários)
-			"--connect-timeout", "10",
-			"--openssl-timeout", "10",
-			"--fast",                   // pula alguns testes lentos (cipher order, heartbleed em non-vuln versions)
-			"--jsonfile-pretty", testsslResultFile,
-			target,
-		},
+		Binary:         "testssl.sh",
+		Args:           args,
 		WorkDir:        workDir,
 		Timeout:        10 * time.Minute,
 		AllowExitCodes: []int{0, 1, 2, 6, 7},
@@ -66,42 +79,79 @@ func (m *TestsslModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	workDir := filepath.Join(os.TempDir(), "orbit-testssl-"+sanitizeDirName(target))
 	resultPath := filepath.Join(workDir, testsslResultFile)
 
-	data, err := os.ReadFile(resultPath)
+	data, err := readTestsslResult(resultPath)
+	// remove after read attempt to avoid stale results on reruns
+	_ = os.Remove(resultPath)
 	if err != nil {
 		return nil
 	}
-	// remove after read to avoid stale results on reruns
-	_ = os.Remove(resultPath)
 
 	var findings []testsslFinding
 	if err := json.Unmarshal(data, &findings); err != nil {
 		return nil
 	}
 
+	// Extrai apenas o hostname sem a porta para o campo Host dos findings
 	host := target
 	if idx := strings.LastIndex(host, ":"); idx > 0 {
 		host = host[:idx]
 	}
 
+	// Dedup: testssl pode emitir o mesmo ID com mensagens diferentes
+	// (ex: quando testa múltiplos ciphers). Mantém apenas o primeiro por ID.
+	seenID := make(map[string]struct{})
+
 	var outputs []Output
 	for _, f := range findings {
 		sev := normalizeTesstsslSeverity(f.Severity)
 		if sev == "" {
+			continue // filtra OK, INFO, NOT VULNERABLE — não são findings acionáveis
+		}
+		if _, dup := seenID[f.ID]; dup {
 			continue
 		}
+		seenID[f.ID] = struct{}{}
+
+		// Confidence "confirmed" para achados de configuração TLS:
+		// testssl.sh conecta diretamente ao servidor e verifica o handshake —
+		// não há ambiguidade quando identifica um protocolo ou cipher fraco.
+		confidence := "confirmed"
+		if sev == "low" {
+			confidence = "high" // informações de configuração podem ter contexto
+		}
+
 		outputs = append(outputs, Output{
 			Type: OutputFinding,
 			Finding: &RawFinding{
-				Title:      "TLS: " + f.ID,
+				Title:       "TLS: " + f.ID,
 				Description: f.Finding,
-				Severity:   sev,
-				Host:       host,
-				Confidence: "high",
-				Tags:       []string{"tls", "ssl", "testssl"},
+				Severity:    sev,
+				Host:        host,
+				Confidence:  confidence,
+				Tags:        []string{"tls", "ssl", "testssl"},
 			},
 		})
 	}
 	return outputs
+}
+
+func (m *TestsslModule) RetainOutputHistory() bool { return false }
+
+func readTestsslResult(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(io.LimitReader(file, maxTestsslResultBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxTestsslResultBytes {
+		return nil, fmt.Errorf("testssl result exceeds %d bytes", maxTestsslResultBytes)
+	}
+	return data, nil
 }
 
 // testsslTarget extrai host:port do primeiro endpoint HTTPS disponível.
@@ -130,6 +180,9 @@ func sanitizeDirName(s string) string {
 	return strings.NewReplacer(":", "_", "/", "_", ".", "-").Replace(s)
 }
 
+// normalizeTesstsslSeverity converte severity do testssl.sh para o formato interno.
+// Retorna "" para severidades que não são findings acionáveis (OK, INFO, etc.)
+// e que devem ser silenciosamente descartadas.
 func normalizeTesstsslSeverity(s string) string {
 	switch strings.ToUpper(s) {
 	case "CRITICAL":
@@ -142,7 +195,12 @@ func normalizeTesstsslSeverity(s string) string {
 		return "low"
 	case "WARN", "WARNING":
 		return "low"
+	// Explicitamente ignorados — não são vulnerabilidades
+	case "OK", "INFO", "INFO ", "NOT VULNERABLE", "NOT_VULNERABLE",
+		"DEBUG", "NOTICE", "HINT":
+		return ""
 	default:
+		// Qualquer outro valor desconhecido é descartado para evitar ruído
 		return ""
 	}
 }

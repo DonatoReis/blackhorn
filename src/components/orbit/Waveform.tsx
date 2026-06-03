@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
 
 interface WaveformTelemetry {
@@ -23,6 +24,7 @@ function clamp(value: number, min = 0, max = 1) {
 }
 
 export function Waveform({ width, height = 32, bars = 60, color = 'var(--accent-teal)', active = true, telemetry }: WaveformProps) {
+  const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const wrapperRef = useRef<HTMLDivElement>(null)
   const heightsRef = useRef<number[]>(
@@ -78,7 +80,7 @@ export function Waveform({ width, height = 32, bars = 60, color = 'var(--accent-
       }
 
       const t = telemetryRef.current
-      const isAnimating = active && visualEffectsEnabled
+      const isAnimating = active && visualEffectsEnabled && documentVisible
       const activity = isAnimating ? clamp(t?.activity ?? 0.05, 0.03, 1) : 0.025
       const frequency = clamp(t?.frequency ?? 0.16, 0.08, 1)
       const signalQuality = isAnimating ? clamp(t?.signalQuality ?? 0.55, 0.12, 1) : 0.25
@@ -121,7 +123,7 @@ export function Waveform({ width, height = 32, bars = 60, color = 'var(--accent-
     }
     draw()
     return () => cancelAnimationFrame(frameRef.current)
-  }, [active, visualEffectsEnabled, drawWidth, height, bars, color])
+  }, [active, visualEffectsEnabled, documentVisible, drawWidth, height, bars, color])
 
   return (
     <div ref={wrapperRef} style={{ width: width ? `${width}px` : '100%' }}>

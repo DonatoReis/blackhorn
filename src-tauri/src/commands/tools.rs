@@ -1,6 +1,6 @@
-use crate::commands::scan::{proxy_get, proxy_post};
 use crate::core::CoreState;
 use crate::error::CommandResult;
+use crate::proxy::{proxy_get, proxy_post};
 use crate::url_encoding;
 use std::collections::BTreeMap;
 use tauri::{AppHandle, State};
@@ -75,6 +75,46 @@ pub async fn tool_diagnostic(
     _app: AppHandle,
 ) -> CommandResult<serde_json::Value> {
     proxy_get(&state.core_url, "/api/v1/tools/diagnostic").await
+}
+
+#[tauri::command]
+pub async fn get_module_settings_schema(
+    state: State<'_, CoreState>,
+    _app: AppHandle,
+) -> CommandResult<serde_json::Value> {
+    proxy_get(&state.core_url, "/api/v1/modules/settings-schema").await
+}
+
+#[tauri::command]
+pub async fn get_module_settings(
+    state: State<'_, CoreState>,
+    _app: AppHandle,
+) -> CommandResult<serde_json::Value> {
+    proxy_get(&state.core_url, "/api/v1/modules/settings").await
+}
+
+#[tauri::command]
+pub async fn set_module_settings(
+    module_id: String,
+    options: serde_json::Map<String, serde_json::Value>,
+    secrets: BTreeMap<String, String>,
+    clear_secrets: Vec<String>,
+    state: State<'_, CoreState>,
+    app: AppHandle,
+) -> CommandResult<()> {
+    proxy_post(
+        &state.core_url,
+        "/api/v1/modules/settings",
+        &serde_json::json!({
+            "module_id": module_id,
+            "options": options,
+            "secrets": secrets,
+            "clear_secrets": clear_secrets,
+        }),
+        &app,
+    )
+    .await?;
+    Ok(())
 }
 
 #[tauri::command]

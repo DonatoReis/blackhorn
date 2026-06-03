@@ -8,7 +8,9 @@
     "json": "JSON",
     "csv": "CSV",
     "sarif": "SARIF",
-    "markdown": "Markdown"
+    "markdown": "Markdown",
+    "md": "MD",
+    "evidenceZip": "Evidence ZIP"
   },
   "sections": {
     "executive": "Резюме для руководства",
@@ -16,11 +18,16 @@
     "assets": "Инвентарь активов",
     "timeline": "Хронология",
     "methodology": "Методология",
-    "remediation": "План исправления"
+    "remediation": "План исправления",
+    "findingsBySeverity": "Находки по критичности",
+    "topFindings": "Главные находки",
+    "exportReport": "Экспорт отчёта",
+    "reportSnapshots": "Снимки отчёта"
   },
   "meta": {
     "target": "Цель",
     "profile": "Профиль",
+    "generated": "Создано",
     "date": "Дата",
     "duration": "Длительность",
     "analyst": "Аналитик",
@@ -36,7 +43,54 @@
     "info": "ИНФО",
     "totalFindings": "Всего находок",
     "totalAssets": "Всего активов",
-    "riskScore": "Оценка риска"
+    "riskScore": "Оценка риска",
+    "findings": "Находки",
+    "assets": "Активы",
+    "scanTime": "Время скана"
+  },
+  "header": {
+    "title": "BLACKHORN Security Assessment"
+  },
+  "types": {
+    "technical": "Технический",
+    "executive": "Для руководства"
+  },
+  "summary": {
+    "counts": "{{findings}} находок · {{assets}} активов"
+  },
+  "severity": {
+    "critical": "Критич.",
+    "high": "Высокий",
+    "medium": "Средний",
+    "low": "Низкий",
+    "info": "Инфо"
+  },
+  "riskLabels": {
+    "critical": "Критический риск",
+    "high": "Высокий риск",
+    "medium": "Средний риск",
+    "low": "Низкий риск",
+    "none": "Нет находок"
+  },
+  "empty": {
+    "noFindings": "Для этого скана находки не зарегистрированы."
+  },
+  "actions": {
+    "exportHtml": "Экспорт HTML",
+    "open": "Открыть",
+    "download": "Сохранить",
+    "reveal": "Finder"
+  },
+  "notices": {
+    "generated": "Создано {{file}}",
+    "opened": "Открыто {{file}}",
+    "saved": "Сохранено в {{path}}",
+    "revealed": "Показано в Finder"
+  },
+  "errors": {
+    "loadHistory": "Не удалось загрузить историю отчётов: {{error}}",
+    "generate": "Не удалось создать {{format}}: {{error}}",
+    "snapshotAction": "Не удалось выполнить {{action}} для отчёта: {{error}}"
   },
   "noData": "Нет данных скана для создания отчёта.",
   "generating": "Создание отчёта...",

@@ -66,7 +66,7 @@ func TestNaabuOnComplete_WebPortURL(t *testing.T) {
 	}
 }
 
-func TestNaabuOnComplete_SSHInfo(t *testing.T) {
+func TestNaabuOnComplete_SSHDoesNotGenerateNoise(t *testing.T) {
 	m := &NaabuModule{}
 
 	outputs := []Output{
@@ -90,7 +90,7 @@ func TestNaabuOnComplete_SSHInfo(t *testing.T) {
 		}
 	}
 
-	if !sshFound {
-		t.Error("esperava finding informacional para SSH na porta 22")
+	if sshFound {
+		t.Error("não deve gerar finding para SSH na porta 22 sem evidência adicional")
 	}
 }

@@ -2,6 +2,7 @@ mod commands;
 mod core;
 mod error;
 mod http_client;
+mod proxy;
 mod url_encoding;
 
 use std::sync::{
@@ -36,9 +37,9 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(core::CoreState::new())
         .manage(core_process)
         .invoke_handler(tauri::generate_handler![
@@ -104,7 +105,12 @@ pub fn run() {
                 commands::window::apply_window_glass(&window);
             }
 
-            install_tray(app, core_process.clone(), quitting.clone(), suppress_reopen.clone())?;
+            install_tray(
+                app,
+                core_process.clone(),
+                quitting.clone(),
+                suppress_reopen.clone(),
+            )?;
 
             if let Some(window) = app.get_webview_window("main") {
                 let core_process_for_close = core_process.clone();
@@ -203,7 +209,6 @@ fn install_tray(
             _ => {}
         })
         .on_tray_icon_event(move |tray, event| {
-            tauri_plugin_positioner::on_tray_event(tray.app_handle(), &event);
             if matches!(
                 event,
                 TrayIconEvent::Click { .. } | TrayIconEvent::DoubleClick { .. }

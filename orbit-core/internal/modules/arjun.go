@@ -36,12 +36,15 @@ func (m *ArjunModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		return nil, fmt.Errorf("arjun: no target available")
 	}
 	workDir := moduleWorkDir(ctx, "arjun")
+	moduleID := m.ID()
 	args := []string{
 		"-o", "/dev/stdout",
 		"-q",
-		"-t", "5", // threads simultâneas
-		"--rate-limit", rateLimitArg(ctx, 30),
-		"--stable", // desativa chunked encoding (mais compatível com WAFs)
+		"-t", fmt.Sprint(optionInt(ctx, moduleID, "threads", 5, 1, 100)),
+		"--rate-limit", fmt.Sprint(optionInt(ctx, moduleID, "rate_limit", rateLimitValue(ctx, 30), 1, 500)),
+	}
+	if optionBool(ctx, moduleID, "stable", true) {
+		args = append(args, "--stable")
 	}
 	if len(ctx.WebEndpoints) > 1 {
 		args = append([]string{"-i", StdinFilePlaceholder}, args...)
@@ -116,3 +119,5 @@ func (m *ArjunModule) ParseLine(line string) (*Output, error) {
 }
 
 func (m *ArjunModule) OnComplete(_ *ScanContext, _ []Output) []Output { return nil }
+
+func (m *ArjunModule) RetainOutputHistory() bool { return false }

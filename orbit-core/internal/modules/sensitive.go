@@ -202,6 +202,8 @@ func (m *SensitiveModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return findings
 }
 
+func (m *SensitiveModule) RetainOutputHistory() bool { return false }
+
 // httpFetchBody faz GET e retorna (body, headers, statusCode).
 // Usado pelos módulos que precisam validar o conteúdo, não só o status.
 func httpFetchBody(client *http.Client, rawURL string) (string, http.Header, int) {
@@ -209,7 +211,7 @@ func httpFetchBody(client *http.Client, rawURL string) (string, http.Header, int
 	if err != nil {
 		return "", nil, 0
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", nil, 0
@@ -227,7 +229,7 @@ func httpStatusCode(client *http.Client, rawURL string) int {
 		if err != nil {
 			return 0
 		}
-		req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+		req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 		resp, err := client.Do(req)
 		if err != nil {
 			return 0

@@ -193,7 +193,7 @@ func httpProbeBody(client *http.Client, rawURL string) (string, http.Header, int
 	if err != nil {
 		return "", nil, 0
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", nil, 0

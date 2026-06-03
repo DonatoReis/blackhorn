@@ -35,7 +35,7 @@ var redirectParams = []string{
 	"forward", "to", "from", "path", "continue", "callback",
 }
 
-const orEvil = "https://evil-openredirect-test.orbit"
+const orEvil = "https://evil-openredirect-test.blackhorn"
 
 func (m *OpenRedirectModule) BuildCommand(_ *ScanContext) (*Command, error) {
 	return &Command{Binary: "", Args: []string{}, Timeout: time.Millisecond}, nil
@@ -112,6 +112,8 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	return findings
 }
 
+func (m *OpenRedirectModule) RetainOutputHistory() bool { return false }
+
 func orFinding(original, param, testURL, location string, statusCode int, source string) Output {
 	return Output{
 		Type: OutputFinding,
@@ -144,7 +146,7 @@ func probeRedirect(client *http.Client, rawURL string) (string, int) {
 	if err != nil {
 		return "", 0
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OrbitScanner/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BlackhornScanner/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", 0
@@ -160,7 +162,7 @@ func probeRedirect(client *http.Client, rawURL string) (string, int) {
 
 // isEvil verifica se o Location header aponta DIRETAMENTE para o domínio de teste.
 // Usa parse de URL para evitar FPs por coincidência de substring
-// (ex: "https://acme.com/redirect?next=evil-openredirect-test.orbit" não é um open redirect).
+// (ex: "https://acme.com/redirect?next=evil-openredirect-test.blackhorn" não é um open redirect).
 func isEvil(location, payloadURL string) bool {
 	if location == "" {
 		return false

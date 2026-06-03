@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+const maxDecisions = 256
+
 // ScanMetrics coleta métricas de execução de um scan em tempo real.
 type ScanMetrics struct {
 	mu sync.RWMutex
@@ -38,6 +40,7 @@ type Decision struct {
 	ModuleName string    `json:"module_name"`
 	Action     string    `json:"action"` // "executed" | "skipped" | "failed"
 	Reason     string    `json:"reason"`
+	Confidence int       `json:"confidence"` // 0-100 heuristic confidence in this decision/outcome
 	DurationMs int64     `json:"duration_ms,omitempty"`
 	Outputs    int64     `json:"outputs,omitempty"`
 	Stage      int       `json:"stage"`
@@ -63,7 +66,10 @@ type Snapshot struct {
 	AssetsFound     int64          `json:"assets_found"`
 	FindingsFound   int64          `json:"findings_found"`
 	AvgLatencyMs    int64          `json:"avg_latency_ms"`
-	SkipRate        float64        `json:"skip_rate"`   // 0.0-1.0
+	SkipRate        float64        `json:"skip_rate"` // 0.0-1.0
+	ModulesAvoided  int64          `json:"modules_avoided"`
+	AvgConfidence   int64          `json:"avg_confidence"`
+	Explainability  float64        `json:"explainability_rate"`
 	Modules         []ModuleMetric `json:"modules"`
 	Decisions       []Decision     `json:"decisions"`
 }
@@ -95,12 +101,13 @@ func (m *ScanMetrics) RecordCompleted(moduleID, moduleName string, stage int, du
 	m.moduleLatencies[moduleID] = durationMs
 	m.moduleOutputs[moduleID] = outputs
 	m.moduleStatus[moduleID] = "completed"
-	m.decisions = append(m.decisions, Decision{
+	m.appendDecisionLocked(Decision{
 		Timestamp:  time.Now(),
 		ModuleID:   moduleID,
 		ModuleName: moduleName,
 		Action:     "executed",
 		Reason:     "preconditions met, binary found",
+		Confidence: completedConfidence(outputs),
 		DurationMs: durationMs,
 		Outputs:    outputs,
 		Stage:      stage,
@@ -112,12 +119,13 @@ func (m *ScanMetrics) RecordSkipped(moduleID, moduleName, reason string, stage i
 	m.ModulesSkipped.Add(1)
 	m.mu.Lock()
 	m.moduleStatus[moduleID] = "skipped"
-	m.decisions = append(m.decisions, Decision{
+	m.appendDecisionLocked(Decision{
 		Timestamp:  time.Now(),
 		ModuleID:   moduleID,
 		ModuleName: moduleName,
 		Action:     "skipped",
 		Reason:     reason,
+		Confidence: skippedConfidence(reason),
 		Stage:      stage,
 	})
 	m.mu.Unlock()
@@ -128,12 +136,13 @@ func (m *ScanMetrics) RecordFailed(moduleID, moduleName, reason string, stage in
 	m.mu.Lock()
 	m.moduleLatencies[moduleID] = durationMs
 	m.moduleStatus[moduleID] = "failed"
-	m.decisions = append(m.decisions, Decision{
+	m.appendDecisionLocked(Decision{
 		Timestamp:  time.Now(),
 		ModuleID:   moduleID,
 		ModuleName: moduleName,
 		Action:     "failed",
 		Reason:     reason,
+		Confidence: failedConfidence(reason),
 		DurationMs: durationMs,
 		Stage:      stage,
 	})
@@ -142,6 +151,15 @@ func (m *ScanMetrics) RecordFailed(moduleID, moduleName, reason string, stage in
 
 func (m *ScanMetrics) RecordAsset()   { m.AssetsFound.Add(1) }
 func (m *ScanMetrics) RecordFinding() { m.FindingsFound.Add(1) }
+
+func (m *ScanMetrics) appendDecisionLocked(decision Decision) {
+	m.decisions = append(m.decisions, decision)
+	if len(m.decisions) <= maxDecisions {
+		return
+	}
+	copy(m.decisions, m.decisions[len(m.decisions)-maxDecisions:])
+	m.decisions = m.decisions[:maxDecisions]
+}
 
 func (m *ScanMetrics) Snapshot() Snapshot {
 	m.mu.RLock()
@@ -183,6 +201,7 @@ func (m *ScanMetrics) Snapshot() Snapshot {
 
 	decisions := make([]Decision, len(m.decisions))
 	copy(decisions, m.decisions)
+	avgConfidence, explainability := decisionQuality(decisions)
 
 	return Snapshot{
 		ScanID:          m.ScanID,
@@ -196,7 +215,50 @@ func (m *ScanMetrics) Snapshot() Snapshot {
 		FindingsFound:   m.FindingsFound.Load(),
 		AvgLatencyMs:    avgLat,
 		SkipRate:        skipRate,
+		ModulesAvoided:  skipped,
+		AvgConfidence:   avgConfidence,
+		Explainability:  explainability,
 		Modules:         moduleList,
 		Decisions:       decisions,
 	}
+}
+
+func completedConfidence(outputs int64) int {
+	switch {
+	case outputs >= 3:
+		return 88
+	case outputs > 0:
+		return 76
+	default:
+		return 56
+	}
+}
+
+func skippedConfidence(reason string) int {
+	if reason == "" {
+		return 45
+	}
+	return 70
+}
+
+func failedConfidence(reason string) int {
+	if reason == "" {
+		return 25
+	}
+	return 35
+}
+
+func decisionQuality(decisions []Decision) (int64, float64) {
+	if len(decisions) == 0 {
+		return 0, 0
+	}
+	var confidenceSum int64
+	var explained int64
+	for _, decision := range decisions {
+		confidenceSum += int64(decision.Confidence)
+		if decision.Reason != "" {
+			explained++
+		}
+	}
+	return confidenceSum / int64(len(decisions)), float64(explained) / float64(len(decisions))
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -94,7 +95,19 @@ func main() {
 func defaultDataDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "/tmp/.orbit"
+		return "/tmp/.blackhorn"
 	}
-	return home + "/.orbit"
+	return defaultDataDirForHome(home)
+}
+
+func defaultDataDirForHome(home string) string {
+	preferred := filepath.Join(home, ".blackhorn")
+	legacy := filepath.Join(home, ".orbit")
+	if _, err := os.Stat(preferred); err == nil {
+		return preferred
+	}
+	if _, err := os.Stat(legacy); err == nil {
+		return legacy
+	}
+	return preferred
 }

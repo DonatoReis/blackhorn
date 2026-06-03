@@ -2,6 +2,7 @@ package modules
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -20,7 +21,7 @@ type dnsxLine struct {
 	StatusCode string   `json:"status_code"`
 }
 
-func (m *DnsxModule) ID() string          { return "recon.dnsx" }
+func (m *DnsxModule) ID() string           { return "recon.dnsx" }
 func (m *DnsxModule) Name() string         { return "dnsx" }
 func (m *DnsxModule) BinaryName() string   { return "dnsx" }
 func (m *DnsxModule) Intensity() Intensity { return IntensitySafeActive }
@@ -29,15 +30,29 @@ func (m *DnsxModule) Preconditions() []ContextKey { return []ContextKey{KeySubdo
 func (m *DnsxModule) Produces() []ContextKey      { return []ContextKey{KeyIPs} }
 
 func (m *DnsxModule) BuildCommand(ctx *ScanContext) (*Command, error) {
-	args := []string{
-		"-json", "-silent", "-resp",
-		"-a", "-aaaa", "-cname",
-		"-mx", "-ns", "-txt",     // mail servers, nameservers, TXT (SPF, DKIM, DMARC)
-		"-t", "50",               // 50 threads paralelas
-		"-retry", "2",
-		"-rl", "200",             // rate limit de resolução (req/s por resolver)
-		"-wildcard-threshold", "5", // ≥5 subdomínios resolvendo para o mesmo IP = wildcard DNS
+	moduleID := m.ID()
+	args := []string{"-json", "-silent", "-resp"}
+	for _, record := range []struct {
+		key  string
+		flag string
+	}{
+		{"a", "-a"},
+		{"aaaa", "-aaaa"},
+		{"cname", "-cname"},
+		{"mx", "-mx"},
+		{"ns", "-ns"},
+		{"txt", "-txt"},
+	} {
+		if optionBool(ctx, moduleID, record.key, true) {
+			args = append(args, record.flag)
+		}
 	}
+	args = append(args,
+		"-t", strconv.Itoa(optionInt(ctx, moduleID, "threads", 50, 1, 300)),
+		"-retry", strconv.Itoa(optionInt(ctx, moduleID, "retry", 2, 0, 10)),
+		"-rl", strconv.Itoa(optionInt(ctx, moduleID, "rate_limit", 200, 1, 2000)),
+		"-wildcard-threshold", strconv.Itoa(optionInt(ctx, moduleID, "wildcard_threshold", 5, 1, 50)),
+	)
 	return &Command{
 		Binary:       "dnsx",
 		Args:         args,

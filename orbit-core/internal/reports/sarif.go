@@ -11,9 +11,9 @@ import (
 // https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html
 
 type sarifLog struct {
-	Version string      `json:"version"`
-	Schema  string      `json:"$schema"`
-	Runs    []sarifRun  `json:"runs"`
+	Version string     `json:"version"`
+	Schema  string     `json:"$schema"`
+	Runs    []sarifRun `json:"runs"`
 }
 
 type sarifRun struct {
@@ -41,10 +41,10 @@ type sarifRule struct {
 }
 
 type sarifResult struct {
-	RuleID    string          `json:"ruleId"`
-	Level     string          `json:"level"`
-	Message   sarifMessage    `json:"message"`
-	Locations []sarifLocation `json:"locations,omitempty"`
+	RuleID     string                 `json:"ruleId"`
+	Level      string                 `json:"level"`
+	Message    sarifMessage           `json:"message"`
+	Locations  []sarifLocation        `json:"locations,omitempty"`
 	Properties map[string]interface{} `json:"properties,omitempty"`
 }
 
@@ -84,7 +84,7 @@ func writeSARIF(path string, data *reportData) error {
 				ID:               f.ModuleID,
 				Name:             f.ModuleID,
 				ShortDescription: sarifMessage{Text: fmt.Sprintf("Module: %s", f.ModuleID)},
-				FullDescription:  sarifMessage{Text: fmt.Sprintf("Findings from ORBIT module %s", f.ModuleID)},
+				FullDescription:  sarifMessage{Text: fmt.Sprintf("Findings from BLACKHORN module %s", f.ModuleID)},
 			}
 		}
 	}
@@ -96,8 +96,8 @@ func writeSARIF(path string, data *reportData) error {
 	results := make([]sarifResult, 0, len(data.Findings))
 	for _, f := range data.Findings {
 		res := sarifResult{
-			RuleID: f.ModuleID,
-			Level:  severityToSARIFLevel(f.Severity),
+			RuleID:  f.ModuleID,
+			Level:   severityToSARIFLevel(f.Severity),
 			Message: sarifMessage{Text: fmt.Sprintf("[%s] %s — %s", strings.ToUpper(f.Severity), f.Title, f.Description)},
 			Properties: map[string]interface{}{
 				"severity":   f.Severity,
@@ -122,9 +122,9 @@ func writeSARIF(path string, data *reportData) error {
 		Runs: []sarifRun{{
 			Tool: sarifTool{
 				Driver: sarifDriver{
-					Name:           "ORBIT Security",
+					Name:           "BLACKHORN Security",
 					Version:        "1.0.0",
-					InformationURI: "https://github.com/orbit-security/orbit",
+					InformationURI: "https://blackhorn.app",
 					Rules:          rules,
 				},
 			},

@@ -1,5 +1,12 @@
 {
   "title": "Configurações",
+  "control": "CONTROLE BLACKHORN",
+  "close": "Fechar",
+  "closeSettings": "Fechar configurações",
+  "appSettings": "Configurações do app",
+  "sections": "Seções de configurações",
+  "toggleOn": "ON",
+  "toggleOff": "OFF",
   "tabs": {
     "general": "GERAL",
     "appearance": "APARÊNCIA",
@@ -24,6 +31,13 @@
     "compactMode": "Modo compacto",
     "compactModeDesc": "Interface mais densa e compacta",
     "uiScale": "Escala da interface",
+    "runtime": "Runtime",
+    "scale": "Escala",
+    "reset": "Reset",
+    "showOnboardingAgain": "Mostrar onboarding novamente",
+    "resetColors": "Cores",
+    "resetFont": "Fonte",
+    "resetGeneral": "Geral",
     "resetSettings": "Restaurar configurações padrão",
     "resetConfirm": "Restaurar todas as configurações para o padrão?",
     "firstRunComplete": "Introdução concluída"
@@ -39,6 +53,21 @@
     "glassBlurSubtle": "Sutil",
     "glassBlurMedium": "Médio",
     "glassBlurStrong": "Forte",
+    "windowGlass": "Vidro da janela",
+    "shellModeGlass": "Mais glass",
+    "shellModeSolid": "Profissional",
+    "preview": "Preview",
+    "reduceEffectsGlassNotice": "Reduzir efeitos pesados está ativo; o vidro usa uma camada opaca para preservar legibilidade.",
+    "themeExchange": "Troca de tema",
+    "copyTerminalTheme": "Copiar tema de terminal",
+    "backupSettingsYaml": "Backup das configurações YAML",
+    "importPlaceholder": "cole YAML/JSON de configurações ou YAML de tema de terminal...",
+    "ready": "PRONTO",
+    "yamlJson": "YAML / JSON",
+    "lowContrast": "Baixo contraste: {{fields}}",
+    "contrastBasePrimary": "Base / texto primário",
+    "contrastSurfaceSecondary": "Superfície / texto secundário",
+    "contrastElevatedAccent": "Elevado / destaque teal",
     "importTheme": "Importar tema",
     "exportTheme": "Exportar tema",
     "groups": {
@@ -53,7 +82,12 @@
     "family": "Família de fonte",
     "monoFamily": "Fonte monoespaçada",
     "baseSize": "Tamanho base",
-    "lineHeight": "Altura de linha"
+    "lineHeight": "Altura de linha",
+    "metrics": "Métricas",
+    "preview": "Preview",
+    "previewTitle": "BLACKHORN SECURITY ORCHESTRATOR",
+    "previewTelemetry": "scan.module_completed · assets=489 · status=completed",
+    "previewCommand": "$ blackhorn run --profile stealth --rate-limit 1"
   },
   "workflow": {
     "title": "Fluxo de trabalho",
@@ -64,7 +98,16 @@
     "evidenceDir": "Diretório de evidências",
     "reportsDir": "Diretório de relatórios",
     "moduleTimeouts": "Timeouts dos módulos",
-    "reqPerSec": "req/s"
+    "reqPerSec": "req/s",
+    "directories": "Diretórios",
+    "rateLimit": "Rate limit",
+    "globalRequestsSec": "Requisições globais/s",
+    "enableProfile": "Ativar perfil",
+    "disabledByDefault": "Desativados por padrão",
+    "disabledByDefaultDesc": "Estas ferramentas começam desativadas em novos planos de recon. O impacto nas dependências é recalculado pelo core antes da execução.",
+    "disabled": "desativado",
+    "moduleTimeoutsDesc": "Sobrescreve o timeout padrão de 300s por módulo. 0 = usar padrão.",
+    "secondsShort": "s"
   },
   "integrations": {
     "title": "Integrações",
@@ -74,7 +117,11 @@
     "proxy": "Proxy",
     "proxyUrl": "URL do proxy",
     "proxyEnabled": "Proxy ativo",
-    "notifications": "Notificações"
+    "notifications": "Notificações",
+    "httpProxy": "Proxy HTTP",
+    "webhookDesc": "Envia eventos em achados e conclusão do scan",
+    "proxyDesc": "Roteia tráfego do scan pelo proxy",
+    "notificationsDesc": "Alerta para achados críticos/altos"
   },
   "shortcuts": {
     "title": "Atalhos de teclado",
@@ -85,7 +132,9 @@
     "findings": "Achados",
     "report": "Relatório",
     "tools": "Ferramentas",
-    "recent": "Scans recentes"
+    "recent": "Scans recentes",
+    "globalShortcuts": "Atalhos globais",
+    "hint": "Use Meta, Control, Alt e Shift separados por +. Exemplo: Meta+K."
   },
   "diagnostics": {
     "title": "Diagnósticos",
@@ -98,14 +147,76 @@
     "updating": "Atualizando...",
     "copyLogs": "Copiar logs",
     "exportSettings": "Exportar configurações",
-    "importSettings": "Importar configurações"
+    "importSettings": "Importar configurações",
+    "ready": "PRONTO",
+    "notChecked": "NÃO VERIFICADO",
+    "copied": "COPIADO",
+    "checking": "VERIFICANDO",
+    "coreHealth": "Saúde do core",
+    "crashDiagnostics": "Diagnóstico de crash",
+    "crashDiagnosticsDesc": "Diagnósticos incluem logs do frontend, flags de runtime e configurações não secretas do app.",
+    "copyDiagnosticsJson": "Copiar diagnóstico JSON",
+    "coreCrashLog": "Log de crash do core",
+    "updates": "Atualizações",
+    "updatesDesc": "Atualizações usam um manifest HTTPS assinado. Instalar baixa o pacote verificado, aplica e reinicia o BLACKHORN.",
+    "checkUpdates": "Verificar updates",
+    "installUpdate": "Instalar update",
+    "installingUpdate": "INSTALANDO UPDATE",
+    "changelog": "Changelog",
+    "crashLogSize": "{{lines}} linhas · {{kb}} KB",
+    "noCrashes": "Nenhum crash registrado",
+    "load": "CARREGAR",
+    "ok": "OK",
+    "degraded": "DEGRADADO",
+    "writable": "GRAVÁVEL",
+    "check": "VERIFICAR",
+    "coreHealthUnavailable": "SAÚDE DO CORE INDISPONÍVEL",
+    "changelogItems": {
+      "20260601": "Telemetria real de scan, relatórios Markdown, diagnósticos de stdout/comando/PID por módulo, modo foco e sincronização de rate-limit por perfil.",
+      "20260531": "Hub de configurações, presets premium de tema, identidade de relatório e diagnósticos de ferramentas mais ricos.",
+      "20260530": "Data Matrix ao vivo, radar de assets, painel de observabilidade e layout aprimorado do plano de scan."
+    },
+    "installUpdate": "Install update"
   },
   "branding": {
     "title": "Identidade",
     "companyName": "Nome da empresa",
     "analystName": "Nome do analista",
     "reportFooter": "Rodapé do relatório",
-    "primaryColor": "Cor principal"
+    "primaryColor": "Cor principal",
+    "companyPlaceholder": "BLACKHORN Security",
+    "analystPlaceholder": "Seu nome",
+    "footerPlaceholder": "Confidencial — Apenas para uso autorizado"
+  },
+  "moduleConfig": {
+    "enabled": "Ativado",
+    "disabled": "Desativado",
+    "intensity": "Intensidade",
+    "intensityDesc": {
+      "PASSIVE": "Consulta apenas fontes externas. Sem contato direto com o alvo.",
+      "SAFE": "Sondas HTTP seguras. Não modifica estado nem envia payloads destrutivos.",
+      "STANDARD": "Técnicas ativas padrão de pentest. Pode gerar ruído em logs.",
+      "AGGRESSIVE": "Alta intensidade. Pode estressar sistemas frágeis. Requer aprovação explícita."
+    },
+    "moduleState": "Estado do módulo",
+    "timeout": "Timeout",
+    "timeoutSummary": "~{{effective}}m · padrão {{defaultValue}}m",
+    "seconds": "s",
+    "resetDefault": "Resetar para o padrão",
+    "commandParameters": "Parâmetros do comando",
+    "apiKeys": "API keys / tokens",
+    "produces": "Produz",
+    "requires": "Requer",
+    "category": "Categoria",
+    "done": "Concluído",
+    "configured": "configurado",
+    "notConfigured": "não configurado"
+  },
+  "errors": {
+    "clipboardUnavailable": "API da área de transferência indisponível",
+    "copyFailed": "Cópia falhou: {{error}}",
+    "crashLogFailed": "Falha ao carregar log de crash: {{error}}",
+    "coreHealthFailed": "Falha ao verificar saúde do core: {{error}}"
   },
   "savedAt": "Salvo às {{time}}",
   "unsavedChanges": "Alterações não salvas"

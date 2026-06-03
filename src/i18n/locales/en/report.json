@@ -8,7 +8,9 @@
     "json": "JSON",
     "csv": "CSV",
     "sarif": "SARIF",
-    "markdown": "Markdown"
+    "markdown": "Markdown",
+    "md": "MD",
+    "evidenceZip": "Evidence ZIP"
   },
   "sections": {
     "executive": "Executive summary",
@@ -16,11 +18,16 @@
     "assets": "Asset inventory",
     "timeline": "Timeline",
     "methodology": "Methodology",
-    "remediation": "Remediation plan"
+    "remediation": "Remediation plan",
+    "findingsBySeverity": "Findings by severity",
+    "topFindings": "Top findings",
+    "exportReport": "Export report",
+    "reportSnapshots": "Report snapshots"
   },
   "meta": {
     "target": "Target",
     "profile": "Profile",
+    "generated": "Generated",
     "date": "Date",
     "duration": "Duration",
     "analyst": "Analyst",
@@ -36,7 +43,54 @@
     "info": "INFO",
     "totalFindings": "Total findings",
     "totalAssets": "Total assets",
-    "riskScore": "Risk score"
+    "riskScore": "Risk score",
+    "findings": "Findings",
+    "assets": "Assets",
+    "scanTime": "Scan time"
+  },
+  "header": {
+    "title": "BLACKHORN Security Assessment"
+  },
+  "types": {
+    "technical": "Technical",
+    "executive": "Executive"
+  },
+  "summary": {
+    "counts": "{{findings}} finding(s) · {{assets}} assets"
+  },
+  "severity": {
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "info": "Info"
+  },
+  "riskLabels": {
+    "critical": "Critical risk",
+    "high": "High risk",
+    "medium": "Medium risk",
+    "low": "Low risk",
+    "none": "No findings"
+  },
+  "empty": {
+    "noFindings": "No findings were recorded for this scan."
+  },
+  "actions": {
+    "exportHtml": "Export HTML",
+    "open": "Open",
+    "download": "Save",
+    "reveal": "Finder"
+  },
+  "notices": {
+    "generated": "Generated {{file}}",
+    "opened": "Opened {{file}}",
+    "saved": "Saved to {{path}}",
+    "revealed": "Revealed in Finder"
+  },
+  "errors": {
+    "loadHistory": "Failed to load report history: {{error}}",
+    "generate": "Failed to generate {{format}}: {{error}}",
+    "snapshotAction": "Failed to run {{action}} on report: {{error}}"
   },
   "noData": "No scan data available to generate a report.",
   "generating": "Generating report...",
