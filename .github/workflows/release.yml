@@ -1,0 +1,107 @@
+name: BLACKHORN Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, for example v0.1.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS release artifacts
+    runs-on: macos-latest
+    env:
+      BLACKHORN_UPDATE_ENDPOINT: ${{ vars.BLACKHORN_UPDATE_ENDPOINT || 'https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}' }}
+      BLACKHORN_UPDATE_ARTIFACT_URL: ${{ vars.BLACKHORN_UPDATE_ARTIFACT_URL || format('https://updates.blackhorn.app/releases/{0}/BLACKHORN.app.tar.gz', github.ref_name || inputs.tag) }}
+      BLACKHORN_UPDATE_MANIFEST_URL: ${{ vars.BLACKHORN_UPDATE_MANIFEST_URL }}
+      BLACKHORN_RELEASE_TAG: ${{ github.ref_name || inputs.tag }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          ref: ${{ github.ref_name || inputs.tag }}
+
+      - uses: actions/setup-node@v6.4.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - uses: actions/setup-go@v6.4.0
+        with:
+          go-version-file: orbit-core/go.mod
+          cache-dependency-path: orbit-core/go.sum
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2.9.1
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm run release:version-check
+      - run: npm run build
+      - run: npm run core:test
+      - run: go vet ./...
+        working-directory: orbit-core
+      - run: go test -race ./...
+        working-directory: orbit-core
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        working-directory: orbit-core
+      - run: cargo check --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - run: npm audit --omit=dev
+      - run: npm run release:notes
+
+      - name: Build signed Tauri release
+        run: npm run app:build:signed
+
+      - name: Generate updater manifest
+        run: npm run release:update-manifest
+
+      - name: Verify updater release inputs
+        run: npm run release:updater-check:strict
+
+      - name: Collect release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${BLACKHORN_RELEASE_TAG#v}"
+          mkdir -p release-artifacts
+          cp "src-tauri/target/release/bundle/dmg/BLACKHORN_${version}_aarch64.dmg" release-artifacts/
+          cp src-tauri/target/release/bundle/macos/BLACKHORN.app.tar.gz release-artifacts/
+          cp src-tauri/target/release/bundle/macos/BLACKHORN.app.tar.gz.sig release-artifacts/
+          cp release-notes/latest.json release-artifacts/latest.json
+          (cd release-artifacts && shasum -a 256 * | sort -k2 > sha256.txt)
+
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: blackhorn-${{ github.ref_name || inputs.tag }}-macos
+          path: release-artifacts/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${BLACKHORN_RELEASE_TAG#v}"
+          gh release create "$BLACKHORN_RELEASE_TAG" release-artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --latest \
+            --title "BLACKHORN $BLACKHORN_RELEASE_TAG" \
+            --notes-file "release-notes/BLACKHORN-${version}.md"

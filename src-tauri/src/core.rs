@@ -57,7 +57,11 @@ impl CoreState {
 }
 
 pub async fn start_sidecar(app: AppHandle, core_url: String, core_process: CoreProcess) {
-    let port = core_url.split(':').last().unwrap_or("52834").to_string();
+    let port = core_url
+        .split(':')
+        .next_back()
+        .unwrap_or("52834")
+        .to_string();
     tracing::info!("Starting orbit-core sidecar on port {}", port);
 
     let shell = app.shell();

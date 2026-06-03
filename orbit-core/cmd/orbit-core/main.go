@@ -61,13 +61,7 @@ func main() {
 		DataDir:     *dataDir,
 	})
 
-	httpServer := &http.Server{
-		Addr:         fmt.Sprintf("127.0.0.1:%d", *port),
-		Handler:      srv.Router(),
-		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 120 * time.Second,
-		IdleTimeout:  60 * time.Second,
-	}
+	httpServer := newHTTPServer(fmt.Sprintf("127.0.0.1:%d", *port), srv.Router())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -110,4 +104,16 @@ func defaultDataDirForHome(home string) string {
 		return legacy
 	}
 	return preferred
+}
+
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
 }

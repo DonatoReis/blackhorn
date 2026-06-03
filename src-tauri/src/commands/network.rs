@@ -36,7 +36,7 @@ struct WifiSignal {
 
 #[tauri::command]
 pub async fn get_network_telemetry() -> CommandResult<NetworkTelemetry> {
-    Ok(tauri::async_runtime::spawn_blocking(read_network_telemetry).await??)
+    tauri::async_runtime::spawn_blocking(read_network_telemetry).await?
 }
 
 fn read_network_telemetry() -> CommandResult<NetworkTelemetry> {

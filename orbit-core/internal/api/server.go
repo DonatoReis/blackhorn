@@ -68,7 +68,12 @@ func NewServer(cfg Config) *Server {
 
 func (s *Server) Router() http.Handler {
 	r := chi.NewRouter()
+	r.Use(middleware.RequestID)
+	r.Use(requestIDHeader)
+	r.Use(middleware.ClientIPFromRemoteAddr)
+	r.Use(securityHeaders)
 	r.Use(crashRecovery(s.cfg.DataDir))
+	r.Use(middleware.ThrottleBacklog(128, 256, 250*time.Millisecond))
 	r.Use(requestLogger)
 	r.Use(corsLocal)
 
@@ -153,6 +158,26 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
+func requestIDHeader(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requestID := middleware.GetReqID(r.Context()); requestID != "" {
+			w.Header().Set(middleware.RequestIDHeader, requestID)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // requestLogger loga apenas requests lentos (>500ms) ou com status >= 500.
 // Evita o ruído do middleware.Logger padrão que imprime cada request.
 func requestLogger(next http.Handler) http.Handler {
@@ -169,6 +194,7 @@ func requestLogger(next http.Handler) http.Handler {
 		status := ww.Status()
 		if status >= 500 || elapsed > 500*time.Millisecond {
 			slog.Warn("http request",
+				"request_id", middleware.GetReqID(r.Context()),
 				"method", r.Method,
 				"path", r.URL.Path,
 				"status", status,

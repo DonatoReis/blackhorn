@@ -11,6 +11,7 @@ const MAX_REPORT_HISTORY_LIMIT: i32 = 200;
 const MAX_REPORT_HISTORY_OFFSET: i32 = 1_000_000;
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn generate_report(
     scan_id: String,
     format: String,

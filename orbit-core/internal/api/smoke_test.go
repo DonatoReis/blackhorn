@@ -99,6 +99,37 @@ func TestHealthIncludesMemoryStats(t *testing.T) {
 	}
 }
 
+func TestRouterAppliesSecurityAndRequestIDHeaders(t *testing.T) {
+	database, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer database.Close()
+
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	rec := httptest.NewRecorder()
+	NewServer(Config{Version: "smoke", DB: database, DataDir: t.TempDir()}).Router().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("health returned %d: %s", rec.Code, rec.Body.String())
+	}
+
+	wantHeaders := map[string]string{
+		"Content-Security-Policy":      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+		"Cross-Origin-Resource-Policy": "same-origin",
+		"Referrer-Policy":              "no-referrer",
+		"X-Content-Type-Options":       "nosniff",
+		"X-Frame-Options":              "DENY",
+	}
+	for header, want := range wantHeaders {
+		if got := rec.Header().Get(header); got != want {
+			t.Fatalf("%s = %q, want %q", header, got, want)
+		}
+	}
+	if got := rec.Header().Get("X-Request-Id"); got == "" {
+		t.Fatal("X-Request-Id header is missing")
+	}
+}
+
 func TestModuleSettingsRoundtrip(t *testing.T) {
 	database, err := db.Open(t.TempDir())
 	if err != nil {
