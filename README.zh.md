@@ -2,7 +2,7 @@
 
 <br/>
 
-<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="560"/>
+<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="460"/>
 
 <br/>
 
