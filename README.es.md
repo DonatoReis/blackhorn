@@ -1,0 +1,261 @@
+<div align="center">
+
+<br/>
+
+```
+██████╗ ██╗      █████╗  ██████╗██╗  ██╗██╗  ██╗ ██████╗ ██████╗ ███╗   ██╗
+██╔══██╗██║     ██╔══██╗██╔════╝██║ ██╔╝██║  ██║██╔═══██╗██╔══██╗████╗  ██║
+██████╔╝██║     ███████║██║     █████╔╝ ███████║██║   ██║██████╔╝██╔██╗ ██║
+██╔══██╗██║     ██╔══██║██║     ██╔═██╗ ██╔══██║██║   ██║██╔══██╗██║╚██╗██║
+██████╔╝███████╗██║  ██║╚██████╗██║  ██╗██║  ██║╚██████╔╝██║  ██║██║ ╚████║
+╚═════╝ ╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝
+```
+
+### Orquestador de Seguridad
+
+**Evaluaciones de seguridad ofensivo-defensivas autorizadas, completamente automatizadas.**
+
+<br/>
+
+[![Versión](https://img.shields.io/badge/versión-0.1.0-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](https://github.com/DonatoReis/blackhorn/releases)
+[![Plataforma](https://img.shields.io/badge/plataforma-macOS%20%7C%20Linux-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](#instalación)
+[![Licencia](https://img.shields.io/badge/licencia-propietaria-0d0d0d?style=flat-square&labelColor=0d0d0d&color=444)](LICENSE)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-0d0d0d?style=flat-square&labelColor=0d0d0d&color=24c8db)](https://tauri.app)
+[![Go](https://img.shields.io/badge/Go-1.26-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00ADD8)](https://golang.org)
+[![React](https://img.shields.io/badge/React-19-0d0d0d?style=flat-square&labelColor=0d0d0d&color=61dafb)](https://react.dev)
+
+<br/>
+
+[English](README.md) · [Português (BR)](README.pt-BR.md) · **Español** · [Русский](README.ru.md) · [中文](README.zh.md)
+
+</div>
+
+---
+
+## Descripción General
+
+BLACKHORN es un **orquestador de seguridad de escritorio** que encadena herramientas ofensivas estándar de la industria en un único pipeline coherente — desde el reconocimiento pasivo hasta el escaneo profundo de vulnerabilidades — sin ningún código de integración manual.
+
+Tú eliges un objetivo, un perfil de escaneo, y BLACKHORN hace el resto: construye un plan de ejecución, ejecuta cada herramienta en el orden correcto, correlaciona los hallazgos, puntúa el riesgo y genera un informe profesional de pentest. Todo localmente, con control total sobre límites de tasa y alcance.
+
+> **Solo para uso autorizado.** BLACKHORN requiere confirmación explícita de autorización antes de ejecutar cualquier escaneo activo. El escaneo ofensivo contra objetivos que no posees o para los que no tienes permiso escrito es ilegal en la mayoría de las jurisdicciones.
+
+---
+
+## Funcionalidades
+
+### Perfiles de Escaneo
+
+| Perfil | Intensidad | Descripción |
+|--------|------------|-------------|
+| `passive` | ◼ Pasivo | DNS, WHOIS, certificados, Wayback — sin solicitudes activas |
+| `stealth` | ◼ Pasivo | Igual al pasivo, menor huella |
+| `fast` | ◼◼ Activo Seguro | Sondeo HTTP rápido + escaneo de puertos |
+| `safe_active` | ◼◼ Activo Seguro | Reconocimiento completo sin sondas intrusivas |
+| `standard` | ◼◼◼ Estándar | Pipeline completo: recon → crawl → escaneo de vulnerabilidades |
+| `deep` | ◼◼◼◼ Agresivo | Todos los módulos, profundidad máxima |
+| `aggressive` | ◼◼◼◼ Agresivo | Deep + sin límites de tasa — requiere aprobación |
+
+### Pipeline de Módulos
+
+BLACKHORN orquesta **29+ herramientas de seguridad** en 5 etapas. Cada módulo declara qué consume y produce; el planificador construye un DAG de dependencias automáticamente.
+
+```
+Etapa 0 — Reconocimiento Pasivo
+  subfinder · simplerecon · whois · dig · openssl · trufflehog · gitleaks
+
+Etapa 1 — Sondeo Activo
+  dnsx · naabu · httpx · waybackurls · paramspider · takeover
+
+Etapa 2 — Fingerprinting y Enriquecimiento
+  whatweb · uro · unfurl · testssl · corsy · arjun · sensitive · graphql
+
+Etapa 3 — Crawling + Validación de URL
+  katana → httpx-validate (filtro anti-soft-404)
+
+Etapa 4 — Escaneo de Vulnerabilidades
+  nuclei · kxss · dalfox · wpscan · ssti · openredirect · verbtamper · jwtaudit
+```
+
+### Motor Anti-Soft-404
+
+BLACKHORN incluye un sistema de reducción de falsos positivos en tres capas para URLs históricas:
+
+1. **Filtro Etapa 1** — `httpx` descarta endpoints con títulos de soft-404 o cuerpos casi vacíos antes de que entren al contexto
+2. **Filtro Etapa 3** — `katana` descarta respuestas no-200 y cuerpos soft-404 de los resultados de crawling inline
+3. **Módulo `httpx-validate`** — un segundo pase dedicado de httpx que valida todas las URLs históricas/rastreadas antes de que se ejecuten los módulos de ataque
+
+### Informes
+
+Exporta en 7 formatos directamente desde la interfaz:
+
+| Formato | Uso |
+|---------|-----|
+| **HTML** | Informe interactivo completo con estilos integrados |
+| **PDF** | Versión imprimible para ejecutivos |
+| **JSON** | Hallazgos legibles por máquina para integraciones |
+| **CSV** | Importación en hojas de cálculo para seguimiento |
+| **Markdown** | Informes compatibles con Git |
+| **SARIF** | GitHub Code Scanning / integración con IDEs |
+| **ZIP de Evidencias** | Paquete bruto de evidencias de solicitud/respuesta |
+
+Se admiten tipos de informe **Técnico** y **Ejecutivo**.
+
+### Otros Aspectos Destacados
+
+- **Actualizador automático** — manifiestos de actualización firmados (ed25519), descarga e instalación en la app
+- **Puntuación de confianza** — cada hallazgo recibe una puntuación de confianza de la máquina antes de mostrarse
+- **Registro de decisiones** — cada decisión de omitir/descartar emitida por el pipeline se registra y es visualizable en vivo
+- **Capa de observabilidad** — métricas por módulo, conteos de activos, tasas de hallazgos
+- **Puntuación de riesgo** — puntuación de riesgo estilo CVSS agregada (0–10) por escaneo
+- **Política de alcance** — define dominios permitidos y CIDRs bloqueados; todos los módulos lo respetan
+- **Limitación de tasa** — límites de tasa globales y por perfil previenen DoS accidental
+- **Detección de DNS comodín** — los módulos de permutación se vuelven conservadores cuando `*.dominio` resuelve cualquier cosa
+- **Paleta de comandos** — navegación centrada en teclado (`⌘K` por defecto)
+- **Modo enfoque** — vista de escaneo a pantalla completa con interfaz mínima
+- **Atajos de teclado personalizados** — totalmente reasignables desde la configuración
+
+---
+
+## Arquitectura
+
+### Stack Tecnológico
+
+| Capa | Tecnología |
+|------|-----------|
+| Shell de escritorio | Tauri v2 (Rust) |
+| Frontend | React 19, TypeScript, Vite 8, Zustand |
+| Core backend | Go 1.26 |
+| Enrutador HTTP | chi v5 |
+| Base de datos | SQLite (via `mattn/go-sqlite3`) |
+| IPC | Comandos Tauri + Server-Sent Events |
+| Actualizaciones | Tauri Updater v2 + firmas ed25519 |
+| Build | Cargo + toolchain Go + Vite |
+
+---
+
+## Requisitos
+
+### Herramientas de Ejecución
+
+| Herramienta | Usada por |
+|-------------|-----------|
+| [subfinder](https://github.com/projectdiscovery/subfinder) | Descubrimiento de subdominios |
+| [dnsx](https://github.com/projectdiscovery/dnsx) | Resolución y sondeo DNS |
+| [httpx](https://github.com/projectdiscovery/httpx) | Sondeo web y validación |
+| [naabu](https://github.com/projectdiscovery/naabu) | Escaneo de puertos |
+| [nuclei](https://github.com/projectdiscovery/nuclei) | Detección de vulnerabilidades |
+| [katana](https://github.com/projectdiscovery/katana) | Rastreo web |
+| [waybackurls](https://github.com/tomnomnom/waybackurls) | Descubrimiento de URLs históricas |
+| [dalfox](https://github.com/hahwul/dalfox) | Escaneo XSS |
+| [kxss](https://github.com/tomnomnom/hacks/tree/master/kxss) | Detección de XSS reflejado |
+| [wpscan](https://github.com/wpscanteam/wpscan) | Auditoría WordPress |
+| [testssl.sh](https://github.com/drwetter/testssl.sh) | Auditoría TLS |
+| [whatweb](https://github.com/urbanadventurer/WhatWeb) | Fingerprinting web |
+| [trufflehog](https://github.com/trufflesecurity/trufflehog) | Detección de secretos |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | Escaneo de secretos Git |
+| [corsy](https://github.com/s0md3v/Corsy) | Configuraciones incorrectas de CORS |
+| [arjun](https://github.com/s0md3v/Arjun) | Descubrimiento de parámetros HTTP |
+| [uro](https://github.com/s0md3v/uro) | Deduplicación de URLs |
+| [unfurl](https://github.com/tomnomnom/unfurl) | Análisis de URLs |
+| [simplerecon](https://github.com/storenth/simplerecon) | Framework de reconocimiento |
+| [paramspider](https://github.com/devanshbatham/ParamSpider) | Descubrimiento de parámetros |
+
+La pantalla **Herramientas** de BLACKHORN muestra qué herramientas están instaladas y permite instalar las faltantes con un clic.
+
+### Dependencias de Build
+
+- [Go 1.22+](https://golang.org/dl/)
+- [Node.js 20+](https://nodejs.org)
+- [Rust + Cargo](https://rustup.rs/) (stable)
+- [Tauri CLI v2](https://tauri.app/start/prerequisites/) (`npm install -g @tauri-apps/cli`)
+
+---
+
+## Instalación
+
+### Descarga (Recomendado)
+
+Los instaladores precompilados están disponibles en la página de [Releases](https://github.com/DonatoReis/blackhorn/releases).
+
+| Plataforma | Archivo |
+|------------|---------|
+| macOS (Apple Silicon) | `BLACKHORN_0.x.x_aarch64.dmg` |
+| macOS (Intel) | `BLACKHORN_0.x.x_x64.dmg` |
+| Linux (x86_64) | `blackhorn_0.x.x_amd64.AppImage` |
+
+### Compilar desde el Código Fuente
+
+```bash
+# 1. Clona el repositorio
+git clone https://github.com/DonatoReis/blackhorn.git
+cd blackhorn
+
+# 2. Instala las dependencias de Node.js
+npm install
+
+# 3. Compila el binario Go core
+npm run core:build          # macOS Apple Silicon
+npm run core:build:linux    # Linux x86_64
+
+# 4. Compila y empaqueta la app de escritorio localmente
+npm run app:build
+
+# El instalador estará en: src-tauri/target/release/bundle/
+```
+
+### Modo de Desarrollo
+
+```bash
+# Compila el core + inicia Tauri dev con hot-reload
+npm run dev:full
+
+# O por separado:
+npm run core:build    # compila el binario Go una vez
+npm run tauri dev     # inicia el servidor de desarrollo Tauri
+```
+
+---
+
+## Seguridad
+
+BLACKHORN es una herramienta de seguridad — su propia seguridad importa.
+
+- **Aplicación de alcance**: todos los módulos verifican la `ScopePolicy` antes de enviar solicitudes; los objetivos fuera de alcance son bloqueados a nivel del executor
+- **Firma de actualizaciones**: cada artefacto de actualización se verifica contra una clave pública ed25519 integrada; las actualizaciones adulteradas o no firmadas son rechazadas
+- **Sin telemetría**: BLACKHORN no envía datos de escaneo, hallazgos ni métricas de uso a servidores externos
+- **Local primero**: todos los datos se almacenan en una base de datos SQLite local; nada sale de tu máquina a menos que lo exportes explícitamente
+
+Para reportar una vulnerabilidad, abre un [GitHub Security Advisory](https://github.com/DonatoReis/blackhorn/security/advisories/new) — no abras un issue público.
+
+---
+
+## Contribuir
+
+Los pull requests son bienvenidos. Para cambios significativos, abre un issue primero para discutir el enfoque.
+
+### Directrices
+
+- Mantén los módulos autocontenidos: un archivo Go por wrapper de herramienta
+- Cada nuevo módulo necesita al menos un test en `_test.go`
+- Ejecuta `npm run typecheck` y `npm run core:test` antes de enviar
+- Sigue el estilo de código existente
+- Mensajes de commit: modo imperativo, tiempo presente (`Add katana timeout option`)
+
+---
+
+## Licencia
+
+BLACKHORN es software propietario. Consulta [LICENSE](LICENSE) para los términos.
+
+Las herramientas de seguridad incluidas (subfinder, nuclei, katana, etc.) están sujetas a sus propias licencias respectivas.
+
+---
+
+<div align="center">
+
+Construido para profesionales de seguridad autorizados.
+
+**[Releases](https://github.com/DonatoReis/blackhorn/releases) · [Issues](https://github.com/DonatoReis/blackhorn/issues) · [Seguridad](https://github.com/DonatoReis/blackhorn/security)**
+
+</div>
