@@ -2,14 +2,9 @@
 
 <br/>
 
-```
-██████╗ ██╗      █████╗  ██████╗██╗  ██╗██╗  ██╗ ██████╗ ██████╗ ███╗   ██╗
-██╔══██╗██║     ██╔══██╗██╔════╝██║ ██╔╝██║  ██║██╔═══██╗██╔══██╗████╗  ██║
-██████╔╝██║     ███████║██║     █████╔╝ ███████║██║   ██║██████╔╝██╔██╗ ██║
-██╔══██╗██║     ██╔══██║██║     ██╔═██╗ ██╔══██║██║   ██║██╔══██╗██║╚██╗██║
-██████╔╝███████╗██║  ██║╚██████╗██║  ██╗██║  ██║╚██████╔╝██║  ██║██║ ╚████║
-╚═════╝ ╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝
-```
+<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="560"/>
+
+<br/>
 
 ### Orquestrador de Segurança
 
@@ -39,6 +34,23 @@ BLACKHORN é um **orquestrador de segurança desktop** que encadeia ferramentas 
 Você escolhe um alvo, um perfil de escaneamento, e o BLACKHORN faz o resto: constrói um plano de execução, roda cada ferramenta na ordem correta, correlaciona os achados, pontua o risco e gera um relatório profissional de pentest. Tudo localmente, com controle total sobre limites de taxa e escopo.
 
 > **Uso autorizado apenas.** O BLACKHORN exige confirmação explícita de autorização antes de executar qualquer varredura ativa. Escaneamento ofensivo em alvos que você não possui ou para os quais não tem permissão escrita é ilegal na maioria das jurisdições.
+
+---
+
+## Screenshots
+
+<div align="center">
+<table>
+<tr>
+<td align="center"><b>Entrada de Alvo & Perfis de Escaneamento</b></td>
+<td align="center"><b>Plano de Execução — DAG de Módulos</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/home.png" width="420" alt="Target Input"/></td>
+<td align="center"><img src="docs/screenshots/target.png" width="420" alt="Scan Plan"/></td>
+</tr>
+</table>
+</div>
 
 ---
 

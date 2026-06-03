@@ -2,14 +2,9 @@
 
 <br/>
 
-```
-██████╗ ██╗      █████╗  ██████╗██╗  ██╗██╗  ██╗ ██████╗ ██████╗ ███╗   ██╗
-██╔══██╗██║     ██╔══██╗██╔════╝██║ ██╔╝██║  ██║██╔═══██╗██╔══██╗████╗  ██║
-██████╔╝██║     ███████║██║     █████╔╝ ███████║██║   ██║██████╔╝██╔██╗ ██║
-██╔══██╗██║     ██╔══██║██║     ██╔═██╗ ██╔══██║██║   ██║██╔══██╗██║╚██╗██║
-██████╔╝███████╗██║  ██║╚██████╗██║  ██╗██║  ██║╚██████╔╝██║  ██║██║ ╚████║
-╚═════╝ ╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝
-```
+<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="560"/>
+
+<br/>
 
 ### Security Orchestrator
 
@@ -53,16 +48,8 @@ You pick a target, a scan profile, and BLACKHORN does the rest: it builds an exe
 <td align="center"><b>Execution Plan — Module DAG</b></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/screenshots/target.png" width="420" alt="Target Input"/></td>
-<td align="center"><img src="docs/screenshots/plan.png" width="420" alt="Scan Plan"/></td>
-</tr>
-<tr>
-<td align="center"><b>Live Scan Progress</b></td>
-<td align="center"><b>Security Assessment Report</b></td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/progress.png" width="420" alt="Scan Progress"/></td>
-<td align="center"><img src="docs/screenshots/report.png" width="420" alt="Report"/></td>
+<td align="center"><img src="docs/screenshots/home.png" width="420" alt="Target Input"/></td>
+<td align="center"><img src="docs/screenshots/target.png" width="420" alt="Scan Plan"/></td>
 </tr>
 </table>
 </div>
