@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ORBIT",
+  "productName": "BLACKHORN",
   "version": "0.1.0",
-  "identifier": "dev.orbit.desktop",
+  "identifier": "dev.blackhorn.desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -15,7 +15,8 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "ORBIT — Security Orchestrator",
+        "label": "main",
+        "title": "BLACKHORN — Security Orchestrator",
         "width": 1280,
         "height": 800,
         "minWidth": 960,

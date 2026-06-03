@@ -13,9 +13,7 @@ use tauri::{
     image::Image,
     menu::{MenuBuilder, MenuItemBuilder},
     tray::{TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, Runtime,
 };
-use tauri_plugin_positioner::{Position, WindowExt};
 
 const TRAY_SHOW_ID: &str = "orbit-show";
 const TRAY_HIDE_ID: &str = "orbit-hide";
@@ -25,7 +23,7 @@ pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "orbit=debug".into()),
+                .unwrap_or_else(|_| "orbit=info".into()),
         )
         .init();
 
@@ -33,6 +31,8 @@ pub fn run() {
     let core_process_for_exit = core_process.clone();
     let quitting = Arc::new(AtomicBool::new(false));
     let quitting_for_exit = quitting.clone();
+    let suppress_reopen = Arc::new(AtomicBool::new(false));
+    let suppress_reopen_for_run = suppress_reopen.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
@@ -74,6 +74,9 @@ pub fn run() {
             commands::tools::update_tools,
             commands::tools::repair_tools,
             commands::tools::tool_diagnostic,
+            commands::tools::get_module_settings_schema,
+            commands::tools::get_module_settings,
+            commands::tools::set_module_settings,
             commands::tools::get_module_timeouts,
             commands::tools::set_module_timeout,
             commands::tools::set_module_timeouts,
@@ -86,6 +89,8 @@ pub fn run() {
             commands::health::core_health,
             commands::health::get_crash_log,
             commands::network::get_network_telemetry,
+            commands::window::restore_main_window,
+            commands::window::complete_quick_target,
         ])
         .setup(move |app| {
             use tauri::Manager;
@@ -96,10 +101,10 @@ pub fn run() {
             let quitting = quitting.clone();
 
             if let Some(window) = app.get_webview_window("main") {
-                apply_window_glass(&window);
+                commands::window::apply_window_glass(&window);
             }
 
-            install_tray(app, core_process.clone(), quitting.clone())?;
+            install_tray(app, core_process.clone(), quitting.clone(), suppress_reopen.clone())?;
 
             if let Some(window) = app.get_webview_window("main") {
                 let core_process_for_close = core_process.clone();
@@ -127,52 +132,38 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building ORBIT");
+        .expect("error while building BLACKHORN");
 
-    app.run(move |_app_handle, event| {
-        if matches!(
-            event,
-            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
-        ) {
-            quitting_for_exit.store(true, Ordering::SeqCst);
-            core_process_for_exit.kill();
+    app.run(move |app_handle, event| {
+        match event {
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+                quitting_for_exit.store(true, Ordering::SeqCst);
+                core_process_for_exit.kill();
+            }
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => {
+                // suppress_reopen é setado quando o tray é clicado para abrir o compacto,
+                // evitando que o Reopen espúrio abra a janela principal logo em seguida.
+                if suppress_reopen_for_run.swap(false, Ordering::SeqCst) {
+                    return;
+                }
+                // Dock click / reopen sempre fecha o compacto e foca a janela principal.
+                commands::window::close_quick_target_window(app_handle);
+                commands::window::show_main_window(app_handle);
+            }
+            _ => {}
         }
     });
-}
-
-fn apply_window_glass<R: Runtime>(window: &tauri::WebviewWindow<R>) {
-    #[cfg(target_os = "macos")]
-    {
-        if let Err(err) = window_vibrancy::apply_vibrancy(
-            window,
-            window_vibrancy::NSVisualEffectMaterial::HudWindow,
-            Some(window_vibrancy::NSVisualEffectState::Active),
-            Some(16.0),
-        ) {
-            tracing::warn!("failed to apply macOS vibrancy: {}", err);
-        }
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        if let Err(err) = window_vibrancy::apply_blur(window, Some((10, 10, 10, 190))) {
-            tracing::warn!("failed to apply Windows blur: {}", err);
-        }
-    }
-
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    {
-        let _ = window;
-    }
 }
 
 fn install_tray(
     app: &tauri::App,
     core_process: core::CoreProcess,
     quitting: Arc<AtomicBool>,
+    suppress_reopen: Arc<AtomicBool>,
 ) -> tauri::Result<()> {
-    let show = MenuItemBuilder::with_id(TRAY_SHOW_ID, "Show ORBIT").build(app)?;
-    let hide = MenuItemBuilder::with_id(TRAY_HIDE_ID, "Hide ORBIT").build(app)?;
+    let show = MenuItemBuilder::with_id(TRAY_SHOW_ID, "Show BLACKHORN").build(app)?;
+    let hide = MenuItemBuilder::with_id(TRAY_HIDE_ID, "Hide BLACKHORN").build(app)?;
     let quit = MenuItemBuilder::with_id(TRAY_QUIT_ID, "Quit").build(app)?;
     let menu = MenuBuilder::new(app)
         .items(&[&show, &hide])
@@ -186,16 +177,24 @@ fn install_tray(
 
     let core_for_menu = core_process.clone();
     let quitting_for_menu = quitting.clone();
+    let suppress_reopen_for_tray = suppress_reopen.clone();
 
     TrayIconBuilder::with_id("orbit-tray")
         .icon(tray_icon)
         .icon_as_template(true)
-        .tooltip("ORBIT — Security Orchestrator")
+        .tooltip("BLACKHORN — Security Orchestrator")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
-            TRAY_SHOW_ID => show_main_window(app),
-            TRAY_HIDE_ID => hide_main_window(app),
+            TRAY_SHOW_ID => {
+                // "Show BLACKHORN" no menu sempre fecha o compacto e abre a principal.
+                commands::window::close_quick_target_window(app);
+                commands::window::show_main_window(app);
+            }
+            TRAY_HIDE_ID => {
+                commands::window::close_quick_target_window(app);
+                commands::window::hide_main_window(app);
+            }
             TRAY_QUIT_ID => {
                 quitting_for_menu.store(true, Ordering::SeqCst);
                 core_for_menu.kill();
@@ -203,38 +202,22 @@ fn install_tray(
             }
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
+        .on_tray_icon_event(move |tray, event| {
             tauri_plugin_positioner::on_tray_event(tray.app_handle(), &event);
             if matches!(
                 event,
                 TrayIconEvent::Click { .. } | TrayIconEvent::DoubleClick { .. }
             ) {
-                show_main_window(tray.app_handle());
+                suppress_reopen_for_tray.store(true, Ordering::SeqCst);
+                let suppress_reopen_reset = suppress_reopen_for_tray.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(1_200)).await;
+                    suppress_reopen_reset.store(false, Ordering::SeqCst);
+                });
+                commands::window::toggle_quick_target_window(tray.app_handle());
             }
         })
         .build(app)?;
 
     Ok(())
-}
-
-fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(window) = app.get_webview_window("main") {
-        if let Err(err) = window.move_window_constrained(Position::TrayBottomCenter) {
-            tracing::warn!("failed to position main window from tray: {}", err);
-        }
-        if let Err(err) = window.show() {
-            tracing::warn!("failed to show main window: {}", err);
-        }
-        if let Err(err) = window.set_focus() {
-            tracing::warn!("failed to focus main window: {}", err);
-        }
-    }
-}
-
-fn hide_main_window<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(window) = app.get_webview_window("main") {
-        if let Err(err) = window.hide() {
-            tracing::warn!("failed to hide main window: {}", err);
-        }
-    }
 }
