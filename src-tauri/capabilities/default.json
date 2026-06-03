@@ -8,6 +8,7 @@
     "core:event:allow-unlisten",
     "core:webview:allow-set-webview-background-color",
     "core:window:allow-set-background-color",
+    "core:window:allow-set-theme",
     "store:allow-load",
     "store:allow-get-store",
     "store:allow-get",

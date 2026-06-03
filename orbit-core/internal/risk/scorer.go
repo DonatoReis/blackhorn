@@ -1,6 +1,7 @@
 package risk
 
 import (
+	"strconv"
 	"strings"
 )
 
@@ -15,13 +16,22 @@ type ScoreInput struct {
 }
 
 type ScoreResult struct {
-	Total     float64
-	Band      string
-	CvssBase  float64
-	EpssF     float64
-	AssetCrit float64
-	ExposureF float64
-	ConfDiv   float64
+	Total       float64       `json:"total"`
+	Band        string        `json:"band"`
+	CvssBase    float64       `json:"cvss_base"`
+	EpssF       float64       `json:"epss_factor"`
+	AssetCrit   float64       `json:"asset_criticality"`
+	ExposureF   float64       `json:"exposure_factor"`
+	ConfDiv     float64       `json:"confidence_divisor"`
+	Explanation string        `json:"explanation"`
+	Factors     []ScoreFactor `json:"factors"`
+}
+
+type ScoreFactor struct {
+	Name        string  `json:"name"`
+	Value       float64 `json:"value"`
+	Impact      string  `json:"impact"`
+	Explanation string  `json:"explanation"`
 }
 
 // Score calcula o risk score (0–10).
@@ -38,7 +48,18 @@ type ScoreResult struct {
 func Score(input ScoreInput) ScoreResult {
 	// Severity "info" não é risco acionável — score zero imediatamente
 	if strings.ToLower(input.Severity) == "info" {
-		return ScoreResult{Total: 0, Band: "info", CvssBase: 0}
+		return ScoreResult{
+			Total:       0,
+			Band:        "info",
+			CvssBase:    0,
+			Explanation: "Severity info is informational and does not create actionable risk.",
+			Factors: []ScoreFactor{{
+				Name:        "severity",
+				Value:       0,
+				Impact:      "neutral",
+				Explanation: "Informational findings are tracked for context but scored as zero risk.",
+			}},
+		}
 	}
 
 	cvss := severityToCVSS(input.Severity)
@@ -75,14 +96,93 @@ func Score(input ScoreInput) ScoreResult {
 	}
 
 	return ScoreResult{
-		Total:     round2(total),
-		Band:      band(total),
-		CvssBase:  cvss,
-		EpssF:     epssF,
-		AssetCrit: assetCrit,
-		ExposureF: exposureF,
-		ConfDiv:   confDiv,
+		Total:       round2(total),
+		Band:        band(total),
+		CvssBase:    cvss,
+		EpssF:       epssF,
+		AssetCrit:   assetCrit,
+		ExposureF:   exposureF,
+		ConfDiv:     confDiv,
+		Explanation: scoreExplanation(input, cvss, epssF, assetCrit, exposureF, confDiv, total),
+		Factors:     scoreFactors(input, cvss, epssF, assetCrit, exposureF, confDiv),
 	}
+}
+
+func scoreExplanation(input ScoreInput, cvss, epssF, assetCrit, exposureF, confDiv, total float64) string {
+	parts := []string{
+		"Risk score combines severity baseline, CVE likelihood heuristic, asset criticality, exposure and finding confidence.",
+		"Severity " + strings.ToLower(input.Severity) + " maps to CVSS baseline " + formatFactor(cvss) + ".",
+	}
+	if len(input.CveIDs) > 0 {
+		parts = append(parts, "CVE evidence increases likelihood factor to "+formatFactor(epssF)+".")
+	} else {
+		parts = append(parts, "No CVE ID was present, so likelihood uses conservative severity-based factor "+formatFactor(epssF)+".")
+	}
+	if assetCrit > 1 {
+		parts = append(parts, "Asset value matched sensitive business terms, raising criticality to "+formatFactor(assetCrit)+".")
+	} else {
+		parts = append(parts, "Asset criticality stayed neutral at "+formatFactor(assetCrit)+".")
+	}
+	if exposureF > 1 {
+		parts = append(parts, "Edge-facing exposure doubled the risk contribution.")
+	}
+	if confDiv > 1 {
+		parts = append(parts, "Confidence "+strings.ToLower(input.Confidence)+" discounts the final score with divisor "+formatFactor(confDiv)+".")
+	} else if confDiv < 1 {
+		parts = append(parts, "Confirmed evidence amplifies the final score with divisor "+formatFactor(confDiv)+".")
+	}
+	parts = append(parts, "Final score is "+formatFactor(round2(total))+" and maps to "+band(total)+" risk.")
+	return strings.Join(parts, " ")
+}
+
+func scoreFactors(input ScoreInput, cvss, epssF, assetCrit, exposureF, confDiv float64) []ScoreFactor {
+	cveImpact := "conservative"
+	cveExplanation := "No CVE ID was present; likelihood was inferred from severity."
+	if len(input.CveIDs) > 0 {
+		cveImpact = "amplifies"
+		cveExplanation = "CVE IDs were present; likelihood was raised by severity tier."
+	}
+	exposureImpact := "neutral"
+	exposureExplanation := "Asset was not marked edge-facing."
+	if exposureF > 1 {
+		exposureImpact = "amplifies"
+		exposureExplanation = "Edge-facing assets are reachable from broader attack surface."
+	}
+	confImpact := "neutral"
+	if confDiv > 1 {
+		confImpact = "discounts"
+	} else if confDiv < 1 {
+		confImpact = "amplifies"
+	}
+	return []ScoreFactor{
+		{Name: "severity", Value: cvss, Impact: "baseline", Explanation: "Severity maps to a CVSS-like baseline."},
+		{Name: "likelihood", Value: epssF, Impact: cveImpact, Explanation: cveExplanation},
+		{Name: "asset_criticality", Value: assetCrit, Impact: factorImpact(assetCrit), Explanation: "Sensitive asset names raise business impact."},
+		{Name: "exposure", Value: exposureF, Impact: exposureImpact, Explanation: exposureExplanation},
+		{Name: "confidence", Value: confDiv, Impact: confImpact, Explanation: "Lower confidence discounts risk; confirmed confidence amplifies slightly."},
+	}
+}
+
+func factorImpact(value float64) string {
+	if value > 1 {
+		return "amplifies"
+	}
+	if value < 1 {
+		return "discounts"
+	}
+	return "neutral"
+}
+
+func formatFactor(value float64) string {
+	text := strings.TrimRight(strings.TrimRight(fmtFloat(value), "0"), ".")
+	if text == "" {
+		return "0"
+	}
+	return text
+}
+
+func fmtFloat(value float64) string {
+	return strconv.FormatFloat(value, 'f', 2, 64)
 }
 
 func severityToCVSS(severity string) float64 {

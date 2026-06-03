@@ -31,6 +31,7 @@ import type { AppError, AppErrorCode, AppEvents, FindingStatus, ModuleRuntimeSet
 export type * from "./tauri-types";
 
 type NativeRgbaColor = [number, number, number, number];
+type NativeWindowTheme = "light" | "dark";
 const APP_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
   "not_found",
   "invalid_input",
@@ -289,13 +290,15 @@ export const orbit = {
   completeQuickTarget: (payload: QuickTargetPlanPayload) =>
     invoke<void>("complete_quick_target", { payload }),
 
-  setCurrentWindowBackgroundColor: async (color: NativeRgbaColor) => {
+  setCurrentWindowBackgroundColor: async (color: NativeRgbaColor, theme?: NativeWindowTheme) => {
     if (!isTauriRuntime()) return;
     const [{ getCurrentWindow }, { getCurrentWebviewWindow }] = await Promise.all([
       import("@tauri-apps/api/window"),
       import("@tauri-apps/api/webviewWindow"),
     ]);
-    await getCurrentWindow().setBackgroundColor(color);
+    const currentWindow = getCurrentWindow();
+    await currentWindow.setBackgroundColor(color);
+    if (theme) await currentWindow.setTheme(theme);
     await getCurrentWebviewWindow().setBackgroundColor(color);
   },
 

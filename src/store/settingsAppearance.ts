@@ -85,7 +85,7 @@ export async function applyNativeWindowBackgroundToCurrentWindow(
     settings.appearance.colors.bgBase,
     nativeWindowOpacity(settings, opacityConfig),
   )
-  await orbit.setCurrentWindowBackgroundColor(color)
+  await orbit.setCurrentWindowBackgroundColor(color, nativeWindowTheme(settings))
 }
 
 function nativeWindowOpacity(settings: AppSettings, opacityConfig: GlassOpacityConfig) {
@@ -93,6 +93,12 @@ function nativeWindowOpacity(settings: AppSettings, opacityConfig: GlassOpacityC
   const opacity = effectiveGlassOpacity(settings, opacityConfig)
   if (settings.general.reduceEffects || settings.appearance.shellBackgroundMode === 'solid') return opacity
   return clampOpacity(opacity * 0.22, 0.08, 0.28)
+}
+
+function nativeWindowTheme(settings: AppSettings): 'light' | 'dark' {
+  const [r, g, b] = rgbaChannels(settings.appearance.colors.bgBase, 1)
+  const luminance = 0.2126 * channelToLinear(r) + 0.7152 * channelToLinear(g) + 0.0722 * channelToLinear(b)
+  return luminance > 0.5 ? 'light' : 'dark'
 }
 
 function glassIntensityVisuals(settings: AppSettings) {
@@ -161,6 +167,13 @@ function rgbaChannels(hex: string, alpha: number): [number, number, number, numb
 function clampOpacity(value: number, min: number, max: number) {
   if (!Number.isFinite(value)) return min
   return Math.min(max, Math.max(min, value))
+}
+
+function channelToLinear(value: number) {
+  const normalized = value / 255
+  return normalized <= 0.03928
+    ? normalized / 12.92
+    : ((normalized + 0.055) / 1.055) ** 2.4
 }
 
 function hexToRgba(hex: string, alpha: number) {

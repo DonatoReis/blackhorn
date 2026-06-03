@@ -114,6 +114,7 @@ type Finding struct {
 	Remediation   *string   `json:"remediation,omitempty"`
 	References    string    `json:"references"`
 	Tags          string    `json:"tags"`
+	Metadata      string    `json:"metadata,omitempty"`
 	ModuleID      string    `json:"module_id"`
 	FoundAt       time.Time `json:"found_at"`
 	UpdatedAt     time.Time `json:"updated_at"`

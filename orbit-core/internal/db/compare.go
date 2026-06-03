@@ -34,7 +34,7 @@ func (db *DB) FindingsAbsentFromScan(ctx context.Context, sourceScanID, comparis
 		       COALESCE(a.value, ''), COALESCE(a.type, ''),
 		       f.type, f.title, f.description, f.severity, f.risk_score,
 		       f.confidence, f.cvss_vector, f.cve_ids, f.cwe_ids, f.template_id,
-		       f.status, f.remediation, f."references", f.tags, f.module_id,
+		       f.status, f.remediation, f."references", f.tags, COALESCE(f.metadata, '{}'), f.module_id,
 		       f.found_at, f.updated_at, COUNT(e.id) as evidence_count,
 		       COALESCE(f.notes,''), COALESCE(f.custom_tags,'[]'), COALESCE(f.status_reason,'')
 		FROM findings f
@@ -92,7 +92,7 @@ func scanFindingRows(rows *sql.Rows) ([]Finding, error) {
 			&f.AssetValue, &f.AssetType,
 			&f.Type, &f.Title, &f.Description, &f.Severity, &f.RiskScore,
 			&f.Confidence, &f.CvssVector, &f.CveIDs, &f.CweIDs, &f.TemplateID,
-			&f.Status, &f.Remediation, &f.References, &f.Tags, &f.ModuleID,
+			&f.Status, &f.Remediation, &f.References, &f.Tags, &f.Metadata, &f.ModuleID,
 			&foundAt, &updatedAt, &f.EvidenceCount,
 			&f.Notes, &f.CustomTags, &f.StatusReason,
 		)

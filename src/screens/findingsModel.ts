@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { Asset, Finding as CoreFinding, FindingStatus } from '../lib/tauri'
+import type { Asset, Finding as CoreFinding, FindingStatus, RiskScoreFactor } from '../lib/tauri'
 import type { ModuleState } from '../store/scan'
 
 export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO'
@@ -25,6 +25,9 @@ export interface UiFinding {
   foundAt: string
   evidenceCount: number
   confidence: string
+  riskBand: string
+  riskExplanation: string
+  riskFactors: RiskScoreFactor[]
 }
 
 export const SEV_COLORS: Record<Severity, { bg: string; text: string; border: string }> = {
@@ -115,6 +118,7 @@ export function toCoreStatus(s: Status): FindingStatus {
 }
 
 export function toFinding(f: CoreFinding): UiFinding {
+  const risk = extractRiskScoreMetadata(f)
   return {
     id: f.id,
     title: f.title,
@@ -133,7 +137,38 @@ export function toFinding(f: CoreFinding): UiFinding {
     foundAt: f.found_at,
     evidenceCount: f.evidence_count,
     confidence: f.confidence,
+    riskBand: risk.band,
+    riskExplanation: risk.explanation,
+    riskFactors: risk.factors,
   }
+}
+
+function extractRiskScoreMetadata(f: CoreFinding) {
+  const rawRisk = asRecord(f.metadata?.risk_score)
+  if (!rawRisk) return { band: '', explanation: '', factors: [] as RiskScoreFactor[] }
+  return {
+    band: typeof rawRisk.band === 'string' ? rawRisk.band : '',
+    explanation: typeof rawRisk.explanation === 'string' ? rawRisk.explanation : '',
+    factors: Array.isArray(rawRisk.factors)
+      ? rawRisk.factors.map(normalizeRiskFactor).filter((factor) => factor.name || factor.explanation)
+      : [],
+  }
+}
+
+function normalizeRiskFactor(value: unknown): RiskScoreFactor {
+  const raw = asRecord(value)
+  return {
+    name: typeof raw?.name === 'string' ? raw.name : '',
+    value: typeof raw?.value === 'number' ? raw.value : 0,
+    impact: typeof raw?.impact === 'string' ? raw.impact : '',
+    explanation: typeof raw?.explanation === 'string' ? raw.explanation : '',
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
 }
 
 function stableHash(value: string) {

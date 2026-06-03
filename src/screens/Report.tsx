@@ -1,6 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArcGauge } from '../components/orbit/ArcGauge'
+import { ReconInventoryPanel } from '../components/orbit/ReconInventoryPanel'
+import { RiskCoverageNotice, assessRiskCoverage } from '../components/orbit/RiskCoverageNotice'
 import { formatTauriError, orbit, type ReportHistory } from '../lib/tauri'
 import type { Asset, Finding, ScanSummary } from '../lib/tauri'
 
@@ -168,7 +170,9 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     return { totalFindings: total, riskScore: score, riskKey: key }
   }, [findings])
 
-  const riskLabel = t(`riskLabels.${riskKey}`)
+  const baseRiskLabel = t(`riskLabels.${riskKey}`)
+  const riskCoverage = useMemo(() => assessRiskCoverage({ profile, assets, findings, riskScore }), [profile, assets, findings, riskScore])
+  const riskLabel = riskCoverage.limited && riskKey !== 'none' ? `${baseRiskLabel} observado` : baseRiskLabel
 
   const generatedAt = useMemo(() =>
     new Date().toLocaleString(i18n.language || undefined, {
@@ -470,6 +474,19 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
             </div>
           </div>
         </div>
+
+        <RiskCoverageNotice
+          profile={profile}
+          assets={assets}
+          findings={findings}
+          riskScore={riskScore}
+        />
+
+        <ReconInventoryPanel
+          target={target || summary?.target_value || ''}
+          assets={assets}
+          findings={findings}
+        />
 
         {/* ── EXPORT ── */}
         <div style={{

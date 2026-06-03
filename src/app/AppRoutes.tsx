@@ -158,10 +158,12 @@ function ScanProgressRoute({
 }
 
 function FindingsRoute({
+  profile,
   onStatusChange,
   onViewProgress,
   onViewReport,
 }: {
+  profile: ScanProfile
   onStatusChange: FindingStatusHandler
   onViewProgress: () => void
   onViewReport: () => void
@@ -175,6 +177,7 @@ function FindingsRoute({
     <Findings
       findings={findings}
       assets={assets}
+      profile={profile}
       summary={summary}
       moduleStates={moduleStates}
       onStatusChange={onStatusChange}
@@ -277,6 +280,7 @@ export function AppRoutes({
 
       {screen === 'findings' && (
         <FindingsRoute
+          profile={profile}
           onStatusChange={onFindingStatusChange}
           onViewProgress={onViewProgress}
           onViewReport={onViewReport}

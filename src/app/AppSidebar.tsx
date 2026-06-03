@@ -140,13 +140,11 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
           alignItems: 'center',
           justifyContent: 'center',
           marginBottom: 8,
-          border: current === 'target' ? '1px solid rgba(230,92,0,0.36)' : '1px solid rgba(255,255,255,0.06)',
+          border: '1px solid transparent',
           borderRadius: 12,
-          background: current === 'target'
-            ? 'rgba(230,92,0,0.12)'
-            : 'color-mix(in srgb, var(--app-bg-elevated, var(--bg-elevated)) 72%, transparent)',
+          background: 'transparent',
           cursor: 'pointer',
-          boxShadow: current === 'target' ? '0 0 16px rgba(230,92,0,0.16)' : 'none',
+          boxShadow: 'none',
         }}
       >
         <img
@@ -159,7 +157,7 @@ export function AppSidebar({ current, onNav, onSettings, settingsOpen, hasActive
             height: 26,
             objectFit: 'contain',
             filter: current === 'target'
-              ? 'drop-shadow(0 0 8px rgba(230,92,0,0.34))'
+              ? 'drop-shadow(0 0 9px rgba(230,92,0,0.28))'
               : 'drop-shadow(0 0 6px rgba(255,255,255,0.12))',
             opacity: current === 'target' ? 1 : 0.78,
             userSelect: 'none',

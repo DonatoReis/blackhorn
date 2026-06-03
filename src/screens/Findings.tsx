@@ -5,7 +5,10 @@ import type { Asset, Finding as CoreFinding, FindingStatus, ScanSummary } from '
 import { EmptyFindingsState } from '../components/orbit/EmptyFindingsState'
 import { FindingDetailPanel } from '../components/orbit/FindingDetailPanel'
 import { FindingMiniGauge } from '../components/orbit/FindingMiniGauge'
+import { ReconInventoryPanel } from '../components/orbit/ReconInventoryPanel'
+import { RiskCoverageNotice } from '../components/orbit/RiskCoverageNotice'
 import type { ModuleState } from '../store/scan'
+import type { ScanProfile } from '../lib/tauri'
 import {
   FINDING_ROW_HEIGHT,
   FINDING_ROW_OVERSCAN,
@@ -27,6 +30,7 @@ import {
 interface FindingsProps {
   findings?: CoreFinding[]
   assets?: Asset[]
+  profile?: ScanProfile
   summary?: ScanSummary | null
   moduleStates?: Record<string, ModuleState>
   onStatusChange?: (id: string, status: FindingStatus, reason?: string) => void | Promise<void>
@@ -41,6 +45,7 @@ function formatError(err: unknown) {
 export function Findings({
   findings = [],
   assets = [],
+  profile = 'standard',
   summary,
   moduleStates = {},
   onStatusChange,
@@ -65,6 +70,7 @@ export function Findings({
   const deferredSearch = useDeferredValue(search)
 
   const liveFindings = useMemo(() => findings.map(toFinding), [findings])
+  const maxRiskScore = useMemo(() => findings.length ? Math.max(...findings.map(f => f.risk_score)) : 0, [findings])
   const evidenceQuality = useMemo(() => {
     if (liveFindings.length === 0) return null
     const scores = liveFindings.map(evidenceIntegrityScore)
@@ -325,6 +331,23 @@ export function Findings({
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
         {/* table */}
         <div ref={tableScrollRef} onScroll={scheduleListViewportUpdate} style={{ flex: 1, overflowY: 'auto' }}>
+          {assets.length > 0 && (
+            <div style={{ padding: '14px 24px', borderBottom: '1px solid var(--border)', display: 'grid', gap: 12 }}>
+              <RiskCoverageNotice
+                profile={profile}
+                assets={assets}
+                findings={findings}
+                riskScore={maxRiskScore}
+                compact
+              />
+              <ReconInventoryPanel
+                target={summary?.target_value ?? ''}
+                assets={assets}
+                findings={findings}
+                variant="compact"
+              />
+            </div>
+          )}
 
           {/* Bulk actions bar */}
           {selectedIds.size > 0 && (

@@ -334,12 +334,35 @@ npm run app:build:signed
 BLACKHORN_UPDATE_ARTIFACT_URL="https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz" \
 npm run release:update-manifest
 
-# 5. Tag and push
-git tag v0.2.0
+# 5. Verify release updater readiness
+TAURI_SIGNING_PRIVATE_KEY="..." \
+BLACKHORN_UPDATE_ENDPOINT="https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}" \
+BLACKHORN_UPDATE_ARTIFACT_URL="https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz" \
+npm run release:updater-check:strict
+
+# 6. Tag and push
+git tag -a v0.2.0 -m "v0.2.0"
 git push origin v0.2.0
 ```
 
 For local upgrade tests only, set `BLACKHORN_ALLOW_INSECURE_UPDATE=1` and point `BLACKHORN_UPDATE_ENDPOINT` / `BLACKHORN_UPDATE_ARTIFACT_URL` to a local server. Release builds must keep the default HTTPS-only behavior.
+
+Run `npm run release:updater-check` in development to validate the static updater configuration, capabilities and manifest example without requiring private signing material. The strict check is the release gate: it requires the signing key, signed `.app.tar.gz` artifacts and HTTPS release URLs.
+
+Publish installable builds through GitHub Releases, not through the source tree. Each release should attach the macOS DMG, the updater `.app.tar.gz` plus `.sig` when updater signing is available, and a `sha256.txt` checksum manifest. GitHub automatically provides source archives for developers.
+
+---
+
+## Quality Gates
+
+```bash
+npm run core:quality  # planner recall + p95/p99 latency + allocations/memory
+npm run ipc:bench     # JSON IPC payload budget; raw IPC only if this proves a bottleneck
+npm run core:bench    # Go microbenchmarks for planner/evidence hot paths
+npm run check         # TypeScript strict + ESLint
+```
+
+The default IPC benchmark currently keeps normal `get_scan_snapshot` and paged `get_findings` payloads under budget. Stress-size pages are intentionally treated as an advisory so the app keeps pagination as the primary control and only moves to raw bytes if real traces show repeated large-payload pressure.
 
 ---
 

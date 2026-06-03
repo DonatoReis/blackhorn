@@ -31,6 +31,7 @@ async function copyMarkdown(f: Finding, i18nT: FindingsT) {
     `**${i18nT('detail.fingerprint')}:** \`${findingFingerprint(f)}\`  `,
     `**${i18nT('detail.status')}:** ${i18nT(`status.${f.status}`)}`,
     ``,
+    ...(f.riskExplanation ? [`### Risk decision`, f.riskExplanation, ``] : []),
     `### ${i18nT('detail.description')}`,
     f.description,
     ...(f.remediation ? [``, `### ${i18nT('detail.remediation')}`, f.remediation] : []),
@@ -211,6 +212,61 @@ export function FindingDetailPanel({
             </div>
           </div>
         </div>
+
+        {finding.riskExplanation && (
+          <div style={{
+            border: '1px solid rgba(245,166,35,0.18)',
+            background: 'rgba(245,166,35,0.035)',
+            borderRadius: 5,
+            padding: '9px 11px',
+          }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+              <div style={{ fontSize: 7, letterSpacing: '0.14em', color: 'var(--medium)', textTransform: 'uppercase' }}>
+                Risk decision
+              </div>
+              {finding.riskBand && (
+                <span style={{
+                  padding: '2px 6px',
+                  borderRadius: 100,
+                  border: '1px solid rgba(245,166,35,0.24)',
+                  color: 'var(--medium)',
+                  fontSize: 7,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                }}>
+                  {finding.riskBand}
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: 9, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+              {finding.riskExplanation}
+            </div>
+            {finding.riskFactors.length > 0 && (
+              <div style={{ marginTop: 8, display: 'grid', gap: 5 }}>
+                {finding.riskFactors.map((factor) => (
+                  <div key={`${factor.name}:${factor.value}:${factor.impact}`} style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(80px, 0.7fr) auto',
+                    gap: '2px 8px',
+                    alignItems: 'baseline',
+                  }}>
+                    <span style={{ fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                      {factor.name || 'factor'}
+                    </span>
+                    <span style={{ fontSize: 8, color: 'var(--text-secondary)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                      {factor.value.toFixed(2)} {factor.impact}
+                    </span>
+                    {factor.explanation && (
+                      <span style={{ gridColumn: '1 / -1', fontSize: 8, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                        {factor.explanation}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* status */}
         <div>

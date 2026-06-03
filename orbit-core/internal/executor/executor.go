@@ -626,6 +626,7 @@ func (e *Executor) processOutput(ctx context.Context, scanID, jobID string, mod 
 			CveIDs:       f.CveIDs,
 			Confidence:   f.Confidence,
 			AssetValue:   f.Host,
+			AssetType:    "host",
 			IsEdgeFacing: true,
 		})
 
@@ -633,6 +634,9 @@ func (e *Executor) processOutput(ctx context.Context, scanID, jobID string, mod 
 		cweJSON, _ := json.Marshal(f.CweIDs)
 		refsJSON, _ := json.Marshal(f.References)
 		tagsJSON, _ := json.Marshal(f.Tags)
+		metadataJSON, _ := json.Marshal(map[string]any{
+			"risk_score": scoreResult,
+		})
 
 		finding := &db.Finding{
 			ID:          uuid.NewString(),
@@ -648,6 +652,7 @@ func (e *Executor) processOutput(ctx context.Context, scanID, jobID string, mod 
 			CweIDs:      string(cweJSON),
 			References:  string(refsJSON),
 			Tags:        string(tagsJSON),
+			Metadata:    string(metadataJSON),
 			ModuleID:    mod.ID(),
 			Status:      "open",
 		}

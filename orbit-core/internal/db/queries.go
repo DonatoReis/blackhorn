@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -369,16 +370,20 @@ func (db *DB) GetAssetRelationsPage(ctx context.Context, scanID string, limit, o
 
 func (db *DB) InsertFinding(ctx context.Context, f *Finding) error {
 	now := time.Now().UTC().Format(time.RFC3339)
+	metadata := strings.TrimSpace(f.Metadata)
+	if metadata == "" {
+		metadata = "{}"
+	}
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO findings
 		(id, scan_id, scan_job_id, asset_id, type, title, description, severity, risk_score,
 		 confidence, cvss_vector, cve_ids, cwe_ids, template_id, status, remediation,
 		 "references", tags, module_id, found_at, updated_at, metadata)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}')`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		f.ID, f.ScanID, f.ScanJobID, f.AssetID, f.Type, f.Title, f.Description,
 		f.Severity, f.RiskScore, f.Confidence, f.CvssVector, f.CveIDs, f.CweIDs,
 		f.TemplateID, f.Status, f.Remediation, f.References, f.Tags, f.ModuleID,
-		now, now,
+		now, now, metadata,
 	)
 	return err
 }
@@ -393,7 +398,7 @@ func (db *DB) GetFindingsPage(ctx context.Context, scanID string, limit, offset 
 		       COALESCE(a.value, ''), COALESCE(a.type, ''),
 		       f.type, f.title, f.description, f.severity, f.risk_score,
 		       f.confidence, f.cvss_vector, f.cve_ids, f.cwe_ids, f.template_id,
-		       f.status, f.remediation, f."references", f.tags, f.module_id,
+		       f.status, f.remediation, f."references", f.tags, COALESCE(f.metadata, '{}'), f.module_id,
 		       f.found_at, f.updated_at, COUNT(e.id) as evidence_count,
 		       COALESCE(f.notes,''), COALESCE(f.custom_tags,'[]'), COALESCE(f.status_reason,'')
 		FROM findings f
@@ -426,7 +431,7 @@ func (db *DB) GetFindingsPage(ctx context.Context, scanID string, limit, offset 
 			&f.AssetValue, &f.AssetType,
 			&f.Type, &f.Title, &f.Description, &f.Severity, &f.RiskScore,
 			&f.Confidence, &f.CvssVector, &f.CveIDs, &f.CweIDs, &f.TemplateID,
-			&f.Status, &f.Remediation, &f.References, &f.Tags, &f.ModuleID,
+			&f.Status, &f.Remediation, &f.References, &f.Tags, &f.Metadata, &f.ModuleID,
 			&foundAt, &updatedAt, &f.EvidenceCount,
 			&f.Notes, &f.CustomTags, &f.StatusReason,
 		)
@@ -450,7 +455,7 @@ func (db *DB) GetFindingByID(ctx context.Context, findingID string) (*Finding, e
 		       COALESCE(a.value, ''), COALESCE(a.type, ''),
 		       f.type, f.title, f.description, f.severity, f.risk_score,
 		       f.confidence, f.cvss_vector, f.cve_ids, f.cwe_ids, f.template_id,
-		       f.status, f.remediation, f."references", f.tags, f.module_id,
+		       f.status, f.remediation, f."references", f.tags, COALESCE(f.metadata, '{}'), f.module_id,
 		       f.found_at, f.updated_at, COUNT(e.id) as evidence_count,
 		       COALESCE(f.notes,''), COALESCE(f.custom_tags,'[]'), COALESCE(f.status_reason,'')
 		FROM findings f
@@ -466,7 +471,7 @@ func (db *DB) GetFindingByID(ctx context.Context, findingID string) (*Finding, e
 		&f.AssetValue, &f.AssetType,
 		&f.Type, &f.Title, &f.Description, &f.Severity, &f.RiskScore,
 		&f.Confidence, &f.CvssVector, &f.CveIDs, &f.CweIDs, &f.TemplateID,
-		&f.Status, &f.Remediation, &f.References, &f.Tags, &f.ModuleID,
+		&f.Status, &f.Remediation, &f.References, &f.Tags, &f.Metadata, &f.ModuleID,
 		&foundAt, &updatedAt, &f.EvidenceCount,
 		&f.Notes, &f.CustomTags, &f.StatusReason,
 	)

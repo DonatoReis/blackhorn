@@ -172,6 +172,30 @@ export interface ModuleRuntimeSettings {
   secrets: Record<string, string>;
 }
 
+export interface RiskScoreFactor {
+  name: string;
+  value: number;
+  impact: string;
+  explanation: string;
+}
+
+export interface RiskScoreMetadata {
+  total: number;
+  band: string;
+  cvss_base?: number;
+  epss_factor?: number;
+  asset_criticality?: number;
+  exposure_factor?: number;
+  confidence_divisor?: number;
+  explanation: string;
+  factors: RiskScoreFactor[];
+}
+
+export interface FindingMetadata {
+  risk_score?: RiskScoreMetadata;
+  [key: string]: unknown;
+}
+
 export interface Finding {
   id: string;
   title: string;
@@ -191,6 +215,7 @@ export interface Finding {
   remediation?: string;
   references: string[];
   tags: string[];
+  metadata?: FindingMetadata;
   found_at: string;
   module_id: string;
   evidence_count: number;

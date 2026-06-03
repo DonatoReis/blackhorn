@@ -209,6 +209,18 @@ html, body, #root {
   0%, 100% { text-shadow: 0 0 8px var(--accent-teal); }
   50%       { text-shadow: 0 0 16px var(--accent-teal), 0 0 32px var(--accent-teal-dim); }
 }
+@keyframes boot-ring-breathe {
+  0%, 100% { opacity: 0.58; transform: scale(0.98); }
+  50%      { opacity: 1; transform: scale(1.03); }
+}
+@keyframes boot-logo-rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes boot-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
 
 /* will-change promove para layer GPU — elimina repaints de opacity/transform */
 .animate-fade-in-up  { animation: fade-in-up 0.4s ease-out forwards; will-change: opacity, transform; }

@@ -1,218 +1,161 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
+import blackhornLogo from '../../assets/brand/deadbolt_white_ui.png'
 
 interface BootingProps {
   visible: boolean
 }
 
 const BOOT_LINES = [
-  'BLACKHORN SECURITY PLATFORM v2.1.0',
-  'INITIALIZING KERNEL MODULES...',
-  'LOADING CRYPTOGRAPHIC ENGINE...',
-  'ESTABLISHING SECURE CHANNEL...',
-  'VALIDATING AUTHORIZATION TOKENS...',
-  'CORE SUBSYSTEM ONLINE',
+  'SYNCING ORBIT CORE',
+  'LOADING TOOL REGISTRY',
+  'VERIFYING AUTHORIZATION',
+  'SECURE CHANNEL READY',
 ]
-
-function PulsingDot({ size, delay, x, y, animate }: { size: number; delay: number; x: number; y: number; animate: boolean }) {
-  return (
-    <circle
-      cx={x}
-      cy={y}
-      r={size / 2}
-      style={{
-        fill: 'var(--accent-teal)',
-        opacity: 0.8,
-        animation: animate ? `orbit-dot-pulse 2.4s ease-in-out ${delay}ms infinite` : 'none',
-      }}
-    />
-  )
-}
 
 export function CoreBooting({ visible }: BootingProps) {
   const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const [bootLine, setBootLine] = useState(0)
-  const [chars, setChars] = useState('')
-  const scanLineRef = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<number | null>(null)
-  const startRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (!visible) return
     if (!documentVisible) return
     if (!visualEffectsEnabled) {
-      setBootLine(BOOT_LINES.length)
-      setChars(BOOT_LINES[BOOT_LINES.length - 1] ?? '')
+      setBootLine(BOOT_LINES.length - 1)
       return
     }
 
-    let lineIdx = 0
-    let charIdx = 0
-
+    setBootLine(0)
     const interval = setInterval(() => {
-      const line = BOOT_LINES[lineIdx]
-      if (!line) return
+      setBootLine(current => Math.min(current + 1, BOOT_LINES.length - 1))
+    }, 620)
 
-      charIdx++
-      setChars(line.slice(0, charIdx))
-
-      if (charIdx >= line.length) {
-        charIdx = 0
-        lineIdx = Math.min(lineIdx + 1, BOOT_LINES.length - 1)
-        setBootLine(lineIdx)
-      }
-    }, 28)
-
-    const scanAnim = (ts: number) => {
-      if (!startRef.current) startRef.current = ts
-      const pct = ((ts - startRef.current) % 2400) / 2400
-      const scanLine = scanLineRef.current
-      if (scanLine) {
-        scanLine.style.transform = `translate3d(0, ${pct * window.innerHeight}px, 0)`
-      }
-      frameRef.current = requestAnimationFrame(scanAnim)
-    }
-    frameRef.current = requestAnimationFrame(scanAnim)
-
-    return () => {
-      clearInterval(interval)
-      if (frameRef.current) cancelAnimationFrame(frameRef.current)
-    }
+    return () => clearInterval(interval)
   }, [documentVisible, visible, visualEffectsEnabled])
 
   if (!visible) return null
 
-  const W = 480
-  const H = 480
-  const cx = W / 2
-  const cy = H / 2
-
-  const rings = [
-    { r: 60,  count: 6,  size: 4.5 },
-    { r: 105, count: 9,  size: 3.2 },
-    { r: 155, count: 13, size: 2.4 },
-    { r: 200, count: 18, size: 2.0 },
-    { r: 215, count: 22, size: 1.4 },
-  ]
+  const shouldAnimate = visualEffectsEnabled && documentVisible
+  const status = BOOT_LINES[bootLine] ?? BOOT_LINES[BOOT_LINES.length - 1]
 
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 9999,
-      background: 'var(--app-bg-base, var(--bg-base))',
+      background: 'linear-gradient(180deg, var(--app-bg-base, var(--bg-base)) 0%, color-mix(in srgb, var(--app-bg-base, var(--bg-base)) 92%, #000 8%) 100%)',
       display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center',
-      gap: 32,
+      gap: 18,
       fontFamily: 'var(--app-font-family)',
+      color: 'var(--text-primary)',
+      overflow: 'hidden',
     }}>
-      {/* dot grid background */}
       <div style={{
-        position: 'absolute', inset: 0,
-        backgroundImage: 'radial-gradient(circle, rgba(0,200,204,0.04) 1px, transparent 1px)',
-        backgroundSize: '32px 32px',
+        position: 'absolute',
+        inset: '18%',
+        borderRadius: '50%',
+        background: 'radial-gradient(circle, rgba(0,200,204,0.10), transparent 62%)',
+        filter: 'blur(42px)',
+        opacity: 0.72,
         pointerEvents: 'none',
       }} />
 
-      {/* scan line */}
       <div style={{
-        position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none',
+        position: 'relative',
+        width: 144,
+        height: 144,
+        display: 'grid',
+        placeItems: 'center',
       }}>
-        <div ref={scanLineRef} style={{
-          position: 'absolute', left: 0, right: 0, height: 2,
-          background: 'linear-gradient(90deg, transparent, rgba(0,200,204,0.35), transparent)',
-          top: 0,
-          filter: 'blur(1px)',
-          willChange: 'transform',
+        <div style={{
+          position: 'absolute',
+          inset: 8,
+          borderRadius: '50%',
+          border: '1px solid rgba(0,200,204,0.28)',
+          boxShadow: '0 0 34px rgba(0,200,204,0.12), inset 0 0 28px rgba(0,200,204,0.06)',
+          animation: shouldAnimate ? 'boot-ring-breathe 2.6s ease-in-out infinite' : 'none',
         }} />
+        <div style={{
+          position: 'absolute',
+          inset: 24,
+          borderRadius: '50%',
+          border: '1px solid rgba(230,92,0,0.22)',
+        }} />
+        <img
+          src={blackhornLogo}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          style={{
+            width: 74,
+            height: 74,
+            objectFit: 'contain',
+            filter: 'drop-shadow(0 0 16px rgba(255,255,255,0.16))',
+            animation: shouldAnimate ? 'boot-logo-rise 0.7s ease-out both' : 'none',
+          }}
+        />
       </div>
 
-      {/* pulsing dot constellation */}
-      <svg width={W} height={H} style={{ flexShrink: 0 }}>
-        <defs>
-          <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%"   stopColor="var(--accent-teal)" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="var(--accent-teal)" stopOpacity="0" />
-          </radialGradient>
-          <style>{`
-            @keyframes orbit-dot-pulse {
-              0%, 100% { opacity: 0.15; r: 0; }
-              50%       { opacity: 0.9; }
-            }
-          `}</style>
-        </defs>
-
-        {/* ambient glow */}
-        <circle cx={cx} cy={cy} r={230} fill="url(#core-glow)" />
-
-        {/* ring circles (faint guides) */}
-        {rings.map(({ r }, i) => (
-          <circle key={i} cx={cx} cy={cy} r={r}
-            fill="none" stroke="var(--accent-teal-dim)" strokeWidth={1} opacity={0.18}
-          />
-        ))}
-
-        {/* dots */}
-        {rings.map(({ r, count, size }) =>
-          Array.from({ length: count }).map((_, i) => {
-            const angle = (i / count) * Math.PI * 2
-            const x = cx + r * Math.cos(angle)
-            const y = cy + r * Math.sin(angle)
-            const delay = (i / count) * 2400 + (r / 215) * 600
-            return (
-              <PulsingDot key={`${r}-${i}`} size={size} delay={delay} x={x} y={y} animate={visualEffectsEnabled} />
-            )
-          })
-        )}
-
-        {/* center core */}
-        <circle cx={cx} cy={cy} r={8} fill="var(--accent-teal)" opacity={0.9}
-          style={{ animation: visualEffectsEnabled ? 'orbit-dot-pulse 1.2s ease-in-out infinite' : 'none' }}
-        />
-        <circle cx={cx} cy={cy} r={14} fill="none" stroke="var(--accent-teal)" strokeWidth={1} opacity={0.35} />
-        <circle cx={cx} cy={cy} r={20} fill="none" stroke="var(--accent-teal)" strokeWidth={0.5} opacity={0.15} />
-      </svg>
-
-      {/* boot terminal */}
-      <div style={{
-        position: 'absolute',
-        bottom: '10%',
-        left: '50%', transform: 'translateX(-50%)',
-        width: 420, textAlign: 'center',
-      }}>
-        {/* boot lines history */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
-          {BOOT_LINES.slice(0, bootLine).map((line, i) => (
-            <div key={i} style={{
-              fontSize: 8, letterSpacing: '0.18em',
-              color: 'var(--accent-teal-dim)',
-              textTransform: 'uppercase',
-            }}>{line}</div>
-          ))}
-        </div>
-
-        {/* current line with cursor */}
+      <div style={{ textAlign: 'center', position: 'relative' }}>
         <div style={{
-          fontSize: 9, letterSpacing: '0.2em',
-          color: 'var(--accent-teal)',
+          fontSize: 22,
+          letterSpacing: '0.34em',
+          fontWeight: 700,
+          lineHeight: 1,
           textTransform: 'uppercase',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0,
+          paddingLeft: '0.34em',
         }}>
-          <span>{chars}</span>
-          <span style={{
-            width: 7, height: 13, background: 'var(--accent-teal)',
-            display: 'inline-block', marginLeft: 2,
-            animation: visualEffectsEnabled ? 'blink-cursor 0.8s step-end infinite' : 'none',
-            opacity: 0.9,
-          }} />
+          BLACKHORN
         </div>
-
-        {/* version / build */}
         <div style={{
-          marginTop: 20, fontSize: 7.5, letterSpacing: '0.25em',
-          color: 'var(--text-muted)', textTransform: 'uppercase',
+          marginTop: 8,
+          fontSize: 8,
+          letterSpacing: '0.34em',
+          color: 'var(--text-secondary)',
+          textTransform: 'uppercase',
+          paddingLeft: '0.34em',
         }}>
-          BUILD 2025 · AUTHORIZED USE ONLY
+          Security Orchestrator
+        </div>
+      </div>
+
+      <div style={{
+        position: 'relative',
+        width: 'min(360px, 68vw)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        alignItems: 'stretch',
+      }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 16,
+          color: 'var(--accent-teal)',
+          fontSize: 9,
+          letterSpacing: '0.18em',
+          textTransform: 'uppercase',
+        }}>
+          <span>{status}</span>
+          <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+            {Math.round(((bootLine + 1) / BOOT_LINES.length) * 100)}%
+          </span>
+        </div>
+        <div style={{
+          height: 2,
+          background: 'color-mix(in srgb, var(--border) 78%, transparent)',
+          overflow: 'hidden',
+        }}>
+          <div style={{
+            height: '100%',
+            width: shouldAnimate ? '100%' : `${Math.round(((bootLine + 1) / BOOT_LINES.length) * 100)}%`,
+            background: 'linear-gradient(90deg, var(--accent-orange), var(--accent-teal))',
+            boxShadow: '0 0 14px rgba(0,200,204,0.34)',
+            transformOrigin: 'left center',
+            animation: shouldAnimate ? 'boot-progress 2.7s ease-out both' : 'none',
+          }} />
         </div>
       </div>
     </div>
