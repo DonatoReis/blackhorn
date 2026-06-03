@@ -2,26 +2,13 @@
 
 <br/>
 
-<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="460"/>
+<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="520"/>
 
-<br/>
-
-### 安全编排平台
-
-**全自动化的授权攻防安全评估。**
-
-<br/>
-
-[![版本](https://img.shields.io/badge/版本-0.1.0-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](https://github.com/DonatoReis/blackhorn/releases)
-[![平台](https://img.shields.io/badge/平台-macOS%20%7C%20Linux-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](#安装)
-[![许可证](https://img.shields.io/badge/许可证-专有-0d0d0d?style=flat-square&labelColor=0d0d0d&color=444)](LICENSE)
-[![Tauri](https://img.shields.io/badge/Tauri-v2-0d0d0d?style=flat-square&labelColor=0d0d0d&color=24c8db)](https://tauri.app)
-[![Go](https://img.shields.io/badge/Go-1.26-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00ADD8)](https://golang.org)
-[![React](https://img.shields.io/badge/React-19-0d0d0d?style=flat-square&labelColor=0d0d0d&color=61dafb)](https://react.dev)
-
-<br/>
+<br/><br/>
 
 [English](README.md) · [Português (BR)](README.pt-BR.md) · [Español](README.es.md) · [Русский](README.ru.md) · **中文**
+
+<br/>
 
 </div>
 

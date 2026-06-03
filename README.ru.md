@@ -2,26 +2,13 @@
 
 <br/>
 
-<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="460"/>
+<img src="docs/BLACKHORN.svg" alt="BLACKHORN" width="520"/>
 
-<br/>
-
-### Оркестратор Безопасности
-
-**Авторизованные наступательно-оборонительные оценки безопасности, полностью автоматизированные.**
-
-<br/>
-
-[![Версия](https://img.shields.io/badge/версия-0.1.0-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](https://github.com/DonatoReis/blackhorn/releases)
-[![Платформа](https://img.shields.io/badge/платформа-macOS%20%7C%20Linux-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00e5e5)](#установка)
-[![Лицензия](https://img.shields.io/badge/лицензия-проприетарная-0d0d0d?style=flat-square&labelColor=0d0d0d&color=444)](LICENSE)
-[![Tauri](https://img.shields.io/badge/Tauri-v2-0d0d0d?style=flat-square&labelColor=0d0d0d&color=24c8db)](https://tauri.app)
-[![Go](https://img.shields.io/badge/Go-1.26-0d0d0d?style=flat-square&labelColor=0d0d0d&color=00ADD8)](https://golang.org)
-[![React](https://img.shields.io/badge/React-19-0d0d0d?style=flat-square&labelColor=0d0d0d&color=61dafb)](https://react.dev)
-
-<br/>
+<br/><br/>
 
 [English](README.md) · [Português (BR)](README.pt-BR.md) · [Español](README.es.md) · **Русский** · [中文](README.zh.md)
+
+<br/>
 
 </div>
 
