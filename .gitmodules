@@ -1,0 +1,9 @@
+[submodule "tools/simplerecon"]
+	path = tools/simplerecon
+	url = https://github.com/MrCl0wnLab/SimpleReconSubdomain.git
+[submodule "tools/corsy"]
+	path = tools/corsy
+	url = https://github.com/s0md3v/Corsy.git
+[submodule "tools/waybackurls"]
+	path = tools/waybackurls
+	url = https://github.com/tomnomnom/waybackurls.git
