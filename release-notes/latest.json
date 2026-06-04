@@ -1,11 +1,11 @@
 {
-  "version": "0.1.2",
-  "notes": "BLACKHORN 0.1.2",
-  "pub_date": "2026-06-04T17:49:28.596Z",
+  "version": "0.1.3",
+  "notes": "BLACKHORN 0.1.3",
+  "pub_date": "2026-06-04T18:54:51.519Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTa2tjR0c4d3h3VjZ6b08vb1Y0aDdNcG1DdmpKeFVpWVJxcGxrVmI1TGRrUXZ1K1UzL1luT20vck95bE9JWXpyN25LVW1NZUxwL2QrRGR6azRWaHdHWVI1NE0va1N0d0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzgwNTk1MzU0CWZpbGU6QkxBQ0tIT1JOLmFwcC50YXIuZ3oKdDVvc28vNmJ4V29DQzFSQlBmaExQTUkrbjNvNmZveGJBcjNhUGVkZG13cFZxd0dXRmR0Y1dPOHVqUUFNblNLWFZIUDVxVHNPWjVHUjQ1c21ZYVRZQVE9PQo="
+      "url": "https://github.com/DonatoReis/blackhorn/releases/download/v0.1.3/BLACKHORN.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTa2tjR0c4d3h3VitpM3o3U0p5dmRmc1YzNndrWlA4RlZxT2FSTDFtN3Uyak5RRnhDRThnZTdGbFRUZk1sZ2kwNW9rOXRBdDBQdm5Dd3RzenlYQjhKY01qbjIwYmw4OXcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzgwNTk5MjQzCWZpbGU6QkxBQ0tIT1JOLmFwcC50YXIuZ3oKSlFRTTQzNFlTdzdReHhwbG5vVW9sV0RkWnNSN0hYdC9TT1NOa2NQMnZZakRrZ25vYlNLcEUyWnB1UmRoWnhINGI1azJLRWlUZ25HVDlJZW9HSERjQ3c9PQo="
     }
   }
 }

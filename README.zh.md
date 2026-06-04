@@ -218,16 +218,18 @@ npm run tauri dev     # 启动 Tauri 开发服务器
 
 ## 更新
 
-BLACKHORN 包含已签名的自动更新器。`v0.1.2` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、DMG 和 `sha256.txt`。
+BLACKHORN 包含已签名的自动更新器。`v0.1.3` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、DMG 和 `sha256.txt`。
 
-如果旧版本使用了不同的更新公钥签名，需要先手动安装一次 `v0.1.2` DMG，之后才能进入新的签名更新链。
+如果旧版本使用了不同的更新公钥签名，需要先手动安装一次 `v0.1.3` DMG，之后才能进入新的签名更新链。
 
-### v0.1.2
+如果仓库是私有的，CI 可以用 `GITHUB_TOKEN` 验证 assets，但面向最终用户的自动更新仍需要公开可访问的 HTTPS manifest 和 artifact。
 
-- DNS Analyzer，包含 Scan UDP、Performance 和 UDP x DoT 模式。
-- DNS i18n 覆盖 pt-BR、en、es、ru 和 zh。
-- 后端 DNS 错误和告警改为返回前端可翻译的稳定代码。
-- 已签名的 Tauri updater，使用 GitHub Release 中发布的 `latest.json` manifest。
+### v0.1.3
+
+- 页脚、Tauri、Cargo 和 Core Health 中显示的版本已同步。
+- orbit-core 通过集中构建脚本注入应用版本。
+- GitHub Actions 可通过 `GITHUB_TOKEN` 验证私有 Release assets。
+- 已为 `v0.1.3` 重新生成签名 artifacts 和 updater manifest。
 
 ---
 

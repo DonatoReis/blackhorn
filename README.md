@@ -285,12 +285,12 @@ The manifest follows the Tauri Updater v2 format:
 ```
 Response (JSON):
 {
-  "version": "0.1.2",
+  "version": "0.1.3",
   "notes": "Release notes...",
   "pub_date": "2026-06-15T00:00:00Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz",
+      "url": "https://github.com/DonatoReis/blackhorn/releases/download/v0.1.3/BLACKHORN.app.tar.gz",
       "signature": "<base64-minisign-signature>"
     }
   }
@@ -311,13 +311,13 @@ npm run app:build:signed
 # 3. Upload BLACKHORN.app.tar.gz and BLACKHORN.app.tar.gz.sig to the GitHub Release
 
 # 4. Generate the public update manifest
-BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz" \
+BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.3/BLACKHORN.app.tar.gz" \
 npm run release:update-manifest
 
 # 5. Verify release updater readiness
 TAURI_SIGNING_PRIVATE_KEY="..." \
 BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
-BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz" \
+BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.3/BLACKHORN.app.tar.gz" \
 BLACKHORN_UPDATE_MANIFEST_URL="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json" \
 npm run release:updater-check:strict
 
@@ -325,8 +325,8 @@ npm run release:updater-check:strict
 npm run release:checksums -- release-artifacts
 
 # 7. Tag and push
-git tag -a v0.1.2 -m "v0.1.2"
-git push origin v0.1.2
+git tag -a v0.1.3 -m "v0.1.3"
+git push origin v0.1.3
 ```
 
 For local upgrade tests only, set `BLACKHORN_ALLOW_INSECURE_UPDATE=1` and point `BLACKHORN_UPDATE_ENDPOINT` / `BLACKHORN_UPDATE_ARTIFACT_URL` to a local server. Release builds must keep the default HTTPS-only behavior.
@@ -335,7 +335,9 @@ Run `npm run release:updater-check` in development to validate the static update
 
 Publish installable builds through GitHub Releases, not through the source tree. Each release should attach the macOS DMG, the updater `.app.tar.gz` plus `.sig` when updater signing is available, and a `sha256.txt` checksum manifest. GitHub automatically provides source archives for developers.
 
-Builds signed with an older updater public key cannot automatically install `v0.1.2`; install the `v0.1.2` DMG once to bootstrap future signed updates.
+Builds signed with an older updater public key cannot automatically install `v0.1.3`; install the `v0.1.3` DMG once to bootstrap future signed updates.
+
+If the repository is private, GitHub Actions can verify release assets through `GITHUB_TOKEN`, but end-user auto-updates still require the manifest and updater artifact to be publicly reachable by HTTPS.
 
 Developer ID notarization is enabled in the release workflow when these GitHub Secrets are present: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`. Without them, macOS artifacts remain signed for Tauri updater verification but are not Apple Developer ID notarized.
 
@@ -420,6 +422,7 @@ blackhorn/
 └── release-notes/                # Changelogs by version
     ├── BLACKHORN-0.1.0.md
     ├── BLACKHORN-0.1.2.md
+    ├── BLACKHORN-0.1.3.md
     └── latest.json
 ```
 
@@ -487,6 +490,17 @@ KeyWebEndpoints →  nuclei        →  KeyFindings
 ---
 
 ## Changelog
+
+### v0.1.3 — 2026-06-04
+
+**Version sync and private release verification patch.**
+
+- Displayed app version now follows package/Tauri/Cargo metadata in the footer and Core Health
+- orbit-core builds receive the app version through centralized Go ldflags
+- GitHub Release updater checks can verify private release assets with `GITHUB_TOKEN`
+- Signed release artifacts and updater manifest are regenerated for `v0.1.3`
+
+See [release-notes/BLACKHORN-0.1.3.md](release-notes/BLACKHORN-0.1.3.md) for full details.
 
 ### v0.1.2 — 2026-06-04
 

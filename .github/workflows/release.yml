@@ -26,7 +26,10 @@ jobs:
       BLACKHORN_UPDATE_ENDPOINT: https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}
       BLACKHORN_UPDATE_ARTIFACT_URL: ${{ vars.BLACKHORN_UPDATE_ARTIFACT_URL || format('https://github.com/{0}/releases/download/{1}/BLACKHORN.app.tar.gz', github.repository, github.ref_name || inputs.tag) }}
       BLACKHORN_UPDATE_MANIFEST_URL: ${{ vars.BLACKHORN_UPDATE_MANIFEST_URL || format('https://github.com/{0}/releases/latest/download/latest.json', github.repository) }}
+      BLACKHORN_ALLOW_PRIVATE_GITHUB_RELEASE: "1"
       BLACKHORN_RELEASE_TAG: ${{ github.ref_name || inputs.tag }}
+      GITHUB_TOKEN: ${{ github.token }}
+      CARGO_PROFILE_RELEASE_PANIC: unwind
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       APPLE_ID: ${{ secrets.APPLE_ID }}

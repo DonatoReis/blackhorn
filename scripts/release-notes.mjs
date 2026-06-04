@@ -25,7 +25,7 @@ Date: ${date}
 
 ## Summary
 
-BLACKHORN ${pkg.version} is a signed patch release focused on the DNS Analyzer module, full i18n coverage, updater readiness and final app hardening.
+BLACKHORN ${pkg.version} is a signed patch release focused on version consistency, updater verification in private GitHub Releases, DNS Analyzer polish and final app hardening.
 
 ## Install
 
@@ -35,20 +35,21 @@ This build targets Apple Silicon macOS (\`darwin-aarch64\`). GitHub source archi
 
 ## Changelog
 
-- Added the DNS Analyzer module with Scan UDP, Performance and UDP x DoT modes.
-- Added DNS i18n across pt-BR, en, es, ru and zh, including validation, alerts, notes, tables and errors.
-- Converted DNS backend user-facing errors into stable translation codes consumed by the frontend.
-- Added bounded DNS resolver fan-out to avoid unbounded goroutines during scans and benchmarks.
-- Updated the updater endpoint to GitHub Release \`latest.json\`, generated with signed Tauri artifacts.
-- Added release publication checks for signed archive, signature, remote manifest and checksums.
-- Refined tray/quick target behavior, app title treatment, DNS layout and appearance consistency.
+- Synchronized displayed app version across package metadata, Tauri config, Cargo metadata, frontend footer and Core Health.
+- Injected the BLACKHORN app version into the frontend at build time instead of hardcoding locale footer text.
+- Injected the orbit-core version through the centralized Go build script so Core Health reports the shipped app version.
+- Added authenticated GitHub Release manifest verification for private repositories while keeping the production updater HTTPS-only.
+- Preserved the signed updater flow with \`latest.json\`, \`BLACKHORN.app.tar.gz\`, \`.sig\`, DMG and checksums.
+- Refined DNS Analyzer visuals to reduce forced glow/shadow treatment and keep controls aligned with app appearance tokens.
+- Kept DNS i18n coverage across pt-BR, en, es, ru and zh, including validation, alerts, notes, tables and errors.
 
 ## Bugs Fixed
 
-- Fixed DNS hardcoded Portuguese strings by moving copy into the app i18n system.
-- Fixed DNS validation drift between frontend and backend.
-- Fixed updater release flow so strict manifest verification runs after the manifest is published.
-- Fixed stale UI contract checks that expected text inside JSX instead of locale resources.
+- Fixed stale \`blackhorn v0.1.0\` footer text in the target input screen.
+- Fixed stale \`0.1.0\` Core Health version caused by an unversioned sidecar build.
+- Fixed release CI sidecar builds to use the same versioned core build path as local builds.
+- Fixed updater release checks for private GitHub Releases by validating assets through the GitHub API when configured.
+- Fixed macOS release builds by applying the Tauri command-pruning compatible Cargo panic override in the Tauri build wrapper.
 - Preserved methodologically correct DNS language: divergence, anomaly and indication, not definitive censorship claims.
 
 ## Verification
@@ -76,7 +77,7 @@ This build targets Apple Silicon macOS (\`darwin-aarch64\`). GitHub source archi
 
 ## Updater Status
 
-Automatic production updates are now signed with the configured Tauri updater key and use the GitHub Release \`latest.json\` manifest endpoint.
+Automatic production updates are signed with the configured Tauri updater key and use the GitHub Release \`latest.json\` manifest endpoint. If the repository is private, release CI can verify assets with GitHub authentication, but end-user auto-updates still require a publicly reachable HTTPS manifest and artifact URL.
 
 ## Known Risks
 
@@ -84,6 +85,7 @@ Automatic production updates are now signed with the configured Tauri updater ke
 - Developer ID notarization is wired in CI but depends on Apple signing/notary credentials outside this repository.
 - GitHub-generated source archives are not installable app builds.
 - Existing builds signed with a different updater public key cannot update to this release automatically; they need one manual install before future signed updates work.
+- Private GitHub Release assets are not a public updater channel until the repository or a separate release bucket is made publicly reachable.
 `;
 
 await mkdir(dirname(outputUrl.pathname), { recursive: true });

@@ -3,6 +3,8 @@ import { access, readFile, stat } from "node:fs/promises";
 
 const strict = process.argv.includes("--strict") || process.env.BLACKHORN_UPDATER_STRICT === "1";
 const allowInsecureUpdate = process.env.BLACKHORN_ALLOW_INSECURE_UPDATE === "1";
+const allowPrivateGitHubRelease = process.env.BLACKHORN_ALLOW_PRIVATE_GITHUB_RELEASE === "1";
+const githubToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 const rootUrl = new URL("../", import.meta.url);
 
 const paths = {
@@ -57,6 +59,61 @@ async function assertReadableNonEmpty(url, label) {
   assert.ok(info.size > 0, `${label} must not be empty`);
 }
 
+function authHeaders(extra = {}) {
+  assert.ok(githubToken, "private GitHub Release verification requires GITHUB_TOKEN or GH_TOKEN");
+  return {
+    Authorization: `Bearer ${githubToken}`,
+    "User-Agent": "blackhorn-release-check",
+    "X-GitHub-Api-Version": "2022-11-28",
+    ...extra,
+  };
+}
+
+function parseGitHubReleaseAssetUrl(value) {
+  const url = parseURL(value, "release manifest URL");
+  if (url.hostname !== "github.com") return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts.length === 6 && parts[2] === "releases" && parts[3] === "latest" && parts[4] === "download") {
+    return { owner: parts[0], repo: parts[1], tag: null, assetName: parts[5] };
+  }
+  if (parts.length === 7 && parts[2] === "releases" && parts[3] === "download") {
+    return { owner: parts[0], repo: parts[1], tag: parts[4], assetName: parts[6] };
+  }
+  return null;
+}
+
+async function fetchManifestWithFallback(manifestUrl) {
+  const response = await fetch(manifestUrl);
+  if (response.ok) {
+    return { manifest: await response.json(), authMode: "public" };
+  }
+
+  if (!allowPrivateGitHubRelease || response.status !== 404) {
+    assert.ok(response.ok, `release manifest must be reachable: HTTP ${response.status}`);
+  }
+
+  const assetTarget = parseGitHubReleaseAssetUrl(manifestUrl);
+  assert.ok(assetTarget, "private GitHub Release verification requires a GitHub Release asset URL");
+
+  const releasePath = assetTarget.tag
+    ? `releases/tags/${encodeURIComponent(assetTarget.tag)}`
+    : "releases/latest";
+  const releaseResponse = await fetch(
+    `https://api.github.com/repos/${assetTarget.owner}/${assetTarget.repo}/${releasePath}`,
+    { headers: authHeaders() },
+  );
+  assert.ok(releaseResponse.ok, `GitHub release metadata must be reachable: HTTP ${releaseResponse.status}`);
+  const release = await releaseResponse.json();
+  const asset = release.assets?.find((item) => item.name === assetTarget.assetName);
+  assert.ok(asset?.url, `GitHub release asset ${assetTarget.assetName} must exist`);
+
+  const assetResponse = await fetch(asset.url, {
+    headers: authHeaders({ Accept: "application/octet-stream" }),
+  });
+  assert.ok(assetResponse.ok, `GitHub release asset ${assetTarget.assetName} must be downloadable: HTTP ${assetResponse.status}`);
+  return { manifest: await assetResponse.json(), authMode: "github-token" };
+}
+
 const pkg = await readJSON(paths.pkg);
 const tauriConfig = await readJSON(paths.tauriConfig);
 const defaultCapability = await readJSON(paths.defaultCapability);
@@ -108,6 +165,7 @@ const strictEvidence = {
   release_env: false,
   signed_artifacts: false,
   remote_manifest: false,
+  remote_manifest_auth: null,
 };
 
 if (strict) {
@@ -131,9 +189,7 @@ if (strict) {
   await assertReadableNonEmpty(paths.updaterSignature, "signed updater signature");
   strictEvidence.signed_artifacts = true;
 
-  const response = await fetch(manifestUrl);
-  assert.ok(response.ok, `release manifest must be reachable: HTTP ${response.status}`);
-  const manifest = await response.json();
+  const { manifest, authMode } = await fetchManifestWithFallback(manifestUrl);
   assert.equal(manifest.version, pkg.version, "release manifest version must match package version");
   assert.equal(manifest.notes, latestManifest.notes, "release manifest notes must match generated latest manifest");
   const platform = manifest.platforms?.["darwin-aarch64"];
@@ -143,6 +199,7 @@ if (strict) {
   assert.equal(platform.url, latestDarwin.url, "release manifest artifact URL must match generated latest manifest");
   assert.equal(platform.signature, latestDarwin.signature, "release manifest signature must match generated latest manifest");
   strictEvidence.remote_manifest = true;
+  strictEvidence.remote_manifest_auth = authMode;
 }
 
 console.log(JSON.stringify({

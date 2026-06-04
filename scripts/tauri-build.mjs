@@ -56,7 +56,12 @@ if (!signedBuild && !hasSigningKey && !hasConfigOverride) {
   buildArgs.push("--config", JSON.stringify({ bundle: { createUpdaterArtifacts: false } }));
 }
 
+const childEnv = { ...process.env };
+// Tauri command pruning currently links reliably with unwind on macOS release builds.
+childEnv.CARGO_PROFILE_RELEASE_PANIC ??= "unwind";
+
 const child = spawn("tauri", buildArgs, {
+  env: childEnv,
   stdio: "inherit",
   shell: process.platform === "win32",
 });

@@ -1,12 +1,12 @@
 # AUDITORIA — GUIAS PRÁTICOS
 Gerada em: 2026-06-03T22:47:26.608Z
-Atualizada em: 2026-06-04 13:32:37 -03
+Atualizada em: 2026-06-04 15:56:00 -03
 Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 
 ## Resumo
-- Conforme: 305
+- Conforme: 307
 - Parcial: 0
-- N/A: 22
+- N/A: 23
 
 ## Arquivo por arquivo
 | Arquivo | Status | Evidência |
@@ -18,6 +18,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | docs/BLACKHORN.svg | N/A | não aplicável ao guia de implementação |
 | docs/auditoria-por-arquivo-2026-06-03.md | Conforme | artefato de auditoria com cobertura do repositório principal e evidências de validação |
 | docs/patches-proximo-commit-tag-v0.1.2.md | Conforme | documento base para o commit final e descrição da tag v0.1.2 |
+| docs/patches-proximo-commit-tag-v0.1.3.md | Conforme | documento base para o commit final e descrição da tag v0.1.3 |
 | docs/screenshots/home.png | N/A | não aplicável ao guia de implementação |
 | docs/screenshots/target.png | N/A | não aplicável ao guia de implementação |
 | eslint.config.js | Conforme | — |
@@ -148,11 +149,13 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | release-notes/BLACKHORN-0.1.0.md | N/A | não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.1.md | N/A | não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.2.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
+| release-notes/BLACKHORN-0.1.3.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/latest.json | Conforme | — |
 | release-notes/update-manifest.example.json | Conforme | — |
 | results/tetraquimicametal.com.br.txt | Conforme | — |
 | scripts/audit-guides.mjs | Conforme | gate automatizado valida cobertura arquivo por arquivo, invariantes dos guias práticos, i18n do DNS, quick target compacto embaixo sem card retangular nativo, tray menu estável, manifest remoto obrigatório e presença dos checks críticos no CI/release, com modo repo-only para CI |
 | scripts/check-format.mjs | Conforme | — |
+| scripts/core-build.mjs | Conforme | build Go centralizado injeta a versão do app no orbit-core via ldflags |
 | scripts/core-pgo.mjs | Conforme | regenera default.pgo e remove binário temporário de benchmark |
 | scripts/e2e-main-flow.mjs | Conforme | — |
 | scripts/ipc-payload-bench.mjs | Conforme | — |
