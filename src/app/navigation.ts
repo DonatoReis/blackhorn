@@ -1,1 +1,1 @@
-export type Screen = 'target' | 'plan' | 'progress' | 'findings' | 'report' | 'tools' | 'recent';
+export type Screen = 'target' | 'plan' | 'progress' | 'findings' | 'report' | 'tools' | 'dns' | 'recent';

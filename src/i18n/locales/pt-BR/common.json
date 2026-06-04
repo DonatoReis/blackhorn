@@ -7,6 +7,7 @@
     "findings": "Achados",
     "report": "Relatório",
     "tools": "Ferramentas",
+    "dns": "DNS",
     "recent": "Scans Recentes",
     "settings": "Configurações"
   },
@@ -17,6 +18,7 @@
     "findings": "ACHADOS",
     "report": "RELATÓRIO",
     "tools": "FERRAMENTAS",
+    "dns": "DNS",
     "recent": "SCANS RECENTES",
     "settings": "CONFIGURAÇÕES",
     "activeScan": "SCAN ATIVO"

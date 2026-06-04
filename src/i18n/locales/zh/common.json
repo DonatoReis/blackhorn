@@ -7,6 +7,7 @@
     "findings": "发现",
     "report": "报告",
     "tools": "工具",
+    "dns": "DNS",
     "recent": "近期扫描",
     "settings": "设置"
   },
@@ -17,6 +18,7 @@
     "findings": "发现",
     "report": "报告",
     "tools": "工具",
+    "dns": "DNS",
     "recent": "近期扫描",
     "settings": "设置",
     "activeScan": "扫描进行中"

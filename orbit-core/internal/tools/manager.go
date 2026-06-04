@@ -188,8 +188,7 @@ func (m *Manager) toolStatusFull(id string, checker BinaryChecker) (status, vers
 		if err == nil {
 			return "installed", runtime.Version, runtime.Path
 		}
-		var resolveErr *pyenv.ResolveError
-		if errors.As(err, &resolveErr) && resolveErr.Best != nil {
+		if resolveErr, ok := errors.AsType[*pyenv.ResolveError](err); ok && resolveErr.Best != nil {
 			return "outdated", resolveErr.Best.Version, resolveErr.Best.Path
 		}
 		return "missing", "", ""

@@ -32,6 +32,27 @@ const contracts = [
     files: ["src/components/orbit/GlassSettingsSection.tsx", "src/store/settings.ts", "src/i18n/locales/en/settings.json"],
     needles: ["shellBackgroundMode", "More glass", "Professional"],
   },
+  {
+    name: "Quick target launcher",
+    files: ["src/screens/TargetInput.tsx", "src/index.css", "src-tauri/src/commands/window.rs"],
+    needles: ["quick-target-input", "quick-profile-row", "QUICK_HEIGHT: f64 = 124.0", "position_above_dock", ".shadow(false)"],
+  },
+  {
+    name: "DNS Analyzer",
+    files: [
+      "src/features/dns/DnsPage.tsx",
+      "src/features/dns/components/DnsTabs.tsx",
+      "src/features/dns/components/DnsQueryCard.tsx",
+      "src/features/dns/components/DnsResultsTable.tsx",
+      "src/i18n/locales/pt-BR/dns.json",
+      "src/app/AppSidebar.tsx",
+      "src/app/AppRoutes.tsx",
+      "src/lib/tauri.ts",
+      "src-tauri/src/lib.rs",
+      "orbit-core/internal/api/server.go",
+    ],
+    needles: ["DNS Analyzer", "Scan UDP", "Desempenho", "UDP × DoT", "dns_scan_udp", "dns_compare_udp_dot", "/dns/scan-udp"],
+  },
 ];
 
 for (const contract of contracts) {

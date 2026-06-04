@@ -2,6 +2,7 @@ node_modules/
 dist/
 src-tauri/target/
 src-tauri/binaries/
+release-artifacts/
 .orbit-update/
 .DS_Store
 .claude/

@@ -1,4 +1,3 @@
-import { memo } from 'react'
 import { fmtDuration, getModuleStatusColor, moduleShortName } from './observabilityModel'
 
 interface BarProps {
@@ -35,7 +34,7 @@ interface GanttRowProps {
   status: string
 }
 
-export const Bar = memo(function Bar({ value, max, color }: BarProps) {
+export function Bar({ value, max, color }: BarProps) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
   return (
     <div style={{ flex: 1, height: 3, background: 'var(--app-bg-muted, var(--bg-muted))', borderRadius: 2, overflow: 'hidden' }}>
@@ -49,9 +48,9 @@ export const Bar = memo(function Bar({ value, max, color }: BarProps) {
       }} />
     </div>
   )
-})
+}
 
-export const Stat = memo(function Stat({
+export function Stat({
   label,
   value,
   color = 'var(--text-primary)',
@@ -68,9 +67,9 @@ export const Stat = memo(function Stat({
       {sub && <div style={{ fontSize: 7, color: 'var(--text-muted)' }}>{sub}</div>}
     </div>
   )
-})
+}
 
-export const Sparkline = memo(function Sparkline({
+export function Sparkline({
   data,
   color = 'var(--accent-teal)',
   height = 40,
@@ -90,9 +89,9 @@ export const Sparkline = memo(function Sparkline({
       <path d={path} stroke={color} strokeWidth={1.5} fill="none" />
     </svg>
   )
-})
+}
 
-export const MiniBarChart = memo(function MiniBarChart({
+export function MiniBarChart({
   buckets,
   color = 'var(--accent-teal)',
   height = 80,
@@ -134,9 +133,9 @@ export const MiniBarChart = memo(function MiniBarChart({
       ))}
     </div>
   )
-})
+}
 
-export const GanttRow = memo(function GanttRow({
+export function GanttRow({
   name,
   startMs,
   durationMs,
@@ -177,4 +176,4 @@ export const GanttRow = memo(function GanttRow({
       </span>
     </div>
   )
-})
+}

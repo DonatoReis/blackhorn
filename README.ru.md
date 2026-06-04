@@ -216,6 +216,21 @@ npm run tauri dev     # запустить сервер разработки Tau
 
 ---
 
+## Обновления
+
+BLACKHORN включает подписанный автообновитель. Версия `v0.1.2` публикует `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG и `sha256.txt` через GitHub Releases.
+
+Старые сборки, подписанные другим публичным ключом, должны один раз установить DMG `v0.1.2`, чтобы начать цепочку подписанных обновлений.
+
+### v0.1.2
+
+- DNS Analyzer с режимами Scan UDP, Performance и UDP x DoT.
+- i18n DNS для pt-BR, en, es, ru и zh.
+- Ошибки и предупреждения DNS из backend возвращают переводимые коды для frontend.
+- Подписанный Tauri updater с manifest `latest.json`, опубликованным в GitHub Release.
+
+---
+
 ## Безопасность
 
 BLACKHORN — инструмент безопасности, и его собственная безопасность важна.

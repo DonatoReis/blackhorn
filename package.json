@@ -1,6 +1,6 @@
 {
   "name": "blackhorn",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "lint": "npm run typecheck",
     "check": "npm run typecheck && eslint .",
+    "audit:guides": "node scripts/audit-guides.mjs",
+    "audit:repo": "node scripts/audit-guides.mjs --repo-only",
     "format:check": "node scripts/check-format.mjs",
     "test:e2e": "node scripts/e2e-main-flow.mjs",
     "test:ui": "node scripts/ui-contracts.mjs",
@@ -19,6 +21,7 @@
     "ipc:bench": "node scripts/ipc-payload-bench.mjs",
     "release:version-check": "node scripts/release-version-check.mjs",
     "release:notes": "node scripts/release-notes.mjs",
+    "release:checksums": "node scripts/release-checksums.mjs",
     "release:update-manifest": "node scripts/update-manifest.mjs",
     "release:updater-check": "node scripts/updater-release-check.mjs",
     "release:updater-check:strict": "node scripts/updater-release-check.mjs --strict",
@@ -31,6 +34,7 @@
     "core:test": "cd orbit-core && go test ./...",
     "core:quality": "cd orbit-core && go test -run TestPlannerQualityLatencyMemoryAndRecall -v ./internal/quality",
     "core:bench": "cd orbit-core && go test -bench=. -benchmem ./internal/planner ./internal/evidence",
+    "core:pgo": "node scripts/core-pgo.mjs",
     "dev:full": "concurrently \"npm run core:build\" \"npm run tauri dev\""
   },
   "dependencies": {

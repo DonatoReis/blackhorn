@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
@@ -178,14 +178,14 @@ const HIGHLIGHT_COLORS: Record<DataCell['type'], string> = {
   dim:     'rgba(0,200,204,0.25)',
 }
 
-const MatrixLine = React.memo(function MatrixLine({ row, active, paused, animate, cipherTick }: {
+function MatrixLine({ row, active, paused, animate, cipherTick }: {
   row: MatrixRow
   active: boolean
   paused: boolean
   animate: boolean
   cipherTick: number
 }) {
-  const revealSlots = useMemo(() => shuffledRevealSlots(row.id), [row.id])
+  const revealSlots = shuffledRevealSlots(row.id)
   const [progress, setProgress] = useState(() => animate ? 0 : COLS)
 
   useEffect(() => {
@@ -283,7 +283,7 @@ const MatrixLine = React.memo(function MatrixLine({ row, active, paused, animate
       })}
     </div>
   )
-})
+}
 
 export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
   const { t } = useTranslation('scan')
@@ -320,13 +320,13 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
     return () => clearInterval(id)
   }, [matrixAnimating])
 
-  const clearDrainTimer = useCallback(() => {
+  function clearDrainTimer() {
     if (!drainTimer.current) return
     clearTimeout(drainTimer.current)
     drainTimer.current = null
-  }, [])
+  }
 
-  const startDrainTimer = useCallback(() => {
+  function startDrainTimer() {
     if (drainTimer.current != null || !documentVisible) return
     const scheduleNext = () => {
       drainTimer.current = setTimeout(drainQueue, active ? 145 : 260)
@@ -343,22 +343,20 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
       if (queueRef.current.length > 0) scheduleNext()
     }
     scheduleNext()
-  }, [active, documentVisible])
+  }
 
-  const standbyRows = useMemo<MatrixRow[]>(() => (
-    Array.from({ length: 10 }).map((_, i) => ({
-      id: `standby-${i}`,
-      cells: Array.from({ length: COLS }).map((_, j) => ({
-        id: j,
-        value: randomChar(),
-        highlight: false,
-        type: 'dim' as const,
-      })),
-      timestamp: '--:--:--',
-      module: t('progress.matrix.standby'),
-      preview: t('progress.matrix.waitingEvents'),
-    }))
-  ), [t])
+  const standbyRows: MatrixRow[] = Array.from({ length: 10 }).map((_, i) => ({
+    id: `standby-${i}`,
+    cells: Array.from({ length: COLS }).map((_, j) => ({
+      id: j,
+      value: randomChar(),
+      highlight: false,
+      type: 'dim' as const,
+    })),
+    timestamp: '--:--:--',
+    module: t('progress.matrix.standby'),
+    preview: t('progress.matrix.waitingEvents'),
+  }))
 
   useEffect(() => {
     const boundedEvents = events.length > MAX_SEEN_EVENTS ? events.slice(-MAX_SEEN_EVENTS) : events
@@ -376,7 +374,7 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
     pruneSeenEvents(seenEvents.current)
     appendBoundedQueue(queueRef.current, incoming)
     startDrainTimer()
-  }, [events, startDrainTimer])
+  }, [events])
 
   useEffect(() => {
     if (!documentVisible) {
@@ -384,13 +382,13 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
       return
     }
     if (!paused && queueRef.current.length > 0) startDrainTimer()
-  }, [clearDrainTimer, documentVisible, paused, startDrainTimer])
+  }, [documentVisible, paused])
 
   useEffect(() => () => {
     clearDrainTimer()
-  }, [clearDrainTimer])
+  }, [])
 
-  const scrollToBottom = useCallback(() => {
+  function scrollToBottom() {
     const el = containerRef.current
     if (!el) return
     autoScrollRef.current = true
@@ -398,15 +396,15 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
     window.requestAnimationFrame(() => {
       autoScrollRef.current = false
     })
-  }, [])
+  }
 
   useEffect(() => {
     if (!follow) return
     const frame = window.requestAnimationFrame(scrollToBottom)
     return () => window.cancelAnimationFrame(frame)
-  }, [follow, rows.length, scrollToBottom])
+  }, [follow, rows.length])
 
-  const handleMatrixScroll = useCallback(() => {
+  function handleMatrixScroll() {
     if (autoScrollRef.current) return
     const el = containerRef.current
     if (!el) return
@@ -424,40 +422,36 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
     if (distanceFromBottom > 28 && follow) setFollow(false)
     if (distanceFromBottom <= 8 && !follow) setFollow(true)
-  }, [follow])
+  }
 
   useEffect(() => () => {
     if (scrollFrameRef.current != null) window.cancelAnimationFrame(scrollFrameRef.current)
   }, [])
 
-  const modules = useMemo(() => Array.from(new Set(rows.map(row => row.module))).sort(), [rows])
-  const filteredRows = useMemo(() => {
-    const needle = deferredQuery.trim().toLowerCase()
-    return rows.filter(row => {
-      const kind = row.cells.some(c => c.type === 'alert')
-        ? 'alert'
-        : row.cells.some(c => c.type === 'finding')
-          ? 'finding'
-          : 'normal'
-      if (moduleFilter !== 'all' && row.module !== moduleFilter) return false
-      if (kindFilter !== 'all' && kind !== kindFilter) return false
-      if (needle && !`${row.module} ${row.preview} ${row.timestamp}`.toLowerCase().includes(needle)) return false
-      return true
-    })
-  }, [deferredQuery, kindFilter, moduleFilter, rows])
+  const modules = Array.from(new Set(rows.map(row => row.module))).sort()
+  const needle = deferredQuery.trim().toLowerCase()
+  const filteredRows = rows.filter(row => {
+    const kind = row.cells.some(c => c.type === 'alert')
+      ? 'alert'
+      : row.cells.some(c => c.type === 'finding')
+        ? 'finding'
+        : 'normal'
+    if (moduleFilter !== 'all' && row.module !== moduleFilter) return false
+    if (kindFilter !== 'all' && kind !== kindFilter) return false
+    if (needle && !`${row.module} ${row.preview} ${row.timestamp}`.toLowerCase().includes(needle)) return false
+    return true
+  })
   const displayRows = rows.length > 0 ? filteredRows : standbyRows
-  const virtualRows = useMemo(() => {
-    const start = Math.max(0, Math.floor(viewport.scrollTop / ROW_HEIGHT) - ROW_OVERSCAN)
-    const visible = Math.ceil(viewport.height / ROW_HEIGHT) + ROW_OVERSCAN * 2
-    const end = Math.min(displayRows.length, start + visible)
-    return {
-      start,
-      end,
-      topPad: start * ROW_HEIGHT,
-      bottomPad: Math.max(0, (displayRows.length - end) * ROW_HEIGHT),
-      rows: displayRows.slice(start, end),
-    }
-  }, [displayRows, viewport])
+  const virtualStart = Math.max(0, Math.floor(viewport.scrollTop / ROW_HEIGHT) - ROW_OVERSCAN)
+  const virtualVisible = Math.ceil(viewport.height / ROW_HEIGHT) + ROW_OVERSCAN * 2
+  const virtualEnd = Math.min(displayRows.length, virtualStart + virtualVisible)
+  const virtualRows = {
+    start: virtualStart,
+    end: virtualEnd,
+    topPad: virtualStart * ROW_HEIGHT,
+    bottomPad: Math.max(0, (displayRows.length - virtualEnd) * ROW_HEIGHT),
+    rows: displayRows.slice(virtualStart, virtualEnd),
+  }
 
   useEffect(() => {
     const el = containerRef.current

@@ -32,6 +32,12 @@ export type * from "./tauri-types";
 
 type NativeRgbaColor = [number, number, number, number];
 type NativeWindowTheme = "light" | "dark";
+type DnsCommandInput = {
+  domain: string;
+  recordType?: string;
+  timeoutMs?: number;
+  queries?: number;
+};
 const APP_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
   "not_found",
   "invalid_input",
@@ -286,6 +292,10 @@ export const orbit = {
   coreHealth: () => invoke<unknown>("core_health").then(normalizeCoreHealth),
   getCrashLog: () => invoke<unknown>("get_crash_log").then(normalizeCrashLog),
   getNetworkTelemetry: () => invoke<unknown>("get_network_telemetry").then(normalizeNetworkTelemetry),
+  dnsResolvers: () => invoke<unknown>("dns_resolvers"),
+  dnsScanUdp: (input: DnsCommandInput) => invoke<unknown>("dns_scan_udp", { input }),
+  dnsBenchmark: (input: DnsCommandInput) => invoke<unknown>("dns_benchmark", { input }),
+  dnsCompareUdpDot: (input: DnsCommandInput) => invoke<unknown>("dns_compare_udp_dot", { input }),
   restoreMainWindow: () => invoke<void>("restore_main_window"),
   completeQuickTarget: (payload: QuickTargetPlanPayload) =>
     invoke<void>("complete_quick_target", { payload }),

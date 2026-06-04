@@ -139,6 +139,12 @@ func (s *Server) Router() http.Handler {
 		r.Post("/tools/update", s.handleUpdateTools)
 		r.Post("/tools/update/{id}", s.handleUpdateTool)
 		r.Post("/tools/repair", s.handleRepairTools)
+
+		// DNS Analyzer
+		r.Get("/dns/resolvers", s.handleDNSResolvers)
+		r.Post("/dns/scan-udp", s.handleDNSScanUDP)
+		r.Post("/dns/benchmark", s.handleDNSBenchmark)
+		r.Post("/dns/compare-udp-dot", s.handleDNSCompareUDPDoT)
 	})
 
 	return r

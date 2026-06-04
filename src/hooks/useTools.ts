@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { formatTauriError, orbit, onScanEvent, type ToolInfo } from "@/lib/tauri";
 
 export function useTools() {
@@ -13,7 +13,7 @@ export function useTools() {
   const progressBufferRef = useRef<Record<string, number>>({});
   const progressFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const flushProgress = useCallback(() => {
+  function flushProgress() {
     if (progressFlushTimerRef.current) {
       clearTimeout(progressFlushTimerRef.current);
       progressFlushTimerRef.current = null;
@@ -22,15 +22,15 @@ export function useTools() {
     progressBufferRef.current = {};
     if (!mountedRef.current || Object.keys(buffered).length === 0) return;
     setDownloading((prev) => ({ ...prev, ...buffered }));
-  }, []);
+  }
 
-  const queueProgress = useCallback((toolId: string, progress: number) => {
+  function queueProgress(toolId: string, progress: number) {
     progressBufferRef.current[toolId] = progress;
     if (progressFlushTimerRef.current) return;
     progressFlushTimerRef.current = setTimeout(flushProgress, 120);
-  }, [flushProgress]);
+  }
 
-  const refresh = useCallback(async () => {
+  async function refresh() {
     if (!mountedRef.current) return;
     const requestSeq = ++refreshSeqRef.current;
     setLoading(true);
@@ -48,15 +48,15 @@ export function useTools() {
     } finally {
       if (mountedRef.current && requestSeq === refreshSeqRef.current) setLoading(false);
     }
-  }, []);
+  }
 
-  const scheduleRefresh = useCallback((delayMs = 250) => {
+  function scheduleRefresh(delayMs = 250) {
     if (refreshTimerRef.current) return;
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
       void refresh();
     }, delayMs);
-  }, [refresh]);
+  }
 
   useEffect(() => {
     mountedRef.current = true;
@@ -132,9 +132,9 @@ export function useTools() {
       }
       unlisten.forEach((fn) => fn());
     };
-  }, [flushProgress, queueProgress, refresh, scheduleRefresh]);
+  }, []);
 
-  const downloadTools = useCallback(async (toolIds: string[]) => {
+  async function downloadTools(toolIds: string[]) {
     if (toolIds.length === 0) return;
     // limpa erros dos tools que vão ser instalados
     setErrors((prev) => {
@@ -143,7 +143,7 @@ export function useTools() {
       return next;
     });
     await orbit.downloadTools(toolIds);
-  }, []);
+  }
 
   const missingTools = tools.filter((t) => t.status === "missing");
   const allReady = tools.length > 0 && missingTools.length === 0;

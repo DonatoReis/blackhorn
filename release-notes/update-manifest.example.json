@@ -1,10 +1,10 @@
 {
-  "version": "0.1.1",
-  "notes": "BLACKHORN 0.1.1",
-  "pub_date": "2026-06-03T00:00:00Z",
+  "version": "0.1.2",
+  "notes": "BLACKHORN 0.1.2",
+  "pub_date": "2026-06-04T00:00:00Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz",
+      "url": "https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz",
       "signature": "BASE64_MINISIGN_SIGNATURE"
     }
   }

@@ -13,9 +13,10 @@ use std::sync::{
 use tauri::{
     image::Image,
     menu::{MenuBuilder, MenuItemBuilder},
-    tray::{TrayIconBuilder, TrayIconEvent},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
+const TRAY_QUICK_TARGET_ID: &str = "orbit-quick-target";
 const TRAY_SHOW_ID: &str = "orbit-show";
 const TRAY_HIDE_ID: &str = "orbit-hide";
 const TRAY_QUIT_ID: &str = "orbit-quit";
@@ -87,6 +88,10 @@ pub fn run() {
             commands::reports::open_report_file,
             commands::reports::reveal_report_file,
             commands::reports::download_report_file,
+            commands::dns::dns_resolvers,
+            commands::dns::dns_scan_udp,
+            commands::dns::dns_benchmark,
+            commands::dns::dns_compare_udp_dot,
             commands::health::core_health,
             commands::health::get_crash_log,
             commands::network::get_network_telemetry,
@@ -138,7 +143,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building BLACKHORN");
+        .expect("error while building Blackhorn");
 
     app.run(move |app_handle, event| {
         match event {
@@ -168,11 +173,13 @@ fn install_tray(
     quitting: Arc<AtomicBool>,
     suppress_reopen: Arc<AtomicBool>,
 ) -> tauri::Result<()> {
-    let show = MenuItemBuilder::with_id(TRAY_SHOW_ID, "Show BLACKHORN").build(app)?;
-    let hide = MenuItemBuilder::with_id(TRAY_HIDE_ID, "Hide BLACKHORN").build(app)?;
+    let quick_target =
+        MenuItemBuilder::with_id(TRAY_QUICK_TARGET_ID, "New Target...").build(app)?;
+    let show = MenuItemBuilder::with_id(TRAY_SHOW_ID, "Show Blackhorn").build(app)?;
+    let hide = MenuItemBuilder::with_id(TRAY_HIDE_ID, "Hide Blackhorn").build(app)?;
     let quit = MenuItemBuilder::with_id(TRAY_QUIT_ID, "Quit").build(app)?;
     let menu = MenuBuilder::new(app)
-        .items(&[&show, &hide])
+        .items(&[&quick_target, &show, &hide])
         .separator()
         .item(&quit)
         .build()?;
@@ -188,12 +195,15 @@ fn install_tray(
     TrayIconBuilder::with_id("orbit-tray")
         .icon(tray_icon)
         .icon_as_template(true)
-        .tooltip("BLACKHORN — Security Orchestrator")
+        .tooltip("Blackhorn — Security Orchestrator")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
+            TRAY_QUICK_TARGET_ID => {
+                commands::window::show_quick_target_window(app);
+            }
             TRAY_SHOW_ID => {
-                // "Show BLACKHORN" no menu sempre fecha o compacto e abre a principal.
+                // "Show Blackhorn" no menu sempre fecha o compacto e abre a principal.
                 commands::window::close_quick_target_window(app);
                 commands::window::show_main_window(app);
             }
@@ -209,10 +219,16 @@ fn install_tray(
             _ => {}
         })
         .on_tray_icon_event(move |tray, event| {
-            if matches!(
+            let should_toggle_quick_target = matches!(
                 event,
-                TrayIconEvent::Click { .. } | TrayIconEvent::DoubleClick { .. }
-            ) {
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                }
+            );
+
+            if should_toggle_quick_target {
                 suppress_reopen_for_tray.store(true, Ordering::SeqCst);
                 let suppress_reopen_reset = suppress_reopen_for_tray.clone();
                 tauri::async_runtime::spawn(async move {

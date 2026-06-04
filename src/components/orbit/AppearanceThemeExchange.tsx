@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   THEME_PRESETS,
@@ -33,9 +32,7 @@ export function AppearanceThemeExchange({
   onImport,
 }: AppearanceThemeExchangeProps) {
   const { t } = useTranslation('settings')
-  const activePresetId = useMemo(() => {
-    return THEME_PRESETS.find(preset => sameAppearanceColors(preset.colors, settings.appearance.colors))?.id
-  }, [settings.appearance.colors])
+  const activePresetId = THEME_PRESETS.find(preset => sameAppearanceColors(preset.colors, settings.appearance.colors))?.id
 
   return (
     <>

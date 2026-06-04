@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RecentScan } from "@/store/recentScans";
 import type { AppSettings } from "@/store/settings";
 
-type Screen = "target" | "plan" | "progress" | "findings" | "report" | "tools" | "recent";
+type Screen = "target" | "plan" | "progress" | "findings" | "report" | "tools" | "dns" | "recent";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -52,7 +52,7 @@ export function CommandPalette({
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const commands = useMemo<Command[]>(() => [
+  const commands: Command[] = [
     {
       id: "target",
       label: t("commandPalette.target"),
@@ -92,6 +92,12 @@ export function CommandPalette({
       run: () => onNavigate("tools"),
     },
     {
+      id: "dns",
+      label: "DNS",
+      meta: "DNS Analyzer",
+      run: () => onNavigate("dns"),
+    },
+    {
       id: "recent",
       label: t("commandPalette.recent"),
       meta: t("commandPalette.navigation"),
@@ -118,14 +124,14 @@ export function CommandPalette({
       meta: `${scan.profile} · ${scan.status}`,
       run: () => onUseRecent(scan),
     })),
-  ], [t, currentScreen, hasActiveScan, onCancelScan, onNavigate, onSettings, onUseRecent, recentScans, shortcuts]);
+  ];
 
-  const filtered = useMemo(() => commands
+  const filtered = commands
     .map(command => ({ command, score: scoreCommand(command, query) }))
     .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score)
     .map(item => item.command)
-    .slice(0, 9), [commands, query]);
+    .slice(0, 9);
 
   useEffect(() => {
     if (!open) {

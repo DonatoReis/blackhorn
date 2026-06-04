@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatTauriError, orbit } from '@/lib/tauri'
 import { changeLanguage, SUPPORTED_LANGUAGES } from '@/i18n'
@@ -86,14 +86,11 @@ export function SettingsPanel({ open, settings, savedAt, onChange, onClose }: Se
   const [importOk, setImportOk] = useState(false)
   const [diagnosticsStatus, setDiagnosticsStatus] = useState(() => t('diagnostics.ready'))
   const [updateStatus, setUpdateStatus] = useState(() => t('diagnostics.notChecked'))
-  const contrastWarnings = useMemo(() => {
-    const colors = settings.appearance.colors
-    const warnings: string[] = []
-    if (contrastRatio(colors.bgBase, colors.textPrimary) < 4.5) warnings.push(t('appearance.contrastBasePrimary'))
-    if (contrastRatio(colors.bgSurface, colors.textSecondary) < 3) warnings.push(t('appearance.contrastSurfaceSecondary'))
-    if (contrastRatio(colors.bgElevated, colors.accentTeal) < 3) warnings.push(t('appearance.contrastElevatedAccent'))
-    return warnings
-  }, [settings.appearance.colors, t])
+  const colors = settings.appearance.colors
+  const contrastWarnings: string[] = []
+  if (contrastRatio(colors.bgBase, colors.textPrimary) < 4.5) contrastWarnings.push(t('appearance.contrastBasePrimary'))
+  if (contrastRatio(colors.bgSurface, colors.textSecondary) < 3) contrastWarnings.push(t('appearance.contrastSurfaceSecondary'))
+  if (contrastRatio(colors.bgElevated, colors.accentTeal) < 3) contrastWarnings.push(t('appearance.contrastElevatedAccent'))
 
   useEffect(() => {
     if (!open) return

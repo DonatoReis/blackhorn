@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
@@ -149,20 +149,15 @@ export function AssetRadar({ assets, findings, active, size = 420 }: AssetRadarP
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [typeFilter, setTypeFilter] = useState('all')
 
-  // Memoizados — recalcula só quando assets/findings mudam, não a cada blink
-  const typeCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const asset of assets) counts.set(asset.type, (counts.get(asset.type) ?? 0) + 1)
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
-  }, [assets])
-  const filteredAssets = useMemo(() => (
-    typeFilter === 'all' ? assets : assets.filter(asset => asset.type === typeFilter)
-  ), [assets, typeFilter])
-  const nodes = useMemo(() => layoutNodes(filteredAssets, cx, cy), [filteredAssets, cx, cy])
-  const newCount = useMemo(() => filteredAssets.filter(isNewAsset).length, [filteredAssets])
+  const typeCountsMap = new Map<string, number>()
+  for (const asset of assets) typeCountsMap.set(asset.type, (typeCountsMap.get(asset.type) ?? 0) + 1)
+  const typeCounts = Array.from(typeCountsMap.entries()).sort((a, b) => b[1] - a[1])
+  const filteredAssets = typeFilter === 'all' ? assets : assets.filter(asset => asset.type === typeFilter)
+  const nodes = layoutNodes(filteredAssets, cx, cy)
+  const newCount = filteredAssets.filter(isNewAsset).length
   const knownCount = Math.max(0, filteredAssets.length - newCount)
-  const criticals = useMemo(() => findings.filter(f => f.severity.toLowerCase() === 'critical').length, [findings])
-  const highs     = useMemo(() => findings.filter(f => f.severity.toLowerCase() === 'high').length, [findings])
+  const criticals = findings.filter(f => f.severity.toLowerCase() === 'critical').length
+  const highs = findings.filter(f => f.severity.toLowerCase() === 'high').length
 
   const alertBlinkActive = active && visualEffectsEnabled && documentVisible
 

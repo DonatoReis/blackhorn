@@ -264,6 +264,15 @@ O BLACKHORN inclui um atualizador automático assinado. Quando uma nova versão 
 
 As atualizações são assinadas com chaves **ed25519**. A chave pública está embutida no build; o binário recusa qualquer atualização que falhe na verificação de assinatura.
 
+A versão `v0.1.2` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG e `sha256.txt` via GitHub Releases. Builds antigos assinados com outra chave pública precisam instalar o DMG `v0.1.2` uma vez para iniciar a cadeia de updates assinados.
+
+## v0.1.2
+
+- DNS Analyzer com modos Scan UDP, Desempenho e UDP x DoT.
+- i18n do DNS em pt-BR, en, es, ru e zh.
+- Erros/alertas DNS do backend retornam códigos traduzíveis no frontend.
+- Updater Tauri assinado com manifest `latest.json` publicado no GitHub Release.
+
 ---
 
 ## Gates de Qualidade

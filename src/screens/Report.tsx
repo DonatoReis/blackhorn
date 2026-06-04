@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArcGauge } from '../components/orbit/ArcGauge'
 import { ReconInventoryPanel } from '../components/orbit/ReconInventoryPanel'
@@ -150,49 +150,37 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     }
   }
 
-  const severityFindings = useMemo(() =>
-    (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const).map(sev => ({
-      sev,
-      count: findings.filter(f => f.severity.toUpperCase() === sev).length,
-      color: SEVERITY_COLORS[sev],
-    })),
-    [findings]
-  )
+  const severityFindings = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const).map(sev => ({
+    sev,
+    count: findings.filter(f => f.severity.toUpperCase() === sev).length,
+    color: SEVERITY_COLORS[sev],
+  }))
 
-  const { totalFindings, riskScore, riskKey } = useMemo(() => {
-    const total = findings.length
-    const score = total ? Math.max(...findings.map(f => f.risk_score)) : 0
-    const key = score >= 9 ? 'critical'
-      : score >= 7 ? 'high'
-      : score >= 4 ? 'medium'
-      : score > 0 ? 'low'
-      : 'none'
-    return { totalFindings: total, riskScore: score, riskKey: key }
-  }, [findings])
+  const totalFindings = findings.length
+  const riskScore = totalFindings ? Math.max(...findings.map(f => f.risk_score)) : 0
+  const riskKey = riskScore >= 9 ? 'critical'
+    : riskScore >= 7 ? 'high'
+      : riskScore >= 4 ? 'medium'
+        : riskScore > 0 ? 'low'
+          : 'none'
 
   const baseRiskLabel = t(`riskLabels.${riskKey}`)
-  const riskCoverage = useMemo(() => assessRiskCoverage({ profile, assets, findings, riskScore }), [profile, assets, findings, riskScore])
+  const riskCoverage = assessRiskCoverage({ profile, assets, findings, riskScore })
   const riskLabel = riskCoverage.limited && riskKey !== 'none' ? `${baseRiskLabel} observado` : baseRiskLabel
 
-  const generatedAt = useMemo(() =>
-    new Date().toLocaleString(i18n.language || undefined, {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-    }),
-    [i18n.language]
-  )
+  const generatedAt = new Date().toLocaleString(i18n.language || undefined, {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  })
 
-  const stats = useMemo(() => [
+  const stats = [
     { val: String(totalFindings), label: t('stats.findings'), color: 'var(--text-primary)' },
     { val: String(severityFindings.find(s => s.sev === 'CRITICAL')?.count ?? 0), label: t('stats.critical'), color: 'var(--critical)' },
     { val: String(assets.length || summary?.assets_found || 0), label: t('stats.assets'), color: 'var(--accent-teal)' },
     { val: formatDuration(summary?.duration_secs ?? 0), label: t('stats.scanTime'), color: 'var(--text-secondary)' },
-  ], [t, totalFindings, severityFindings, assets.length, summary?.assets_found, summary?.duration_secs])
+  ]
 
-  const topFindings = useMemo(() =>
-    findings.slice().sort((a, b) => b.risk_score - a.risk_score).slice(0, 5),
-    [findings]
-  )
+  const topFindings = findings.slice().sort((a, b) => b.risk_score - a.risk_score).slice(0, 5)
 
   const riskColor = riskScore >= 9 ? 'var(--critical)'
     : riskScore >= 7 ? 'var(--high)'

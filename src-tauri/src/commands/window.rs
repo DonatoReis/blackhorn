@@ -1,14 +1,18 @@
 use crate::error::CommandResult;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, Position, Runtime, WebviewUrl,
+    WebviewWindowBuilder,
+};
 
 const MAIN_WINDOW_LABEL: &str = "main";
 const QUICK_TARGET_LABEL: &str = "quick-target";
 const NORMAL_WIDTH: f64 = 1280.0;
 const NORMAL_HEIGHT: f64 = 800.0;
-const QUICK_WIDTH: f64 = 620.0;
-const QUICK_HEIGHT: f64 = 190.0;
+const QUICK_WIDTH: f64 = 640.0;
+const QUICK_HEIGHT: f64 = 124.0;
+const QUICK_BOTTOM_MARGIN: i32 = 26;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct QuickTargetPlanPayload {
@@ -52,7 +56,7 @@ pub fn toggle_quick_target_window<R: Runtime>(app: &AppHandle<R>) {
 /// pode disparar RunEvent::Reopen, causando abertura inadvertida da janela principal.
 pub fn show_quick_target_window<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window(QUICK_TARGET_LABEL) {
-        show_centered(&window);
+        show_bottom_launcher(&window);
         return;
     }
 
@@ -61,22 +65,22 @@ pub fn show_quick_target_window<R: Runtime>(app: &AppHandle<R>) {
         QUICK_TARGET_LABEL,
         WebviewUrl::App("index.html?quick=target".into()),
     )
-    .title("BLACKHORN Target")
+    .title("Blackhorn Target")
     .inner_size(QUICK_WIDTH, QUICK_HEIGHT)
     .minimizable(false)
     .maximizable(false)
     .resizable(false)
     .decorations(false)
+    .shadow(false)
     .transparent(true)
     .always_on_top(true)
     .skip_taskbar(true)
-    .center()
     .focused(true)
+    .visible(false)
     .build()
     {
         Ok(window) => {
-            apply_window_glass(&window);
-            show_centered(&window);
+            show_bottom_launcher(&window);
             let created_at = Instant::now();
             close_on_focus_loss(app.clone(), window.clone(), created_at);
         }
@@ -191,6 +195,47 @@ fn show_centered<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     }
     if let Err(err) = window.set_focus() {
         tracing::warn!("failed to focus window: {}", err);
+    }
+}
+
+fn show_bottom_launcher<R: Runtime>(window: &tauri::WebviewWindow<R>) {
+    position_above_dock(window);
+    if let Err(err) = window.show() {
+        tracing::warn!("failed to show quick target window: {}", err);
+    }
+    if let Err(err) = window.set_focus() {
+        tracing::warn!("failed to focus quick target window: {}", err);
+    }
+}
+
+fn position_above_dock<R: Runtime>(window: &tauri::WebviewWindow<R>) {
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else {
+        if let Err(err) = window.center() {
+            tracing::warn!("failed to center quick target window: {}", err);
+        }
+        return;
+    };
+    let Ok(window_size) = window.outer_size() else {
+        if let Err(err) = window.center() {
+            tracing::warn!("failed to center quick target window: {}", err);
+        }
+        return;
+    };
+
+    let work_area = monitor.work_area();
+    let x = work_area.position.x
+        + ((work_area.size.width as i32 - window_size.width as i32) / 2).max(0);
+    let y = (work_area.position.y + work_area.size.height as i32
+        - window_size.height as i32
+        - QUICK_BOTTOM_MARGIN)
+        .max(work_area.position.y);
+    if let Err(err) = window.set_position(Position::Physical(PhysicalPosition::new(x, y))) {
+        tracing::warn!("failed to position quick target window: {}", err);
     }
 }
 

@@ -1,0 +1,131 @@
+{
+  "header": {
+    "eyebrow": "Network lab",
+    "title": "DNS Analyzer",
+    "subtitle": "DNS laboratory · RFC 1035 · RFC 7858",
+    "resolverCount": "{{count}} configured servers"
+  },
+  "tabs": {
+    "aria": "DNS Analyzer modes",
+    "udp_scan": "UDP Scan",
+    "performance": "Performance",
+    "udp_dot": "UDP × DoT"
+  },
+  "operation": {
+    "aria": "DNS operation",
+    "moduleActive": "Active module",
+    "domainLabel": "Domain",
+    "repeatLabel": "Repeats",
+    "placeholder": "example.com",
+    "execute": "Execute",
+    "executing": "Running",
+    "descriptions": {
+      "udp_scan": "Queries public DNS servers over UDP and compares responses, latency, and divergences.",
+      "performance": "Compares average latency, median, min, max, and timeouts across configured resolvers.",
+      "udp_dot": "Compares traditional UDP DNS with DNS-over-TLS when the resolver supports it."
+    }
+  },
+  "empty": {
+    "title": "Choose a mode, enter a domain, and run the analysis.",
+    "description": "Results show observed indicators, divergences, and anomalies without treating RCODE as definitive proof of censorship."
+  },
+  "loading": {
+    "title": "Running DNS analysis",
+    "description": "Queries are running against the configured resolvers. The input stays visible for review, but new submits are blocked."
+  },
+  "error": {
+    "title": "DNS analysis error",
+    "fallback": "The query could not be completed. Some resolvers may have exceeded the timeout.",
+    "hint": "Check the domain, local connectivity, and BLACKHORN backend availability.",
+    "backendInvalidFormat": "The local backend returned an invalid response format. Close and reopen BLACKHORN to ensure the updated orbit-core sidecar is active.",
+    "types": {
+      "timeout": "timeout",
+      "network_error": "network error",
+      "tls_error": "TLS error",
+      "parse_error": "parse error",
+      "unsupported": "unsupported",
+      "no_response": "no response"
+    }
+  },
+  "validation": {
+    "empty": "Enter a domain to analyze.",
+    "invalidUrl": "Invalid URL. Paste a domain or a valid http/https URL.",
+    "removeCredentials": "Remove username, password, or email from the domain.",
+    "ipUnsupported": "IP addresses are not accepted in this mode; enter a domain.",
+    "tooLong": "Domain is too long.",
+    "missingDot": "Domain must contain at least one dot.",
+    "emptyLabel": "Domain contains an empty label.",
+    "labelTooLong": "A domain label exceeds 63 characters.",
+    "labelHyphen": "Domain labels cannot start or end with a hyphen.",
+    "invalidCharacters": "Domain contains invalid characters."
+  },
+  "summary": {
+    "latencyLine": "average {{average}} · median {{median}}",
+    "labels": {
+      "servers": "servers",
+      "success": "NOERROR",
+      "timeout": "timeout",
+      "noResponse": "no response",
+      "divergent": "divergent",
+      "errors": "errors"
+    }
+  },
+  "modes": {
+    "udp_scan": { "summaryTitle": "UDP SCAN" },
+    "performance": { "summaryTitle": "PERFORMANCE" },
+    "udp_dot": { "summaryTitle": "UDP × DOT" }
+  },
+  "table": {
+    "aria": "DNS result",
+    "empty": "—",
+    "timeout": "timeout",
+    "headers": {
+      "server": "Server",
+      "ip": "IP",
+      "latency": "Latency",
+      "rcode": "RCODE",
+      "recordsA": "A Records",
+      "flags": "RA/AA",
+      "alerts": "Alerts",
+      "ranking": "Ranking",
+      "average": "Average",
+      "median": "Median",
+      "minMax": "Min/Max",
+      "timeouts": "Timeouts",
+      "resolver": "Resolver",
+      "udp": "UDP",
+      "dot": "DoT",
+      "difference": "Difference",
+      "overhead": "Overhead",
+      "tls": "TLS"
+    }
+  },
+  "notes": {
+    "local_execution": "Measurements reflect the backend/local execution perspective, not necessarily the user's network.",
+    "dot_handshake": "DoT adds TCP/TLS, so latency can include handshake and TLS validation. Results indicate observed behavior, not definitive proof of censorship."
+  },
+  "alerts": {
+    "query_build_error": "DNS query build error",
+    "no_response": "no response",
+    "parse_error": "response parse error",
+    "timeout": "timeout",
+    "tls_error": "TLS error",
+    "dot_unsupported": "DoT not supported",
+    "dot_unsupported_resolver": "DoT not supported by resolver",
+    "network_error": "network error",
+    "empty_response": "empty response",
+    "recurring_timeout": "recurring timeout",
+    "rcode_udp_dot_divergence": "RCODE divergence between UDP and DoT",
+    "record_divergence": "record divergence",
+    "rcode_nxdomain": "NXDOMAIN observed",
+    "rcode_servfail": "SERVFAIL observed",
+    "rcode_refused": "REFUSED observed",
+    "rcode_other": "RCODE differs from NOERROR"
+  },
+  "tlsStatus": {
+    "ok": "OK",
+    "not_supported": "not supported",
+    "handshake_error": "handshake error",
+    "inconclusive": "inconclusive"
+  }
+}

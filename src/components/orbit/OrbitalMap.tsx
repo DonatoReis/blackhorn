@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
@@ -134,47 +134,41 @@ export function OrbitalMap({ target, assets, active, size = 460 }: OrbitalMapPro
     return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current) }
   }, [active, visualEffectsEnabled, documentVisible])
 
-  // Distribuição de nodes memoizada — recalcula apenas quando assets muda
-  const nodes = useMemo<OrbitalNode[]>(() => {
-    const result: OrbitalNode[] = []
-    const orbitBuckets: OrbitalNode[][] = ORBIT_CONFIG.map(() => [])
-    for (let i = 0; i < assets.length; i++) {
-      const asset = assets[i]
-      if (!asset) continue
-      const node = assetToNode(asset, i)
-      const orbitIdx = i % ORBIT_CONFIG.length
-      const bucket = orbitBuckets[orbitIdx]
-      const config = ORBIT_CONFIG[orbitIdx]
-      if (!bucket || !config) continue
-      if (bucket.length < config.maxNodes) {
-        node.orbit = orbitIdx
-        bucket.push(node)
-        result.push(node)
-        if (result.length >= MAX_ORBITAL_NODES) break
-      }
+  const nodes: OrbitalNode[] = []
+  const orbitBuckets: OrbitalNode[][] = ORBIT_CONFIG.map(() => [])
+  for (let i = 0; i < assets.length; i++) {
+    const asset = assets[i]
+    if (!asset) continue
+    const node = assetToNode(asset, i)
+    const orbitIdx = i % ORBIT_CONFIG.length
+    const bucket = orbitBuckets[orbitIdx]
+    const config = ORBIT_CONFIG[orbitIdx]
+    if (!bucket || !config) continue
+    if (bucket.length < config.maxNodes) {
+      node.orbit = orbitIdx
+      bucket.push(node)
+      nodes.push(node)
+      if (nodes.length >= MAX_ORBITAL_NODES) break
     }
-    for (let oi = 0; oi < orbitBuckets.length; oi++) {
-      const bucket = orbitBuckets[oi]
-      if (!bucket) continue
-      bucket.forEach((node, i) => {
-        node.angle = (i / Math.max(bucket.length, 1)) * Math.PI * 2
-      })
-    }
-    return result
-  }, [assets])
+  }
+  for (let oi = 0; oi < orbitBuckets.length; oi++) {
+    const bucket = orbitBuckets[oi]
+    if (!bucket) continue
+    bucket.forEach((node, i) => {
+      node.angle = (i / Math.max(bucket.length, 1)) * Math.PI * 2
+    })
+  }
 
   const rootLabel = target.length > 18 ? target.slice(0, 16) + '..' : target
   const selectedNode = nodes.find(node => node.id === selectedId) ?? null
-  const legend = useMemo(() => {
-    const counts = new Map<string, { count: number; color: string }>()
-    for (const node of nodes) {
-      const key = node.rawType || node.type
-      const entry = counts.get(key) ?? { count: 0, color: nodeColor(node.type) }
-      entry.count += 1
-      counts.set(key, entry)
-    }
-    return Array.from(counts.entries()).sort((a, b) => b[1].count - a[1].count)
-  }, [nodes])
+  const legendCounts = new Map<string, { count: number; color: string }>()
+  for (const node of nodes) {
+    const key = node.rawType || node.type
+    const entry = legendCounts.get(key) ?? { count: 0, color: nodeColor(node.type) }
+    entry.count += 1
+    legendCounts.set(key, entry)
+  }
+  const legend = Array.from(legendCounts.entries()).sort((a, b) => b[1].count - a[1].count)
 
   function resetViewport() {
     setZoom(1)

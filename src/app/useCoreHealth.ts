@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { orbit, onScanEvent } from '../lib/tauri'
 
 const CORE_HEALTH_ONLINE_MS = 30_000
@@ -10,9 +10,9 @@ export function useCoreHealth() {
   const [coreOnline, setCoreOnline] = useState(false)
   const [booting, setBooting] = useState(true)
 
-  const clearBooting = useCallback(() => {
+  function clearBooting() {
     setBooting(false)
-  }, [])
+  }
 
   useEffect(() => {
     let mounted = true

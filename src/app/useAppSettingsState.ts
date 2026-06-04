@@ -44,6 +44,7 @@ export function useAppSettingsState() {
     return () => window.clearTimeout(timer)
   }, [
     appSettings.appearance.colors.bgBase,
+    appSettings.appearance.colors.textPrimary,
     appSettings.appearance.glassEnabled,
     appSettings.appearance.shellBackgroundMode,
     appSettings.appearance.glassOpacity,

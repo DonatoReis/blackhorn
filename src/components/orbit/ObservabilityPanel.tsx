@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ScanMetrics, Decision, ModulePreview } from '@/lib/tauri'
 import { Bar, GanttRow, MiniBarChart, Sparkline, Stat } from './ObservabilityPrimitives'
@@ -40,46 +40,16 @@ export function ObservabilityPanel({ metrics, decisions, planModules = [] }: Obs
   const locale = i18n.language || undefined
   const obsKey = 'progress.observability'
 
-  const sortedModules = useMemo(() => {
-    return sortModulesByLatency(m)
-  }, [m])
-
-  const reversedDecisions = useMemo(() => {
-    return filterDecisions(decisions, decisionSearch, decisionFilter)
-  }, [decisions, decisionSearch, decisionFilter])
-
-  const outputBuckets = useMemo(() => {
-    return buildOutputBuckets(decisions, locale)
-  }, [decisions, locale])
-
-  const throughputSparkline = useMemo(
-    () => outputBuckets.map(([, v]) => v),
-    [outputBuckets]
-  )
-
-  const assetRateBuckets = useMemo(() => {
-    return buildAssetRateBuckets(decisions, locale)
-  }, [decisions, locale])
-
-  const ganttRows = useMemo(() => {
-    return deriveGanttRows(m, decisions)
-  }, [m, decisions])
-
-  const perfHeuristics = useMemo(() => {
-    return derivePerfHeuristics(m, outputBuckets)
-  }, [m, outputBuckets])
-
-  const confidenceDist = useMemo(() => {
-    return deriveConfidenceDist(decisions)
-  }, [decisions])
-
-  const dependencyRows = useMemo(() => {
-    return deriveDependencyRows(planModules)
-  }, [planModules])
-
-  const qualitySignals = useMemo(() => {
-    return deriveQualitySignals(m, decisions, planModules)
-  }, [m, decisions, planModules])
+  const sortedModules = sortModulesByLatency(m)
+  const reversedDecisions = filterDecisions(decisions, decisionSearch, decisionFilter)
+  const outputBuckets = buildOutputBuckets(decisions, locale)
+  const throughputSparkline = outputBuckets.map(([, v]) => v)
+  const assetRateBuckets = buildAssetRateBuckets(decisions, locale)
+  const ganttRows = deriveGanttRows(m, decisions)
+  const perfHeuristics = derivePerfHeuristics(m, outputBuckets)
+  const confidenceDist = deriveConfidenceDist(decisions)
+  const dependencyRows = deriveDependencyRows(planModules)
+  const qualitySignals = deriveQualitySignals(m, decisions, planModules)
 
   const TABS = [
     { id: 'metrics',   label: t(`${obsKey}.tabs.metrics`) },

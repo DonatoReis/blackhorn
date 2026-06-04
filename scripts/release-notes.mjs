@@ -25,7 +25,7 @@ Date: ${date}
 
 ## Summary
 
-BLACKHORN ${pkg.version} is a patch release focused on production release hygiene, dependency freshness and backend hardening.
+BLACKHORN ${pkg.version} is a signed patch release focused on the DNS Analyzer module, full i18n coverage, updater readiness and final app hardening.
 
 ## Install
 
@@ -35,27 +35,36 @@ This build targets Apple Silicon macOS (\`darwin-aarch64\`). GitHub source archi
 
 ## Changelog
 
-- Updated app/package metadata for the next immutable SemVer release tag.
-- Updated frontend, Rust and Go dependencies to current compatible releases.
-- Hardened the Go sidecar HTTP server with production timeouts, request IDs, security headers and bounded middleware.
-- Added release version checks so \`package.json\`, \`tauri.conf.json\`, \`Cargo.toml\` and \`vX.Y.Z\` tags cannot drift.
-- Added a tag-based GitHub Release path with installable macOS artifacts, checksums and updater artifacts when signing secrets are configured.
+- Added the DNS Analyzer module with Scan UDP, Performance and UDP x DoT modes.
+- Added DNS i18n across pt-BR, en, es, ru and zh, including validation, alerts, notes, tables and errors.
+- Converted DNS backend user-facing errors into stable translation codes consumed by the frontend.
+- Added bounded DNS resolver fan-out to avoid unbounded goroutines during scans and benchmarks.
+- Updated the updater endpoint to GitHub Release \`latest.json\`, generated with signed Tauri artifacts.
+- Added release publication checks for signed archive, signature, remote manifest and checksums.
+- Refined tray/quick target behavior, app title treatment, DNS layout and appearance consistency.
 
 ## Bugs Fixed
 
-- Prevented silent version drift across npm, Tauri and Cargo release metadata.
-- Improved backend request traceability and response hardening for local API calls.
-- Tightened CI/release checks around vulnerable Go dependencies and frontend production builds.
+- Fixed DNS hardcoded Portuguese strings by moving copy into the app i18n system.
+- Fixed DNS validation drift between frontend and backend.
+- Fixed updater release flow so strict manifest verification runs after the manifest is published.
+- Fixed stale UI contract checks that expected text inside JSX instead of locale resources.
+- Preserved methodologically correct DNS language: divergence, anomaly and indication, not definitive censorship claims.
 
 ## Verification
 
 - npm run release:version-check
+- npm run audit:guides
+- npm run audit:repo
+- npm run format:check
+- npm run test:ui
 - npm run build
 - npm run core:test
+- cd orbit-core && go vet ./...
 - cd orbit-core && go test -race ./...
 - cargo check --manifest-path src-tauri/Cargo.toml
-- npm audit --omit=dev
-- TAURI_SIGNING_PRIVATE_KEY="..." BLACKHORN_UPDATE_ENDPOINT="https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}" npm run app:build:signed
+- cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+- TAURI_SIGNING_PRIVATE_KEY="..." BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" npm run app:build:signed
 
 ## Release Assets
 
@@ -67,19 +76,14 @@ This build targets Apple Silicon macOS (\`darwin-aarch64\`). GitHub source archi
 
 ## Updater Status
 
-Automatic production updates require:
-
-- \`TAURI_SIGNING_PRIVATE_KEY\` and optional \`TAURI_SIGNING_PRIVATE_KEY_PASSWORD\` configured as GitHub secrets.
-- A public HTTPS update manifest endpoint.
-- A public HTTPS artifact URL matching \`BLACKHORN_UPDATE_ARTIFACT_URL\`.
-- A real upgrade test from an older installed version to this version.
+Automatic production updates are now signed with the configured Tauri updater key and use the GitHub Release \`latest.json\` manifest endpoint.
 
 ## Known Risks
 
 - macOS Apple Silicon artifact only.
-- Developer ID notarization depends on Apple signing credentials outside this repository.
+- Developer ID notarization is wired in CI but depends on Apple signing/notary credentials outside this repository.
 - GitHub-generated source archives are not installable app builds.
-- Auto-update remains disabled in practice until signed artifacts and hosted manifests are published and tested.
+- Existing builds signed with a different updater public key cannot update to this release automatically; they need one manual install before future signed updates work.
 `;
 
 await mkdir(dirname(outputUrl.pathname), { recursive: true });
@@ -90,7 +94,7 @@ const manifestTemplate = {
   pub_date: `${date}T00:00:00Z`,
   platforms: {
     "darwin-aarch64": {
-      url: "https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz",
+      url: `https://github.com/DonatoReis/blackhorn/releases/download/v${pkg.version}/BLACKHORN.app.tar.gz`,
       signature: "BASE64_MINISIGN_SIGNATURE"
     }
   }

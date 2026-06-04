@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RecentScan } from '../store/recentScans'
 
@@ -35,18 +35,13 @@ export function RecentScans({ scans, onUse, onClear }: RecentScansProps) {
   const [status, setStatus] = useState<RecentScan['status'] | 'all'>('all')
   const [page, setPage] = useState(0)
 
-  const statuses = useMemo(() => (
-    Array.from(new Set(scans.map(scan => scan.status))).sort()
-  ), [scans])
-
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return scans.filter(scan => {
-      if (status !== 'all' && scan.status !== status) return false
-      if (needle && !`${scan.target} ${scan.profile} ${scan.status}`.toLowerCase().includes(needle)) return false
-      return true
-    })
-  }, [query, scans, status])
+  const statuses = Array.from(new Set(scans.map(scan => scan.status))).sort()
+  const needle = query.trim().toLowerCase()
+  const filtered = scans.filter(scan => {
+    if (status !== 'all' && scan.status !== status) return false
+    if (needle && !`${scan.target} ${scan.profile} ${scan.status}`.toLowerCase().includes(needle)) return false
+    return true
+  })
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / RECENT_SCAN_PAGE_SIZE))
   const pageIndex = Math.min(page, pageCount - 1)

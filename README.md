@@ -249,7 +249,7 @@ Signed updater artifacts are produced only by release builds:
 
 ```bash
 TAURI_SIGNING_PRIVATE_KEY="..." \
-BLACKHORN_UPDATE_ENDPOINT="https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}" \
+BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
 npm run app:build:signed
 ```
 
@@ -274,19 +274,23 @@ Updates are signed with **ed25519** keys. The public key is embedded at build ti
 
 ### Update Server
 
-The update endpoint follows the Tauri Updater v2 manifest format:
+The production update endpoint is the `latest.json` asset attached to the latest GitHub Release:
 
 ```
-GET /updates/{target}/{arch}/{current_version}
+https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}
+```
 
+The manifest follows the Tauri Updater v2 format:
+
+```
 Response (JSON):
 {
-  "version": "0.2.0",
+  "version": "0.1.2",
   "notes": "Release notes...",
   "pub_date": "2026-06-15T00:00:00Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz",
+      "url": "https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz",
       "signature": "<base64-minisign-signature>"
     }
   }
@@ -301,31 +305,39 @@ npm run release:notes
 
 # 2. Build signed updater artifacts
 TAURI_SIGNING_PRIVATE_KEY="..." \
-BLACKHORN_UPDATE_ENDPOINT="https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}" \
+BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
 npm run app:build:signed
 
-# 3. Upload BLACKHORN.app.tar.gz and BLACKHORN.app.tar.gz.sig to the release CDN
+# 3. Upload BLACKHORN.app.tar.gz and BLACKHORN.app.tar.gz.sig to the GitHub Release
 
 # 4. Generate the public update manifest
-BLACKHORN_UPDATE_ARTIFACT_URL="https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz" \
+BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz" \
 npm run release:update-manifest
 
 # 5. Verify release updater readiness
 TAURI_SIGNING_PRIVATE_KEY="..." \
-BLACKHORN_UPDATE_ENDPOINT="https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}" \
-BLACKHORN_UPDATE_ARTIFACT_URL="https://releases.example.com/blackhorn/BLACKHORN.app.tar.gz" \
+BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
+BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.2/BLACKHORN.app.tar.gz" \
+BLACKHORN_UPDATE_MANIFEST_URL="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json" \
 npm run release:updater-check:strict
 
-# 6. Tag and push
-git tag -a v0.2.0 -m "v0.2.0"
-git push origin v0.2.0
+# 6. Generate release checksums after collecting artifacts
+npm run release:checksums -- release-artifacts
+
+# 7. Tag and push
+git tag -a v0.1.2 -m "v0.1.2"
+git push origin v0.1.2
 ```
 
 For local upgrade tests only, set `BLACKHORN_ALLOW_INSECURE_UPDATE=1` and point `BLACKHORN_UPDATE_ENDPOINT` / `BLACKHORN_UPDATE_ARTIFACT_URL` to a local server. Release builds must keep the default HTTPS-only behavior.
 
-Run `npm run release:updater-check` in development to validate the static updater configuration, capabilities and manifest example without requiring private signing material. The strict check is the release gate: it requires the signing key, signed `.app.tar.gz` artifacts and HTTPS release URLs.
+Run `npm run release:updater-check` in development to validate the static updater configuration, capabilities and manifest example without requiring private signing material. The strict check is the release gate: it requires the signing key, signed `.app.tar.gz` artifacts, HTTPS release URLs and a reachable HTTPS manifest that matches the generated `release-notes/latest.json`.
 
 Publish installable builds through GitHub Releases, not through the source tree. Each release should attach the macOS DMG, the updater `.app.tar.gz` plus `.sig` when updater signing is available, and a `sha256.txt` checksum manifest. GitHub automatically provides source archives for developers.
+
+Builds signed with an older updater public key cannot automatically install `v0.1.2`; install the `v0.1.2` DMG once to bootstrap future signed updates.
+
+Developer ID notarization is enabled in the release workflow when these GitHub Secrets are present: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`. Without them, macOS artifacts remain signed for Tauri updater verification but are not Apple Developer ID notarized.
 
 ---
 
@@ -335,6 +347,13 @@ Publish installable builds through GitHub Releases, not through the source tree.
 npm run core:quality  # planner recall + p95/p99 latency + allocations/memory
 npm run ipc:bench     # JSON IPC payload budget; raw IPC only if this proves a bottleneck
 npm run core:bench    # Go microbenchmarks for planner/evidence hot paths
+npm run core:pgo      # refresh orbit-core/cmd/orbit-core/default.pgo
+npm run audit:guides  # full local audit against /Users/creisbarreto/Downloads/Guias_praticos
+npm run audit:repo    # CI-safe guide invariant audit, without local guide files
+npm run format:check  # whitespace/newline contract for source docs and configs
+npm run test:ui       # static UI contracts for responsive/empty/error/loading states
+npm run release:version-check
+npm run release:updater-check
 npm run check         # TypeScript strict + ESLint
 ```
 
@@ -400,6 +419,7 @@ blackhorn/
 │
 └── release-notes/                # Changelogs by version
     ├── BLACKHORN-0.1.0.md
+    ├── BLACKHORN-0.1.2.md
     └── latest.json
 ```
 
@@ -467,6 +487,19 @@ KeyWebEndpoints →  nuclei        →  KeyFindings
 ---
 
 ## Changelog
+
+### v0.1.2 — 2026-06-04
+
+**Signed DNS/i18n release.**
+
+- DNS Analyzer with Scan UDP, Performance and UDP x DoT modes
+- DNS i18n across pt-BR, en, es, ru and zh
+- Backend DNS validation and alerts moved to stable translation codes
+- Signed Tauri updater artifacts published through GitHub Releases
+- Tray/quick target, app title, appearance and DNS visual refinements
+- Release gates for signed manifest, checksums, UI contracts and guide audit
+
+See [release-notes/BLACKHORN-0.1.2.md](release-notes/BLACKHORN-0.1.2.md) for full details.
 
 ### v0.1.0 — 2026-06-01
 

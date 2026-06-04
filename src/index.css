@@ -150,6 +150,15 @@ html, body, #root {
   -webkit-backdrop-filter: var(--app-screen-backdrop-filter, none);
 }
 
+.quick-target-input::placeholder {
+  color: color-mix(in srgb, var(--text-primary) 56%, transparent);
+  opacity: 1;
+}
+
+.quick-profile-row::-webkit-scrollbar {
+  display: none;
+}
+
 /* ── row hover — evita onMouseEnter/Leave inline ── */
 .finding-row:hover       { background: var(--app-bg-elevated, var(--bg-elevated)) !important; }
 .sidebar-btn:hover       { background: var(--app-bg-elevated, var(--bg-elevated)) !important; color: var(--text-primary) !important; }

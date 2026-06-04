@@ -1,0 +1,131 @@
+{
+  "header": {
+    "eyebrow": "Network lab",
+    "title": "DNS Analyzer",
+    "subtitle": "DNS 实验室 · RFC 1035 · RFC 7858",
+    "resolverCount": "已配置 {{count}} 个服务器"
+  },
+  "tabs": {
+    "aria": "DNS Analyzer 模式",
+    "udp_scan": "UDP 扫描",
+    "performance": "性能",
+    "udp_dot": "UDP × DoT"
+  },
+  "operation": {
+    "aria": "DNS 操作",
+    "moduleActive": "活动模块",
+    "domainLabel": "域名",
+    "repeatLabel": "重复次数",
+    "placeholder": "example.com",
+    "execute": "执行",
+    "executing": "执行中",
+    "descriptions": {
+      "udp_scan": "通过 UDP 查询公共 DNS 服务器，并比较响应、延迟和差异。",
+      "performance": "比较已配置 resolver 的平均延迟、中位数、最小值、最大值和 timeout。",
+      "udp_dot": "在 resolver 支持时比较传统 UDP DNS 与 DNS-over-TLS。"
+    }
+  },
+  "empty": {
+    "title": "选择模式，输入域名，然后执行分析。",
+    "description": "结果显示观察到的迹象、差异和异常，不把 RCODE 当作审查的确定性证明。"
+  },
+  "loading": {
+    "title": "正在执行 DNS 分析",
+    "description": "正在查询已配置的 resolvers。输入框保持可见以便检查，但新的提交会被阻止。"
+  },
+  "error": {
+    "title": "DNS 分析错误",
+    "fallback": "无法完成查询。部分 resolvers 可能超过了超时时间。",
+    "hint": "请检查域名、本地连接以及 BLACKHORN backend 是否可用。",
+    "backendInvalidFormat": "本地 backend 返回了无效响应格式。请关闭并重新打开 BLACKHORN，确保更新后的 orbit-core sidecar 已激活。",
+    "types": {
+      "timeout": "timeout",
+      "network_error": "网络错误",
+      "tls_error": "TLS 错误",
+      "parse_error": "解析错误",
+      "unsupported": "不支持",
+      "no_response": "无响应"
+    }
+  },
+  "validation": {
+    "empty": "请输入要分析的域名。",
+    "invalidUrl": "URL 无效。请粘贴域名或有效的 http/https URL。",
+    "removeCredentials": "请从域名中移除用户名、密码或邮箱。",
+    "ipUnsupported": "此模式不接受 IP；请输入域名。",
+    "tooLong": "域名过长。",
+    "missingDot": "域名必须至少包含一个点。",
+    "emptyLabel": "域名包含空标签。",
+    "labelTooLong": "域名标签超过 63 个字符。",
+    "labelHyphen": "域名标签不能以连字符开始或结束。",
+    "invalidCharacters": "域名包含无效字符。"
+  },
+  "summary": {
+    "latencyLine": "平均 {{average}} · 中位数 {{median}}",
+    "labels": {
+      "servers": "服务器",
+      "success": "NOERROR",
+      "timeout": "timeout",
+      "noResponse": "无响应",
+      "divergent": "差异",
+      "errors": "错误"
+    }
+  },
+  "modes": {
+    "udp_scan": { "summaryTitle": "UDP 扫描" },
+    "performance": { "summaryTitle": "性能" },
+    "udp_dot": { "summaryTitle": "UDP × DOT" }
+  },
+  "table": {
+    "aria": "DNS 结果",
+    "empty": "—",
+    "timeout": "timeout",
+    "headers": {
+      "server": "服务器",
+      "ip": "IP",
+      "latency": "延迟",
+      "rcode": "RCODE",
+      "recordsA": "A 记录",
+      "flags": "RA/AA",
+      "alerts": "警报",
+      "ranking": "排名",
+      "average": "平均",
+      "median": "中位数",
+      "minMax": "最小/最大",
+      "timeouts": "Timeouts",
+      "resolver": "Resolver",
+      "udp": "UDP",
+      "dot": "DoT",
+      "difference": "差值",
+      "overhead": "Overhead",
+      "tls": "TLS"
+    }
+  },
+  "notes": {
+    "local_execution": "测量结果反映 backend/本地执行视角，不一定代表用户所在网络。",
+    "dot_handshake": "DoT 会增加 TCP/TLS，因此延迟可能包含 handshake 和 TLS 验证。结果表示观察到的行为，不是审查的确定性证明。"
+  },
+  "alerts": {
+    "query_build_error": "DNS query 构建错误",
+    "no_response": "无响应",
+    "parse_error": "响应解析错误",
+    "timeout": "timeout",
+    "tls_error": "TLS 错误",
+    "dot_unsupported": "不支持 DoT",
+    "dot_unsupported_resolver": "resolver 不支持 DoT",
+    "network_error": "网络错误",
+    "empty_response": "空响应",
+    "recurring_timeout": "重复 timeout",
+    "rcode_udp_dot_divergence": "UDP 与 DoT 的 RCODE 存在差异",
+    "record_divergence": "记录差异",
+    "rcode_nxdomain": "观察到 NXDOMAIN",
+    "rcode_servfail": "观察到 SERVFAIL",
+    "rcode_refused": "观察到 REFUSED",
+    "rcode_other": "RCODE 不同于 NOERROR"
+  },
+  "tlsStatus": {
+    "ok": "OK",
+    "not_supported": "不支持",
+    "handshake_error": "handshake 错误",
+    "inconclusive": "不确定"
+  }
+}

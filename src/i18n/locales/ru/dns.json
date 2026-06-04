@@ -1,0 +1,131 @@
+{
+  "header": {
+    "eyebrow": "Network lab",
+    "title": "DNS Analyzer",
+    "subtitle": "DNS-лаборатория · RFC 1035 · RFC 7858",
+    "resolverCount": "настроено серверов: {{count}}"
+  },
+  "tabs": {
+    "aria": "Режимы DNS Analyzer",
+    "udp_scan": "UDP-скан",
+    "performance": "Производительность",
+    "udp_dot": "UDP × DoT"
+  },
+  "operation": {
+    "aria": "DNS-операция",
+    "moduleActive": "Активный модуль",
+    "domainLabel": "Домен",
+    "repeatLabel": "Повторы",
+    "placeholder": "example.com",
+    "execute": "Выполнить",
+    "executing": "Выполняется",
+    "descriptions": {
+      "udp_scan": "Запрашивает публичные DNS-серверы через UDP и сравнивает ответы, задержку и расхождения.",
+      "performance": "Сравнивает среднюю задержку, медиану, минимум, максимум и timeouts для настроенных resolvers.",
+      "udp_dot": "Сравнивает традиционный UDP DNS с DNS-over-TLS, если resolver это поддерживает."
+    }
+  },
+  "empty": {
+    "title": "Выберите режим, введите домен и запустите анализ.",
+    "description": "Результаты показывают наблюдаемые индикаторы, расхождения и аномалии, не считая RCODE окончательным доказательством цензуры."
+  },
+  "loading": {
+    "title": "Выполняется DNS-анализ",
+    "description": "Идут запросы к настроенным resolvers. Поле ввода остается видимым для проверки, но новые отправки заблокированы."
+  },
+  "error": {
+    "title": "Ошибка DNS-анализа",
+    "fallback": "Не удалось завершить запрос. Некоторые resolvers могли превысить timeout.",
+    "hint": "Проверьте домен, локальное подключение и доступность backend BLACKHORN.",
+    "backendInvalidFormat": "Локальный backend вернул неверный формат ответа. Закройте и откройте BLACKHORN, чтобы активировать обновленный sidecar orbit-core.",
+    "types": {
+      "timeout": "timeout",
+      "network_error": "сетевая ошибка",
+      "tls_error": "TLS-ошибка",
+      "parse_error": "ошибка разбора",
+      "unsupported": "не поддерживается",
+      "no_response": "нет ответа"
+    }
+  },
+  "validation": {
+    "empty": "Введите домен для анализа.",
+    "invalidUrl": "Неверный URL. Вставьте домен или корректный http/https URL.",
+    "removeCredentials": "Удалите имя пользователя, пароль или email из домена.",
+    "ipUnsupported": "IP не поддерживается в этом режиме; введите домен.",
+    "tooLong": "Домен слишком длинный.",
+    "missingDot": "Домен должен содержать хотя бы одну точку.",
+    "emptyLabel": "Домен содержит пустую метку.",
+    "labelTooLong": "Метка домена превышает 63 символа.",
+    "labelHyphen": "Метки домена не могут начинаться или заканчиваться дефисом.",
+    "invalidCharacters": "Домен содержит недопустимые символы."
+  },
+  "summary": {
+    "latencyLine": "среднее {{average}} · медиана {{median}}",
+    "labels": {
+      "servers": "серверы",
+      "success": "NOERROR",
+      "timeout": "timeout",
+      "noResponse": "нет ответа",
+      "divergent": "расхождения",
+      "errors": "ошибки"
+    }
+  },
+  "modes": {
+    "udp_scan": { "summaryTitle": "UDP-СКАН" },
+    "performance": { "summaryTitle": "ПРОИЗВОДИТЕЛЬНОСТЬ" },
+    "udp_dot": { "summaryTitle": "UDP × DOT" }
+  },
+  "table": {
+    "aria": "DNS-результат",
+    "empty": "—",
+    "timeout": "timeout",
+    "headers": {
+      "server": "Сервер",
+      "ip": "IP",
+      "latency": "Задержка",
+      "rcode": "RCODE",
+      "recordsA": "A-записи",
+      "flags": "RA/AA",
+      "alerts": "Сигналы",
+      "ranking": "Рейтинг",
+      "average": "Среднее",
+      "median": "Медиана",
+      "minMax": "Мин/Макс",
+      "timeouts": "Timeouts",
+      "resolver": "Resolver",
+      "udp": "UDP",
+      "dot": "DoT",
+      "difference": "Разница",
+      "overhead": "Overhead",
+      "tls": "TLS"
+    }
+  },
+  "notes": {
+    "local_execution": "Измерения отражают перспективу backend/локального выполнения, а не обязательно сеть пользователя.",
+    "dot_handshake": "DoT добавляет TCP/TLS, поэтому задержка может включать handshake и TLS-валидацию. Результаты показывают наблюдаемое поведение, а не окончательное доказательство цензуры."
+  },
+  "alerts": {
+    "query_build_error": "ошибка сборки DNS-запроса",
+    "no_response": "нет ответа",
+    "parse_error": "ошибка разбора ответа",
+    "timeout": "timeout",
+    "tls_error": "TLS-ошибка",
+    "dot_unsupported": "DoT не поддерживается",
+    "dot_unsupported_resolver": "resolver не поддерживает DoT",
+    "network_error": "сетевая ошибка",
+    "empty_response": "пустой ответ",
+    "recurring_timeout": "повторяющийся timeout",
+    "rcode_udp_dot_divergence": "расхождение RCODE между UDP и DoT",
+    "record_divergence": "расхождение записей",
+    "rcode_nxdomain": "наблюдается NXDOMAIN",
+    "rcode_servfail": "наблюдается SERVFAIL",
+    "rcode_refused": "наблюдается REFUSED",
+    "rcode_other": "RCODE отличается от NOERROR"
+  },
+  "tlsStatus": {
+    "ok": "OK",
+    "not_supported": "не поддерживается",
+    "handshake_error": "ошибка handshake",
+    "inconclusive": "неубедительно"
+  }
+}

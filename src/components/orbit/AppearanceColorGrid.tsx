@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   COLOR_FIELDS,
@@ -15,6 +15,13 @@ interface AppearanceColorGridProps {
 function isHex(value: string) {
   return /^#[0-9a-fA-F]{6}$/.test(value)
 }
+
+const GROUPED_COLORS = COLOR_FIELDS.reduce<Record<string, typeof COLOR_FIELDS>>((acc, field) => {
+  const group = acc[field.group] ?? []
+  group.push(field)
+  acc[field.group] = group
+  return acc
+}, {})
 
 function ColorTextInput({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
   const [draft, setDraft] = useState(value)
@@ -67,18 +74,10 @@ function ColorTextInput({ value, onCommit }: { value: string; onCommit: (value: 
 
 export function AppearanceColorGrid({ colors, onColorChange }: AppearanceColorGridProps) {
   const { t } = useTranslation('settings')
-  const groupedColors = useMemo(() => {
-    return COLOR_FIELDS.reduce<Record<string, typeof COLOR_FIELDS>>((acc, field) => {
-      const group = acc[field.group] ?? []
-      group.push(field)
-      acc[field.group] = group
-      return acc
-    }, {})
-  }, [])
 
   return (
     <>
-      {Object.entries(groupedColors).map(([group, fields]) => (
+      {Object.entries(GROUPED_COLORS).map(([group, fields]) => (
         <div key={group}>
           <SectionLabel>{t(`appearance.groups.${group}`)}</SectionLabel>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

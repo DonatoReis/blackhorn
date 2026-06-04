@@ -1,0 +1,131 @@
+{
+  "header": {
+    "eyebrow": "Network lab",
+    "title": "DNS Analyzer",
+    "subtitle": "Laboratorio DNS · RFC 1035 · RFC 7858",
+    "resolverCount": "{{count}} servidores configurados"
+  },
+  "tabs": {
+    "aria": "Modos de DNS Analyzer",
+    "udp_scan": "Scan UDP",
+    "performance": "Rendimiento",
+    "udp_dot": "UDP × DoT"
+  },
+  "operation": {
+    "aria": "Operación DNS",
+    "moduleActive": "Módulo activo",
+    "domainLabel": "Dominio",
+    "repeatLabel": "Repeticiones",
+    "placeholder": "example.com",
+    "execute": "Ejecutar",
+    "executing": "Ejecutando",
+    "descriptions": {
+      "udp_scan": "Consulta servidores DNS públicos vía UDP y compara respuestas, latencia y divergencias.",
+      "performance": "Compara latencia media, mediana, mínimo, máximo y timeouts de los resolvers configurados.",
+      "udp_dot": "Compara DNS tradicional UDP con DNS-over-TLS cuando el resolver lo soporta."
+    }
+  },
+  "empty": {
+    "title": "Elige un modo, ingresa un dominio y ejecuta el análisis.",
+    "description": "Los resultados muestran indicios, divergencias y anomalías observadas, sin tratar RCODE como prueba definitiva de censura."
+  },
+  "loading": {
+    "title": "Ejecutando análisis DNS",
+    "description": "Consultas en curso en los resolvers configurados. El input permanece visible para revisión, pero nuevos envíos quedan bloqueados."
+  },
+  "error": {
+    "title": "Error en el análisis DNS",
+    "fallback": "No fue posible completar la consulta. Algunos resolvers pueden haber excedido el tiempo límite.",
+    "hint": "Verifica el dominio informado, la conectividad local y la disponibilidad del backend BLACKHORN.",
+    "backendInvalidFormat": "El backend local respondió con un formato inválido. Cierra y abre BLACKHORN para garantizar que el sidecar orbit-core actualizado esté activo.",
+    "types": {
+      "timeout": "timeout",
+      "network_error": "error de red",
+      "tls_error": "error TLS",
+      "parse_error": "error de parseo",
+      "unsupported": "no soportado",
+      "no_response": "sin respuesta"
+    }
+  },
+  "validation": {
+    "empty": "Ingresa un dominio para analizar.",
+    "invalidUrl": "URL inválida. Pega un dominio o una URL http/https válida.",
+    "removeCredentials": "Elimina usuario, contraseña o correo del dominio.",
+    "ipUnsupported": "IP no se acepta en este modo; ingresa un dominio.",
+    "tooLong": "Dominio demasiado largo.",
+    "missingDot": "El dominio debe contener al menos un punto.",
+    "emptyLabel": "El dominio contiene una etiqueta vacía.",
+    "labelTooLong": "Una etiqueta del dominio excede 63 caracteres.",
+    "labelHyphen": "Las etiquetas del dominio no pueden iniciar o terminar con guion.",
+    "invalidCharacters": "El dominio contiene caracteres inválidos."
+  },
+  "summary": {
+    "latencyLine": "media {{average}} · mediana {{median}}",
+    "labels": {
+      "servers": "servidores",
+      "success": "NOERROR",
+      "timeout": "timeout",
+      "noResponse": "sin respuesta",
+      "divergent": "divergentes",
+      "errors": "errores"
+    }
+  },
+  "modes": {
+    "udp_scan": { "summaryTitle": "SCAN UDP" },
+    "performance": { "summaryTitle": "RENDIMIENTO" },
+    "udp_dot": { "summaryTitle": "UDP × DOT" }
+  },
+  "table": {
+    "aria": "Resultado DNS",
+    "empty": "—",
+    "timeout": "timeout",
+    "headers": {
+      "server": "Servidor",
+      "ip": "IP",
+      "latency": "Latencia",
+      "rcode": "RCODE",
+      "recordsA": "Registros A",
+      "flags": "RA/AA",
+      "alerts": "Alertas",
+      "ranking": "Ranking",
+      "average": "Media",
+      "median": "Mediana",
+      "minMax": "Min/Max",
+      "timeouts": "Timeouts",
+      "resolver": "Resolver",
+      "udp": "UDP",
+      "dot": "DoT",
+      "difference": "Diferencia",
+      "overhead": "Overhead",
+      "tls": "TLS"
+    }
+  },
+  "notes": {
+    "local_execution": "Las mediciones reflejan la perspectiva del backend/ejecución local, no necesariamente la red del usuario.",
+    "dot_handshake": "DoT agrega TCP/TLS, por lo que la latencia puede incluir handshake y validación TLS. Los resultados indican comportamiento observado, no prueba definitiva de censura."
+  },
+  "alerts": {
+    "query_build_error": "error al construir la query DNS",
+    "no_response": "sin respuesta",
+    "parse_error": "error de parseo de respuesta",
+    "timeout": "timeout",
+    "tls_error": "error TLS",
+    "dot_unsupported": "DoT no soportado",
+    "dot_unsupported_resolver": "DoT no soportado por el resolver",
+    "network_error": "error de red",
+    "empty_response": "respuesta vacía",
+    "recurring_timeout": "timeout recurrente",
+    "rcode_udp_dot_divergence": "divergencia de RCODE entre UDP y DoT",
+    "record_divergence": "divergencia de registros",
+    "rcode_nxdomain": "NXDOMAIN observado",
+    "rcode_servfail": "SERVFAIL observado",
+    "rcode_refused": "REFUSED observado",
+    "rcode_other": "RCODE diferente de NOERROR"
+  },
+  "tlsStatus": {
+    "ok": "OK",
+    "not_supported": "no soportado",
+    "handshake_error": "error de handshake",
+    "inconclusive": "inconcluso"
+  }
+}

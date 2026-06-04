@@ -1,4 +1,5 @@
 pub mod assets;
+pub mod dns;
 pub mod findings;
 pub mod health;
 pub mod network;

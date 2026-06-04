@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatTauriError, orbit } from '../../lib/tauri'
 import { EvidencePanel } from './EvidencePanel'
 import {
@@ -62,7 +62,7 @@ export function FindingDetailPanel({
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // sync notes/tags when finding changes (different selection)
-  React.useEffect(() => {
+  useEffect(() => {
     setNotes(finding.notes)
     setLocalTags(finding.customTags)
     setStatusReason(finding.statusReason)
@@ -70,14 +70,14 @@ export function FindingDetailPanel({
     setSaveError(null)
   }, [finding.id])
 
-  React.useEffect(() => {
+  useEffect(() => {
     return () => {
       if (notesTimer.current) clearTimeout(notesTimer.current)
       if (copiedTimer.current) clearTimeout(copiedTimer.current)
     }
   }, [finding.id])
 
-  const handleNotesChange = useCallback((v: string) => {
+  function handleNotesChange(v: string) {
     setNotes(v)
     setSaveError(null)
     if (notesTimer.current) clearTimeout(notesTimer.current)
@@ -85,9 +85,9 @@ export function FindingDetailPanel({
       orbit.updateFindingNotes(finding.id, v)
         .catch(err => setSaveError(i18nT('errors.saveNotes', { error: formatError(err) })))
     }, 800)
-  }, [finding.id, i18nT])
+  }
 
-  const addTag = useCallback(() => {
+  function addTag() {
     const t = tagInput.trim()
     if (!t || localTags.includes(t)) { setTagInput(''); return }
     const previous = localTags
@@ -98,9 +98,9 @@ export function FindingDetailPanel({
       setLocalTags(previous)
       setSaveError(i18nT('errors.saveTags', { error: formatError(err) }))
     })
-  }, [tagInput, localTags, finding.id, i18nT])
+  }
 
-  const removeTag = useCallback((t: string) => {
+  function removeTag(t: string) {
     const previous = localTags
     const next = localTags.filter(x => x !== t)
     setLocalTags(next)
@@ -109,18 +109,18 @@ export function FindingDetailPanel({
       setLocalTags(previous)
       setSaveError(i18nT('errors.saveTags', { error: formatError(err) }))
     })
-  }, [localTags, finding.id, i18nT])
+  }
 
-  const applyStatus = useCallback((s: Status) => {
+  function applyStatus(s: Status) {
     if (s === 'OPEN') { onStatusChange(finding.id, s); setPendingStatus(null) }
     else setPendingStatus(s)
-  }, [finding.id, onStatusChange])
+  }
 
-  const confirmStatus = useCallback(() => {
+  function confirmStatus() {
     if (!pendingStatus) return
     onStatusChange(finding.id, pendingStatus, statusReason)
     setPendingStatus(null)
-  }, [pendingStatus, statusReason, finding.id, onStatusChange])
+  }
 
   const handleCopy = async () => {
     setSaveError(null)

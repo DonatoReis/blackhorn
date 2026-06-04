@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useState, useMemo, useCallback, useRef } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatTauriError } from '../lib/tauri'
 import type { Asset, Finding as CoreFinding, FindingStatus, ScanSummary } from '../lib/tauri'
@@ -69,17 +69,25 @@ export function Findings({
   const [listViewport, setListViewport] = useState({ scrollTop: 0, height: 600 })
   const deferredSearch = useDeferredValue(search)
 
-  const liveFindings = useMemo(() => findings.map(toFinding), [findings])
-  const maxRiskScore = useMemo(() => findings.length ? Math.max(...findings.map(f => f.risk_score)) : 0, [findings])
-  const evidenceQuality = useMemo(() => {
-    if (liveFindings.length === 0) return null
+  const liveFindings = findings.map(toFinding)
+  const maxRiskScore = findings.length ? Math.max(...findings.map(f => f.risk_score)) : 0
+  let evidenceQuality: {
+    average: number
+    withEvidence: number
+    strong: number
+    weak: number
+    traceable: number
+    coverage: number
+    traceability: number
+  } | null = null
+  if (liveFindings.length > 0) {
     const scores = liveFindings.map(evidenceIntegrityScore)
     const average = Math.round(scores.reduce((sum, value) => sum + value, 0) / scores.length)
     const withEvidence = liveFindings.filter(f => f.evidenceCount > 0).length
     const strong = scores.filter(score => score >= 75).length
     const weak = scores.filter(score => score < 45).length
     const traceable = liveFindings.filter(f => findingFingerprint(f).length > 0).length
-    return {
+    evidenceQuality = {
       average,
       withEvidence,
       strong,
@@ -88,30 +96,25 @@ export function Findings({
       coverage: Math.round((withEvidence / liveFindings.length) * 100),
       traceability: Math.round((traceable / liveFindings.length) * 100),
     }
-  }, [liveFindings])
-  const counts = useMemo(() =>
-    liveFindings.reduce<Record<string, number>>((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, {}),
-    [liveFindings])
-  const modules = useMemo(() => Array.from(new Set(liveFindings.map(f => f.module))).sort(), [liveFindings])
-  const searchLower = useMemo(() => deferredSearch.toLowerCase(), [deferredSearch])
+  }
+  const counts = liveFindings.reduce<Record<string, number>>((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, {})
+  const modules = Array.from(new Set(liveFindings.map(f => f.module))).sort()
+  const searchLower = deferredSearch.toLowerCase()
 
-  const filtered = useMemo(() => {
-    let list = liveFindings
-      .filter(f => filterSev === 'ALL' || f.severity === filterSev)
-      .filter(f => filterStatus === 'ALL' || (statusMap[f.id] || f.status) === filterStatus)
-      .filter(f => filterModule === 'ALL' || f.module === filterModule)
-      .filter(f => !deferredSearch || f.title.toLowerCase().includes(searchLower) || f.asset.toLowerCase().includes(searchLower))
-    switch (sortKey) {
-      case 'risk':     return [...list].sort((a, b) => b.riskScore - a.riskScore)
-      case 'severity': return [...list].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity])
-      case 'date':     return [...list].sort((a, b) => b.foundAt.localeCompare(a.foundAt))
-      case 'module':   return [...list].sort((a, b) => a.module.localeCompare(b.module))
-      case 'asset':    return [...list].sort((a, b) => a.asset.localeCompare(b.asset))
-      default:         return list
-    }
-  }, [liveFindings, filterSev, filterStatus, filterModule, statusMap, deferredSearch, searchLower, sortKey])
+  let filtered = liveFindings
+    .filter(f => filterSev === 'ALL' || f.severity === filterSev)
+    .filter(f => filterStatus === 'ALL' || (statusMap[f.id] || f.status) === filterStatus)
+    .filter(f => filterModule === 'ALL' || f.module === filterModule)
+    .filter(f => !deferredSearch || f.title.toLowerCase().includes(searchLower) || f.asset.toLowerCase().includes(searchLower))
+  switch (sortKey) {
+    case 'risk':     filtered = [...filtered].sort((a, b) => b.riskScore - a.riskScore); break
+    case 'severity': filtered = [...filtered].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]); break
+    case 'date':     filtered = [...filtered].sort((a, b) => b.foundAt.localeCompare(a.foundAt)); break
+    case 'module':   filtered = [...filtered].sort((a, b) => a.module.localeCompare(b.module)); break
+    case 'asset':    filtered = [...filtered].sort((a, b) => a.asset.localeCompare(b.asset)); break
+  }
 
-  const updateListViewport = useCallback(() => {
+  function updateListViewport() {
     const scroller = tableScrollRef.current
     if (!scroller) return
     const rowsTop = rowsContainerRef.current?.offsetTop ?? 0
@@ -124,21 +127,21 @@ export function Findings({
         ? prev
         : next
     ))
-  }, [])
+  }
 
-  const scheduleListViewportUpdate = useCallback(() => {
+  function scheduleListViewportUpdate() {
     if (viewportFrameRef.current != null) return
     viewportFrameRef.current = window.requestAnimationFrame(() => {
       viewportFrameRef.current = null
       updateListViewport()
     })
-  }, [updateListViewport])
+  }
 
   useEffect(() => {
     const scroller = tableScrollRef.current
     if (scroller) scroller.scrollTop = 0
     scheduleListViewportUpdate()
-  }, [filterSev, filterStatus, filterModule, searchLower, sortKey, liveFindings.length, scheduleListViewportUpdate])
+  }, [filterSev, filterStatus, filterModule, searchLower, sortKey, liveFindings.length])
 
   useEffect(() => {
     scheduleListViewportUpdate()
@@ -150,20 +153,18 @@ export function Findings({
         viewportFrameRef.current = null
       }
     }
-  }, [scheduleListViewportUpdate])
+  }, [])
 
-  const virtualRows = useMemo(() => {
-    const startIndex = Math.max(0, Math.floor(listViewport.scrollTop / FINDING_ROW_HEIGHT) - FINDING_ROW_OVERSCAN)
-    const visibleCount = Math.ceil(listViewport.height / FINDING_ROW_HEIGHT) + FINDING_ROW_OVERSCAN * 2
-    const endIndex = Math.min(filtered.length, startIndex + visibleCount)
-    return {
-      startIndex,
-      items: filtered.slice(startIndex, endIndex),
-      totalHeight: filtered.length * FINDING_ROW_HEIGHT,
-    }
-  }, [filtered, listViewport])
+  const startIndex = Math.max(0, Math.floor(listViewport.scrollTop / FINDING_ROW_HEIGHT) - FINDING_ROW_OVERSCAN)
+  const visibleCount = Math.ceil(listViewport.height / FINDING_ROW_HEIGHT) + FINDING_ROW_OVERSCAN * 2
+  const endIndex = Math.min(filtered.length, startIndex + visibleCount)
+  const virtualRows = {
+    startIndex,
+    items: filtered.slice(startIndex, endIndex),
+    totalHeight: filtered.length * FINDING_ROW_HEIGHT,
+  }
 
-  const handleStatusChange = useCallback((id: string, s: Status, reason?: string) => {
+  function handleStatusChange(id: string, s: Status, reason?: string) {
     const prev = statusMap[id] ?? liveFindings.find(f => f.id === id)?.status ?? 'OPEN'
     setStatusError(null)
     setStatusMap(p => ({ ...p, [id]: s }))
@@ -171,16 +172,13 @@ export function Findings({
       setStatusMap(p => ({ ...p, [id]: prev }))
       setStatusError(tf('errors.updateStatus', { error: formatError(err) }))
     })
-  }, [liveFindings, onStatusChange, statusMap, tf])
+  }
 
-  const selectedFinding = useMemo(() =>
-    selected ? (filtered.find(f => f.id === selected) ?? liveFindings.find(f => f.id === selected) ?? null) : null,
-    [selected, filtered, liveFindings])
+  const selectedFinding = selected ? (filtered.find(f => f.id === selected) ?? liveFindings.find(f => f.id === selected) ?? null) : null
 
-  const statusCounts = useMemo(() =>
-    liveFindings.reduce<Record<string, number>>((acc, f) => {
-      const s = statusMap[f.id] || f.status; acc[s] = (acc[s] || 0) + 1; return acc
-    }, {}), [liveFindings, statusMap])
+  const statusCounts = liveFindings.reduce<Record<string, number>>((acc, f) => {
+    const s = statusMap[f.id] || f.status; acc[s] = (acc[s] || 0) + 1; return acc
+  }, {})
 
   const hasActiveFilters = filterSev !== 'ALL' || filterStatus !== 'ALL' || filterModule !== 'ALL' || search.trim().length > 0
   const clearFilters = () => { setFilterSev('ALL'); setFilterStatus('ALL'); setFilterModule('ALL'); setSearch('') }

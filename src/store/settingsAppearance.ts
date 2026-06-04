@@ -96,9 +96,15 @@ function nativeWindowOpacity(settings: AppSettings, opacityConfig: GlassOpacityC
 }
 
 function nativeWindowTheme(settings: AppSettings): 'light' | 'dark' {
-  const [r, g, b] = rgbaChannels(settings.appearance.colors.bgBase, 1)
-  const luminance = 0.2126 * channelToLinear(r) + 0.7152 * channelToLinear(g) + 0.0722 * channelToLinear(b)
-  return luminance > 0.5 ? 'light' : 'dark'
+  const [baseR, baseG, baseB] = rgbaChannels(settings.appearance.colors.bgBase, 1)
+  const [textR, textG, textB] = rgbaChannels(settings.appearance.colors.textPrimary, 1)
+  const baseLuminance = relativeLuminance(baseR, baseG, baseB)
+  const textLuminance = relativeLuminance(textR, textG, textB)
+  return textLuminance > baseLuminance ? 'dark' : 'light'
+}
+
+function relativeLuminance(r: number, g: number, b: number) {
+  return 0.2126 * channelToLinear(r) + 0.7152 * channelToLinear(g) + 0.0722 * channelToLinear(b)
 }
 
 function glassIntensityVisuals(settings: AppSettings) {

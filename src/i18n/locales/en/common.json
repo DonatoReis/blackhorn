@@ -7,6 +7,7 @@
     "findings": "Findings",
     "report": "Report",
     "tools": "Tools",
+    "dns": "DNS",
     "recent": "Recent Scans",
     "settings": "Settings"
   },
@@ -17,6 +18,7 @@
     "findings": "FINDINGS",
     "report": "REPORT",
     "tools": "TOOLS",
+    "dns": "DNS",
     "recent": "RECENT SCANS",
     "settings": "SETTINGS",
     "activeScan": "ACTIVE SCAN"

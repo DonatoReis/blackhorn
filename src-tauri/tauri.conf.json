@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "BLACKHORN",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "dev.blackhorn.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -16,7 +16,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "BLACKHORN — Security Orchestrator",
+        "title": "Blackhorn — Security Orchestrator",
         "width": 1280,
         "height": 800,
         "minWidth": 960,
@@ -24,7 +24,9 @@
         "resizable": true,
         "fullscreen": false,
         "transparent": true,
-        "decorations": true
+        "decorations": true,
+        "theme": "Dark",
+        "hiddenTitle": true
       }
     ],
     "security": {
@@ -46,6 +48,10 @@
     "externalBin": [
       "binaries/orbit-core"
     ],
+    "macOS": {
+      "bundleName": "Blackhorn",
+      "infoPlist": "Info.plist"
+    },
     "resources": {
       "../tools/simplerecon/assets": "tools/simplerecon/assets",
       "../tools/simplerecon/bruteforce": "tools/simplerecon/bruteforce",
@@ -64,9 +70,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc0ODU0MjgyMzJCRkY0RDgKUldUWTlMOHlna0tGZEdQcjlLT3dkL1hFZzlDb0M5Y0hNbHl6T2Fud01LQ1ZTQkF6V0VPeFFRcXQK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU3NzAwQ0YzODZDMTkxQTQKUldTa2tjR0c4d3h3VjhaT3Z3ZEYwZno0M1Zxejgyd1MycnZ0UXdidUoxTmhmUzZOeUd4Rjcrd3UK",
       "endpoints": [
-        "https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}"
+        "https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}"
       ]
     }
   }

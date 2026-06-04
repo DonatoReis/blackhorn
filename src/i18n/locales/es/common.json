@@ -7,6 +7,7 @@
     "findings": "Hallazgos",
     "report": "Informe",
     "tools": "Herramientas",
+    "dns": "DNS",
     "recent": "Scans Recientes",
     "settings": "Configuración"
   },
@@ -17,6 +18,7 @@
     "findings": "HALLAZGOS",
     "report": "INFORME",
     "tools": "HERRAMIENTAS",
+    "dns": "DNS",
     "recent": "SCANS RECIENTES",
     "settings": "CONFIGURACIÓN",
     "activeScan": "SCAN ACTIVO"

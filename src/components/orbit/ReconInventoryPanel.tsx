@@ -1,4 +1,3 @@
-import React, { useMemo } from 'react'
 import type { Asset, Finding } from '../../lib/tauri'
 import { AssetRadar } from './AssetRadar'
 
@@ -57,19 +56,17 @@ function sortedAssets(assets: Asset[]) {
 }
 
 export function ReconInventoryPanel({ target = '', assets, findings, variant = 'full' }: ReconInventoryPanelProps) {
-  const groups = useMemo(() => {
-    const counts = new Map<string, Asset[]>()
-    for (const asset of assets) {
-      const group = counts.get(asset.type) ?? []
-      group.push(asset)
-      counts.set(asset.type, group)
-    }
-    return Array.from(counts.entries())
-      .map(([type, items]) => ({ type, items: sortedAssets(items), color: colorForType(type) }))
-      .sort((a, b) => b.items.length - a.items.length || a.type.localeCompare(b.type))
-  }, [assets])
+  const counts = new Map<string, Asset[]>()
+  for (const asset of assets) {
+    const group = counts.get(asset.type) ?? []
+    group.push(asset)
+    counts.set(asset.type, group)
+  }
+  const groups = Array.from(counts.entries())
+    .map(([type, items]) => ({ type, items: sortedAssets(items), color: colorForType(type) }))
+    .sort((a, b) => b.items.length - a.items.length || a.type.localeCompare(b.type))
 
-  const orderedAssets = useMemo(() => sortedAssets(assets), [assets])
+  const orderedAssets = sortedAssets(assets)
   const inScope = assets.filter(asset => asset.in_scope).length
   const criticalAssets = assets.filter(asset => asset.criticality >= 2).length
   const highSignalFindings = findings.filter(finding => ['critical', 'high'].includes(finding.severity.toLowerCase())).length

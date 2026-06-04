@@ -30,7 +30,7 @@ void i18n
     supportedLngs: LANGUAGE_CODES,
     fallbackLng: 'en',
     defaultNS: 'common',
-    ns: ['common', 'scan', 'findings', 'settings', 'report'],
+    ns: ['common', 'scan', 'findings', 'settings', 'report', 'dns'],
     interpolation: {
       escapeValue: false, // React já faz escape de XSS
     },

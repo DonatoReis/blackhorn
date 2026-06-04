@@ -6,11 +6,13 @@ const binaryPath = new URL("../src-tauri/binaries/orbit-core-aarch64-apple-darwi
 const tauriConfigPath = new URL("../src-tauri/tauri.conf.json", import.meta.url).pathname;
 const defaultCapabilityPath = new URL("../src-tauri/capabilities/default.json", import.meta.url).pathname;
 const quickTargetCapabilityPath = new URL("../src-tauri/capabilities/quick-target.json", import.meta.url).pathname;
+const tauriLibPath = new URL("../src-tauri/src/lib.rs", import.meta.url).pathname;
 
 await access(binaryPath);
 const tauriConfig = JSON.parse(await readFile(tauriConfigPath, "utf8"));
 const defaultCapability = JSON.parse(await readFile(defaultCapabilityPath, "utf8"));
 const quickTargetCapability = JSON.parse(await readFile(quickTargetCapabilityPath, "utf8"));
+const tauriLib = await readFile(tauriLibPath, "utf8");
 const updaterEndpoints = tauriConfig.plugins?.updater?.endpoints ?? [];
 
 assert.ok(tauriConfig.plugins?.updater?.pubkey, "updater pubkey must be configured");
@@ -42,6 +44,11 @@ assert.ok(
   !quickTargetCapability.permissions.some((permission) => permission.startsWith("process:")),
   "quick-target window must not expose process permissions"
 );
+assert.ok(tauriLib.includes("TRAY_QUICK_TARGET_ID"), "tray menu must expose a quick target item");
+assert.ok(tauriLib.includes("MouseButton::Left"), "tray quick target toggle must be limited to left clicks");
+assert.ok(tauriLib.includes("MouseButtonState::Up"), "tray quick target toggle must run only once per click release");
+assert.ok(tauriLib.includes(".show_menu_on_left_click(false)"), "left click must stay reserved for compact target input");
+assert.ok(tauriLib.includes("show_quick_target_window(app)"), "tray menu quick target item must open the compact input");
 
 try {
   await access(appPath);

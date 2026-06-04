@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { logEvent } from '../lib/logger'
 import { formatTauriError } from '../lib/tauri'
 import {
@@ -26,21 +26,21 @@ export function useRecentScansState() {
     return () => { active = false }
   }, [])
 
-  const rememberScan = useCallback((next: RecentScan) => {
+  function rememberScan(next: RecentScan) {
     setRecentScans(current => {
       const updated = upsertRecentScan(current, next)
       void saveRecentScans(updated)
         .catch(err => logEvent('warn', 'recent_scans.save_failed', { error: errorMessage(err) }))
       return updated
     })
-  }, [])
+  }
 
-  const clearRecentScans = useCallback(() => {
+  function clearRecentScans() {
     setRecentScans([])
     void saveRecentScans([])
       .catch(err => logEvent('warn', 'recent_scans.save_failed', { error: errorMessage(err) }))
     logEvent('info', 'recent_scans.cleared')
-  }, [])
+  }
 
   return { clearRecentScans, recentScans, rememberScan }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 interface WireframeModule {
   id: string
@@ -72,17 +72,15 @@ export function ScanDAGWireframe({ modules, width = 700, height = 420 }: ScanDAG
     return () => observer.disconnect()
   }, [])
 
-  const stages = useMemo(() => {
-    const map: Record<number, WireframeModule[]> = {}
-    for (const m of modules) {
-      const bucket = map[m.stage] ?? []
-      bucket.push(m)
-      map[m.stage] = bucket
-    }
-    return Object.entries(map)
-      .sort(([a], [b]) => Number(a) - Number(b))
-      .map(([s, mods]) => ({ stage: Number(s), mods }))
-  }, [modules])
+  const stageMap: Record<number, WireframeModule[]> = {}
+  for (const m of modules) {
+    const bucket = stageMap[m.stage] ?? []
+    bucket.push(m)
+    stageMap[m.stage] = bucket
+  }
+  const stages = Object.entries(stageMap)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([s, mods]) => ({ stage: Number(s), mods }))
 
   if (stages.length === 0) return null
 

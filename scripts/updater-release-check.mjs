@@ -114,11 +114,14 @@ if (strict) {
   assert.ok(process.env.TAURI_SIGNING_PRIVATE_KEY, "strict updater check requires TAURI_SIGNING_PRIVATE_KEY");
   const releaseEndpoint = process.env.BLACKHORN_UPDATE_ENDPOINT?.trim();
   const artifactUrl = process.env.BLACKHORN_UPDATE_ARTIFACT_URL?.trim();
+  const manifestUrl = process.env.BLACKHORN_UPDATE_MANIFEST_URL?.trim();
   assert.ok(releaseEndpoint, "strict updater check requires BLACKHORN_UPDATE_ENDPOINT");
   assert.ok(artifactUrl, "strict updater check requires BLACKHORN_UPDATE_ARTIFACT_URL");
+  assert.ok(manifestUrl, "strict updater check requires BLACKHORN_UPDATE_MANIFEST_URL");
   if (!allowInsecureUpdate) {
     assertEndpointTemplate(releaseEndpoint);
     assertHttpsTemplate(artifactUrl, "release artifact URL");
+    assertHttpsTemplate(manifestUrl, "release manifest URL");
   }
   assert.equal(latestDarwin.url, artifactUrl, "strict latest manifest URL must match BLACKHORN_UPDATE_ARTIFACT_URL");
   assert.notEqual(latestDarwin.signature, "BASE64_MINISIGN_SIGNATURE", "strict latest manifest must contain a real signature");
@@ -128,19 +131,18 @@ if (strict) {
   await assertReadableNonEmpty(paths.updaterSignature, "signed updater signature");
   strictEvidence.signed_artifacts = true;
 
-  const manifestUrl = process.env.BLACKHORN_UPDATE_MANIFEST_URL?.trim();
-  if (manifestUrl) {
-    if (!allowInsecureUpdate) assertHttpsTemplate(manifestUrl, "release manifest URL");
-    const response = await fetch(manifestUrl);
-    assert.ok(response.ok, `release manifest must be reachable: HTTP ${response.status}`);
-    const manifest = await response.json();
-    assert.ok(manifest.version, "release manifest must include version");
-    const platform = manifest.platforms?.["darwin-aarch64"];
-    assert.ok(platform?.url, "release manifest must include darwin-aarch64 URL");
-    assert.ok(platform?.signature, "release manifest must include darwin-aarch64 signature");
-    if (!allowInsecureUpdate) assertHttpsTemplate(platform.url, "release manifest artifact URL");
-    strictEvidence.remote_manifest = true;
-  }
+  const response = await fetch(manifestUrl);
+  assert.ok(response.ok, `release manifest must be reachable: HTTP ${response.status}`);
+  const manifest = await response.json();
+  assert.equal(manifest.version, pkg.version, "release manifest version must match package version");
+  assert.equal(manifest.notes, latestManifest.notes, "release manifest notes must match generated latest manifest");
+  const platform = manifest.platforms?.["darwin-aarch64"];
+  assert.ok(platform?.url, "release manifest must include darwin-aarch64 URL");
+  assert.ok(platform?.signature, "release manifest must include darwin-aarch64 signature");
+  if (!allowInsecureUpdate) assertHttpsTemplate(platform.url, "release manifest artifact URL");
+  assert.equal(platform.url, latestDarwin.url, "release manifest artifact URL must match generated latest manifest");
+  assert.equal(platform.signature, latestDarwin.signature, "release manifest signature must match generated latest manifest");
+  strictEvidence.remote_manifest = true;
 }
 
 console.log(JSON.stringify({

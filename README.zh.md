@@ -216,6 +216,21 @@ npm run tauri dev     # 启动 Tauri 开发服务器
 
 ---
 
+## 更新
+
+BLACKHORN 包含已签名的自动更新器。`v0.1.2` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、DMG 和 `sha256.txt`。
+
+如果旧版本使用了不同的更新公钥签名，需要先手动安装一次 `v0.1.2` DMG，之后才能进入新的签名更新链。
+
+### v0.1.2
+
+- DNS Analyzer，包含 Scan UDP、Performance 和 UDP x DoT 模式。
+- DNS i18n 覆盖 pt-BR、en、es、ru 和 zh。
+- 后端 DNS 错误和告警改为返回前端可翻译的稳定代码。
+- 已签名的 Tauri updater，使用 GitHub Release 中发布的 `latest.json` manifest。
+
+---
+
 ## 安全性
 
 BLACKHORN 是一款安全工具——其自身的安全性同样重要。

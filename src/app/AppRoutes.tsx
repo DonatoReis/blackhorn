@@ -19,6 +19,7 @@ const ScanProgress = React.lazy(() => import('../screens/ScanProgress').then(mod
 const Findings = React.lazy(() => import('../screens/Findings').then(module => ({ default: module.Findings })))
 const Report = React.lazy(() => import('../screens/Report').then(module => ({ default: module.Report })))
 const Tools = React.lazy(() => import('../screens/Tools').then(module => ({ default: module.Tools })))
+const DnsPage = React.lazy(() => import('../features/dns/DnsPage').then(module => ({ default: module.DnsPage })))
 const RecentScans = React.lazy(() => import('../screens/RecentScans').then(module => ({ default: module.RecentScans })))
 
 interface AppRoutesProps {
@@ -298,6 +299,10 @@ export function AppRoutes({
 
       {screen === 'tools' && (
         <Tools />
+      )}
+
+      {screen === 'dns' && (
+        <DnsPage />
       )}
 
       {screen === 'recent' && (

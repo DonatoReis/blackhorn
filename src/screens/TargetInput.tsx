@@ -98,6 +98,226 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill, 
     }
   }
 
+  if (quickMode) {
+    return (
+      <div
+        className="app-screen-surface"
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          position: 'relative',
+          overflow: 'hidden',
+          padding: 4,
+          background: 'transparent',
+          backdropFilter: 'none',
+        }}
+      >
+        <form
+          onSubmit={handleSubmit}
+          aria-busy={scanning}
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'grid',
+            gridTemplateRows: 'minmax(50px, 1fr) 32px',
+            gap: 6,
+            padding: '12px 16px 10px',
+            borderRadius: 36,
+            border: focused
+              ? '1px solid color-mix(in srgb, var(--text-primary) 32%, transparent)'
+              : '1px solid color-mix(in srgb, var(--text-primary) 18%, transparent)',
+            background: 'color-mix(in srgb, var(--app-bg-base, var(--bg-base)) 78%, transparent)',
+            backdropFilter: 'blur(var(--app-glass-blur, 18px)) saturate(var(--app-glass-saturate, 1.08))',
+            WebkitBackdropFilter: 'blur(var(--app-glass-blur, 18px)) saturate(var(--app-glass-saturate, 1.08))',
+            boxShadow: focused
+              ? '0 0 0 1px rgba(0,200,204,0.16), inset 0 1px 0 rgba(255,255,255,0.08)'
+              : 'inset 0 1px 0 rgba(255,255,255,0.07)',
+            transition: 'border-color 0.18s ease, box-shadow 0.18s ease',
+          }}
+        >
+          <div style={{
+            position: 'relative',
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+          }}>
+            <div aria-hidden="true" style={{
+              position: 'absolute',
+              left: 0,
+              top: '50%',
+              width: 2,
+              height: 31,
+              transform: 'translateY(-50%)',
+              borderRadius: 2,
+              background: focused ? 'var(--accent-teal)' : 'rgba(124,92,255,0.86)',
+              boxShadow: focused ? '0 0 14px rgba(0,200,204,0.35)' : '0 0 12px rgba(124,92,255,0.26)',
+            }} />
+
+            <input
+              ref={inputRef}
+              className="quick-target-input"
+              type="text"
+              aria-label={t('target.ariaLabel')}
+              value={target}
+              onChange={e => setTarget(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              placeholder={t('target.placeholder')}
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              style={{
+                width: '100%',
+                minWidth: 0,
+                padding: '4px 72px 4px 17px',
+                background: 'transparent',
+                border: 'none',
+                outline: 'none',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif',
+                fontSize: 24,
+                lineHeight: 1.18,
+                fontWeight: 520,
+                letterSpacing: 0,
+                color: 'var(--text-primary)',
+              }}
+            />
+
+            <button
+              type="submit"
+              disabled={!canAnalyze}
+              aria-label={coreOnline ? t('target.analyzeButton') : t('target.coreOfflineButton')}
+              title={coreOnline ? t('target.analyzeButton') : t('target.coreOfflineButton')}
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: 52,
+                height: 52,
+                borderRadius: '50%',
+                border: 'none',
+                background: canAnalyze
+                  ? 'color-mix(in srgb, var(--text-primary) 92%, transparent)'
+                  : 'color-mix(in srgb, var(--text-primary) 11%, transparent)',
+                color: canAnalyze
+                  ? 'var(--app-bg-base, #0a0a0a)'
+                  : 'color-mix(in srgb, var(--text-primary) 44%, transparent)',
+                cursor: canAnalyze ? 'pointer' : 'not-allowed',
+                fontSize: 31,
+                fontWeight: 700,
+                lineHeight: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: canAnalyze ? '0 8px 22px rgba(0,0,0,0.24)' : 'none',
+                transition: 'background 0.16s ease, color 0.16s ease, transform 0.16s ease',
+              }}
+            >
+              ↑
+            </button>
+          </div>
+
+          <div
+            className="quick-profile-row"
+            style={{
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              overflowX: 'auto',
+              scrollbarWidth: 'none',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              style={{
+                width: 30,
+                height: 30,
+                flex: '0 0 auto',
+                borderRadius: '50%',
+                border: 'none',
+                background: 'transparent',
+                color: 'color-mix(in srgb, var(--text-primary) 76%, transparent)',
+                fontSize: 27,
+                lineHeight: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              +
+            </div>
+
+            {PROFILE_IDS.map(id => {
+              const label = t(`profiles.${id}.label`)
+              const desc = t(`profiles.${id}.desc`)
+              const active = profile === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  title={`${label} · ${desc}`}
+                  onClick={() => setProfile(id)}
+                  style={{
+                    flex: '0 0 auto',
+                    minWidth: 0,
+                    height: 28,
+                    padding: '0 7px',
+                    borderRadius: 999,
+                    border: active
+                      ? '1px solid color-mix(in srgb, var(--text-primary) 24%, transparent)'
+                      : '1px solid transparent',
+                    background: active ? 'color-mix(in srgb, var(--text-primary) 11%, transparent)' : 'transparent',
+                    cursor: 'pointer',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif',
+                    fontSize: 11.5,
+                    lineHeight: 1,
+                    fontWeight: active ? 700 : 620,
+                    letterSpacing: 0,
+                    color: active ? 'var(--text-primary)' : 'color-mix(in srgb, var(--text-primary) 68%, transparent)',
+                    transition: 'background 0.16s ease, border-color 0.16s ease, color 0.16s ease',
+                  }}
+                >
+                  {label}
+                </button>
+              )
+            })}
+
+            <div style={{
+              marginLeft: 'auto',
+              flex: '0 0 auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              minWidth: 58,
+              justifyContent: 'flex-end',
+              color: coreOnline
+                ? 'color-mix(in srgb, var(--text-primary) 74%, transparent)'
+                : 'color-mix(in srgb, var(--accent-orange) 88%, transparent)',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif',
+              fontSize: 10,
+              fontWeight: 650,
+              letterSpacing: 0,
+            }}>
+              <span style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: coreOnline ? 'var(--accent-teal)' : 'var(--accent-orange)',
+                boxShadow: coreOnline ? '0 0 10px rgba(0,200,204,0.55)' : '0 0 10px rgba(230,92,0,0.5)',
+              }} />
+              {scanning ? t('target.analyzing') : coreOnline ? 'Core' : 'Offline'}
+            </div>
+          </div>
+        </form>
+      </div>
+    )
+  }
+
   return (
     <div
       className={quickMode ? 'app-screen-surface' : 'dot-grid app-screen-surface'}

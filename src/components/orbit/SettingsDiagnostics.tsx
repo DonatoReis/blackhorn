@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatTauriError, orbit } from '@/lib/tauri'
 
@@ -17,7 +17,7 @@ export function CrashLogViewer() {
     }
   }, [])
 
-  const load = useCallback(async () => {
+  async function load() {
     setLoading(true)
     setError(null)
     try {
@@ -33,7 +33,7 @@ export function CrashLogViewer() {
     } finally {
       if (mountedRef.current) setLoading(false)
     }
-  }, [t])
+  }
 
   return (
     <div style={{ border: '1px solid var(--border)', borderRadius: 8, background: 'var(--app-bg-base, var(--bg-base))', padding: 12 }}>
@@ -102,7 +102,7 @@ export function CoreHealthViewer() {
     }
   }, [])
 
-  const load = useCallback(async () => {
+  async function load() {
     setLoading(true)
     setError(null)
     try {
@@ -116,11 +116,11 @@ export function CoreHealthViewer() {
     } finally {
       if (mountedRef.current) setLoading(false)
     }
-  }, [t])
+  }
 
   useEffect(() => {
     void load()
-  }, [load])
+  }, [])
 
   const rows = health ? [
     ['CORE', health.version],

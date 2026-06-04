@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from "react";
+import { useEffect } from "react";
 import { formatTauriError, orbit, onScanEvent, type Asset, type Finding, type TargetInput } from "@/lib/tauri";
 import { useScanStore, type ModuleState as StoreModuleState } from "@/store/scan";
 
@@ -362,44 +362,41 @@ export function useScan(scanId: string | null) {
     };
   }, [scanId]);
 
-  const startScan = useCallback(
-    async (input: TargetInput, disabledModules?: string[]) => {
-      useScanStore.getState().reset();
-      const plan = await orbit.analyzeTarget(input);
-      useScanStore.getState().setActiveScan(plan.scan_id);
-      useScanStore.getState().setPlan(plan);
-      if (!plan.requires_approval) {
-        await orbit.startScan(plan.scan_id, { disabledModules: disabledModules ?? [] });
-        useScanStore.getState().setStatus("running");
-      }
-      return plan;
-    },
-    []
-  );
+  async function startScan(input: TargetInput, disabledModules?: string[]) {
+    useScanStore.getState().reset();
+    const plan = await orbit.analyzeTarget(input);
+    useScanStore.getState().setActiveScan(plan.scan_id);
+    useScanStore.getState().setPlan(plan);
+    if (!plan.requires_approval) {
+      await orbit.startScan(plan.scan_id, { disabledModules: disabledModules ?? [] });
+      useScanStore.getState().setStatus("running");
+    }
+    return plan;
+  }
 
-  const approveScan = useCallback(async () => {
+  async function approveScan() {
     if (!scanId) return;
     await orbit.approveScan(scanId);
     useScanStore.getState().setStatus("running");
-  }, [scanId]);
+  }
 
-  const cancelScan = useCallback(async () => {
+  async function cancelScan() {
     if (!scanId) return;
     await orbit.cancelScan(scanId);
     useScanStore.getState().setStatus("cancelled");
-  }, [scanId]);
+  }
 
-  const pauseScan = useCallback(async () => {
+  async function pauseScan() {
     if (!scanId) return;
     await orbit.pauseScan(scanId);
     useScanStore.getState().setStatus("paused");
-  }, [scanId]);
+  }
 
-  const resumeScan = useCallback(async () => {
+  async function resumeScan() {
     if (!scanId) return;
     await orbit.resumeScan(scanId);
     useScanStore.getState().setStatus("running");
-  }, [scanId]);
+  }
 
   return {
     startScan,

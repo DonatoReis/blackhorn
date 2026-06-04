@@ -23,12 +23,16 @@ jobs:
     name: macOS release artifacts
     runs-on: macos-latest
     env:
-      BLACKHORN_UPDATE_ENDPOINT: ${{ vars.BLACKHORN_UPDATE_ENDPOINT || 'https://updates.blackhorn.app/{{target}}/{{arch}}/{{current_version}}' }}
-      BLACKHORN_UPDATE_ARTIFACT_URL: ${{ vars.BLACKHORN_UPDATE_ARTIFACT_URL || format('https://updates.blackhorn.app/releases/{0}/BLACKHORN.app.tar.gz', github.ref_name || inputs.tag) }}
-      BLACKHORN_UPDATE_MANIFEST_URL: ${{ vars.BLACKHORN_UPDATE_MANIFEST_URL }}
+      BLACKHORN_UPDATE_ENDPOINT: https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}
+      BLACKHORN_UPDATE_ARTIFACT_URL: ${{ vars.BLACKHORN_UPDATE_ARTIFACT_URL || format('https://github.com/{0}/releases/download/{1}/BLACKHORN.app.tar.gz', github.repository, github.ref_name || inputs.tag) }}
+      BLACKHORN_UPDATE_MANIFEST_URL: ${{ vars.BLACKHORN_UPDATE_MANIFEST_URL || format('https://github.com/{0}/releases/latest/download/latest.json', github.repository) }}
       BLACKHORN_RELEASE_TAG: ${{ github.ref_name || inputs.tag }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_CERTIFICATE_CONFIGURED: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.KEYCHAIN_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v6.0.3
         with:
@@ -52,9 +56,16 @@ jobs:
           workspaces: src-tauri
 
       - run: npm ci
+      - run: npm run audit:repo
       - run: npm run release:version-check
+      - run: npm run format:check
+      - run: npm run test:ui
+      - run: npm run ipc:bench
+      - run: npm run release:updater-check
       - run: npm run build
       - run: npm run core:test
+      - run: npm run core:quality
+      - run: npm run core:bench
       - run: go vet ./...
         working-directory: orbit-core
       - run: go test -race ./...
@@ -67,14 +78,35 @@ jobs:
       - run: npm audit --omit=dev
       - run: npm run release:notes
 
+      - name: Import Apple Developer ID certificate
+        if: env.APPLE_CERTIFICATE_CONFIGURED == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$APPLE_CERTIFICATE" | base64 --decode > certificate.p12
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security import certificate.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
+          cert_info="$(security find-identity -v -p codesigning build.keychain | grep 'Developer ID Application' | head -n 1)"
+          if [[ -z "$cert_info" ]]; then
+            echo "Developer ID Application certificate not found in imported keychain." >&2
+            exit 1
+          fi
+          cert_id="$(echo "$cert_info" | awk -F'"' '{print $2}')"
+          echo "APPLE_SIGNING_IDENTITY=$cert_id" >> "$GITHUB_ENV"
+
       - name: Build signed Tauri release
         run: npm run app:build:signed
 
       - name: Generate updater manifest
         run: npm run release:update-manifest
-
-      - name: Verify updater release inputs
-        run: npm run release:updater-check:strict
 
       - name: Collect release assets
         shell: bash
@@ -86,7 +118,7 @@ jobs:
           cp src-tauri/target/release/bundle/macos/BLACKHORN.app.tar.gz release-artifacts/
           cp src-tauri/target/release/bundle/macos/BLACKHORN.app.tar.gz.sig release-artifacts/
           cp release-notes/latest.json release-artifacts/latest.json
-          (cd release-artifacts && shasum -a 256 * | sort -k2 > sha256.txt)
+          npm run release:checksums -- release-artifacts
 
       - uses: actions/upload-artifact@v7.0.1
         with:
@@ -107,3 +139,6 @@ jobs:
             --latest \
             --title "BLACKHORN $BLACKHORN_RELEASE_TAG" \
             --notes-file "release-notes/BLACKHORN-${version}.md"
+
+      - name: Verify published updater manifest
+        run: npm run release:updater-check:strict

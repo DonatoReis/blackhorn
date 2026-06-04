@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScanDAGWireframe } from '../components/orbit/ScanDAGWireframe'
 import { ModuleConfigPanel, type ModuleConfig } from '../components/orbit/ModuleConfigPanel'
@@ -75,7 +75,7 @@ export function ScanPlan({
   const [settingsSchemas, setSettingsSchemas] = useState<Record<string, ModuleSettingsSchema>>({})
   const [runtimeSettings, setRuntimeSettings] = useState<Record<string, ModuleRuntimeSettings>>({})
 
-  const defaultDisabledKey = useMemo(() => defaultDisabledModules.join('\n'), [defaultDisabledModules])
+  const defaultDisabledKey = defaultDisabledModules.join('\n')
 
   useEffect(() => {
     const moduleIds = new Set((plan?.modules ?? []).map(m => m.id))
@@ -124,99 +124,81 @@ export function ScanPlan({
     })
   }
 
-  const modules = useMemo<Module[]>(() =>
-    (plan?.modules ?? []).map(m => ({
-      id: m.id, name: m.name, category: m.category,
-      intensity: intensityLabel(m.intensity),
-      dependsOn: m.depends_on, produces: m.produces, preconditions: m.preconditions,
-      requiresApproval: Boolean(plan?.requires_approval && intensityLabel(m.intensity) === 'AGGRESSIVE'),
-    })), [plan])
+  const modules: Module[] = (plan?.modules ?? []).map(m => ({
+    id: m.id, name: m.name, category: m.category,
+    intensity: intensityLabel(m.intensity),
+    dependsOn: m.depends_on, produces: m.produces, preconditions: m.preconditions,
+    requiresApproval: Boolean(plan?.requires_approval && intensityLabel(m.intensity) === 'AGGRESSIVE'),
+  }))
 
-  const moduleById = useMemo(() => new Map(modules.map(m => [m.id, m])), [modules])
-
-  const baseStageIds = useMemo(
-    () => normalizePlanStageIds(plan?.stages ?? [], moduleById),
-    [plan?.stages, moduleById],
-  )
-
-  const activeStageIds = useMemo(
-    () => customStages ?? baseStageIds,
-    [customStages, baseStageIds],
-  )
-
-  const baseStages = useMemo(() =>
-    baseStageIds.map(stage => stage.map(id => moduleById.get(id)).filter(isModule)),
-    [baseStageIds, moduleById])
-
-  const stages = useMemo(() => {
-    if (!customStages) return baseStages
-    return activeStageIds
+  const moduleById = new Map(modules.map(m => [m.id, m]))
+  const baseStageIds = normalizePlanStageIds(plan?.stages ?? [], moduleById)
+  const activeStageIds = customStages ?? baseStageIds
+  const baseStages = baseStageIds.map(stage => stage.map(id => moduleById.get(id)).filter(isModule))
+  const stages = customStages
+    ? activeStageIds
       .map(ids => ids.map(id => moduleById.get(id)).filter(isModule))
       .filter(s => s.length > 0)
-  }, [customStages, activeStageIds, baseStages, moduleById])
+    : baseStages
+  const selectedDisabledModules = Array.from(disabledModules).sort()
+  const disabledModulesKey = selectedDisabledModules.join('\n')
+  const activeStageIdsKey = JSON.stringify(activeStageIds)
 
   useEffect(() => {
     if (!plan?.scan_id) { setPolicy(null); setPolicyLoading(false); return }
-    const disabled = Array.from(disabledModules).sort()
+    const disabled = selectedDisabledModules
     let cancelled = false
     setPolicyError(null); setPolicy(null); setPolicyLoading(true)
     orbit.previewScanModulePolicy(plan.scan_id, disabled, activeStageIds)
       .then(p => { if (!cancelled) { setPolicy(p); setPolicyLoading(false) } })
       .catch(err => { if (!cancelled) { setPolicy(null); setPolicyError(formatTauriError(err)); setPolicyLoading(false) } })
     return () => { cancelled = true }
-  }, [plan?.scan_id, disabledModules, activeStageIds])
+  }, [plan?.scan_id, disabledModulesKey, activeStageIdsKey])
 
   // derive flat list ordered by current stages for DAG view
-  const orderedModules = useMemo(() =>
-    stages.flatMap(s => s), [stages])
+  const orderedModules = stages.flatMap(s => s)
 
   const totalModules = modules.length
   const disabledCount = disabledModules.size
-  const blockedById = useMemo(() => {
-    const map = new Map<string, BlockedModulePreview>()
-    for (const block of policy?.blocked_modules ?? []) {
-      if (block.module_id) map.set(block.module_id, block)
-    }
-    return map
-  }, [policy])
+  const blockedById = new Map<string, BlockedModulePreview>()
+  for (const block of policy?.blocked_modules ?? []) {
+    if (block.module_id) blockedById.set(block.module_id, block)
+  }
   const runnableCount = policy ? policy.effective_modules.length : Math.max(0, totalModules - disabledCount)
   const estimatedMins = plan?.estimated_duration_mins ?? 0
   const blockedModules = plan?.modules_blocked ?? []
   const visibleTarget = target || plan?.target_value || '—'
   const planTrace = plan?.trace
   const showPlanTrace = Boolean(planTrace?.plan_hash || planTrace?.decision_reason || planTrace?.planner_version)
-  const selectedDisabledModules = useMemo(() => Array.from(disabledModules).sort(), [disabledModules])
-  const plannerSignals = useMemo(() => {
-    const allProduces = new Set<string>()
-    const allPreconditions = new Set<string>()
-    let aggressiveCount = 0
-    for (const mod of modules) {
-      mod.produces.forEach(item => allProduces.add(item))
-      mod.preconditions.forEach(item => allPreconditions.add(item))
-      if (mod.intensity === 'AGGRESSIVE') aggressiveCount += 1
-    }
-    const avoided = disabledCount + blockedById.size + blockedModules.length
-    const dependencyHealth = totalModules > 0 ? Math.round((runnableCount / totalModules) * 100) : 0
-    const costProfile = estimatedMins >= 45 || aggressiveCount > 0
-      ? 'high cost path' : estimatedMins >= 15 ? 'standard cost path' : 'low cost path'
-    return {
-      avoided, dependencyHealth, costProfile,
-      context: targetContext(plan?.target_type),
-      outputTypes: Array.from(allProduces).sort().slice(0, 7),
-      preconditions: Array.from(allPreconditions).sort().slice(0, 7),
-      aggressiveCount,
-    }
-  }, [blockedById.size, blockedModules.length, disabledCount, estimatedMins, modules, plan?.target_type, runnableCount, totalModules])
+  const allProduces = new Set<string>()
+  const allPreconditions = new Set<string>()
+  let aggressiveCount = 0
+  for (const mod of modules) {
+    mod.produces.forEach(item => allProduces.add(item))
+    mod.preconditions.forEach(item => allPreconditions.add(item))
+    if (mod.intensity === 'AGGRESSIVE') aggressiveCount += 1
+  }
+  const avoided = disabledCount + blockedById.size + blockedModules.length
+  const dependencyHealth = totalModules > 0 ? Math.round((runnableCount / totalModules) * 100) : 0
+  const costProfile = estimatedMins >= 45 || aggressiveCount > 0
+    ? 'high cost path' : estimatedMins >= 15 ? 'standard cost path' : 'low cost path'
+  const plannerSignals = {
+    avoided, dependencyHealth, costProfile,
+    context: targetContext(plan?.target_type),
+    outputTypes: Array.from(allProduces).sort().slice(0, 7),
+    preconditions: Array.from(allPreconditions).sort().slice(0, 7),
+    aggressiveCount,
+  }
 
   // ── drag handlers ──────────────────────────────────────────────────────────
 
-  const onDragStart = useCallback((moduleId: string, stageIdx: number, index: number, e: React.DragEvent) => {
+  function onDragStart(moduleId: string, stageIdx: number, index: number, e: DragEvent) {
     drag.current = { moduleId }
     e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', moduleId)
-  }, [])
+  }
 
-  const moveDraggingModule = useCallback((toStage: number, toIndex: number) => {
+  function moveDraggingModule(toStage: number, toIndex: number) {
     if (!drag.current) return
     setDropTarget(prev => (
       prev?.stage === toStage && prev.index === toIndex ? prev : { stage: toStage, index: toIndex }
@@ -226,35 +208,35 @@ export function ScanPlan({
       const next = moveModuleInStageIds(source, drag.current!.moduleId, toStage, toIndex)
       return sameStageIds(source, next) ? prev : next
     })
-  }, [baseStageIds])
+  }
 
-  const onStageDragOver = useCallback((stageIdx: number, e: React.DragEvent) => {
+  function onStageDragOver(stageIdx: number, e: DragEvent) {
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
     const target = e.target as HTMLElement
     if (target.closest('[data-module-card="true"]')) return
     moveDraggingModule(stageIdx, activeStageIds[stageIdx]?.length ?? 0)
-  }, [moveDraggingModule, activeStageIds])
+  }
 
-  const onCardDragOver = useCallback((stageIdx: number, index: number, e: React.DragEvent) => {
+  function onCardDragOver(stageIdx: number, index: number, e: DragEvent) {
     e.preventDefault()
     e.stopPropagation()
     e.dataTransfer.dropEffect = 'move'
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const after = e.clientY > rect.top + rect.height / 2
     moveDraggingModule(stageIdx, index + (after ? 1 : 0))
-  }, [moveDraggingModule])
+  }
 
-  const onDrop = useCallback((e: React.DragEvent) => {
+  function onDrop(e: DragEvent) {
     e.preventDefault()
     drag.current = null
     setDropTarget(null)
-  }, [])
+  }
 
-  const onDragEnd = useCallback(() => {
+  function onDragEnd() {
     drag.current = null
     setDropTarget(null)
-  }, [])
+  }
 
   // ── config panel callbacks ─────────────────────────────────────────────────
 
@@ -299,10 +281,12 @@ export function ScanPlan({
     })
   }
 
-  const configForModule = useCallback((id: string): ModuleConfig => ({
-    timeoutSec: localTimeouts[id] ?? null,
-    disabled: disabledModules.has(id),
-  }), [localTimeouts, disabledModules])
+  function configForModule(id: string): ModuleConfig {
+    return {
+      timeoutSec: localTimeouts[id] ?? null,
+      disabled: disabledModules.has(id),
+    }
+  }
 
   // ── render ─────────────────────────────────────────────────────────────────
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HexIcon } from '../components/orbit/HexIcon'
 import { InstallButton, STATUS_CONFIG, TOOL_GROUPS } from '../features/tools/toolUi'
@@ -162,33 +162,31 @@ export function Tools() {
         updateAllIdleTimerRef.current = null
       }
     }
-  }, [anyInstalling, refresh, updatingAll])
+  }, [anyInstalling, updatingAll])
 
-  const toolStats = useMemo(() => {
-    const grouped: Record<string, ToolInfo[]> = {}
-    let installed = 0
-    let outdated = 0
-    const pendingToolIds: string[] = []
+  const grouped: Record<string, ToolInfo[]> = {}
+  let installed = 0
+  let outdated = 0
+  const pendingToolIds: string[] = []
 
-    for (const tool of tools) {
-      if (tool.status === 'installed') installed += 1
-      else pendingToolIds.push(tool.id)
-      if (tool.status === 'outdated') outdated += 1
+  for (const tool of tools) {
+    if (tool.status === 'installed') installed += 1
+    else pendingToolIds.push(tool.id)
+    if (tool.status === 'outdated') outdated += 1
 
-      const group = TOOL_GROUPS[tool.id] ?? 'other'
-      grouped[group] = grouped[group] ?? []
-      grouped[group].push(tool)
-    }
+    const group = TOOL_GROUPS[tool.id] ?? 'other'
+    grouped[group] = grouped[group] ?? []
+    grouped[group].push(tool)
+  }
 
-    const total = tools.length || 1
-    return {
-      grouped,
-      installed,
-      outdated,
-      pendingToolIds,
-      pct: Math.round(installed / total * 100),
-    }
-  }, [tools])
+  const total = tools.length || 1
+  const toolStats = {
+    grouped,
+    installed,
+    outdated,
+    pendingToolIds,
+    pct: Math.round(installed / total * 100),
+  }
 
   return (
     <div className="app-screen-surface" style={{ flex: 1, overflowY: 'auto', padding: '24px 32px' }}>

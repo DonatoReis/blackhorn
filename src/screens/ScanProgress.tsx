@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ModuleDetailPanel } from '../components/orbit/ModuleDetailPanel'
 import { ScanTimeline } from '../components/orbit/ScanTimeline'
@@ -93,110 +93,94 @@ export function ScanProgress({
   const logContainerRef = useRef<HTMLDivElement>(null)
   const dismissedCriticalIdRef = useRef<string | null>(null)
 
-  // Mapa module_id → count de findings — recalculado só quando findings muda
-  const findingsByModule = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const f of findings) {
-      map[f.module_id] = (map[f.module_id] ?? 0) + 1
+  const findingsByModule: Record<string, number> = {}
+  for (const f of findings) {
+    findingsByModule[f.module_id] = (findingsByModule[f.module_id] ?? 0) + 1
+  }
+
+  const displayModules: ModuleState[] = plan ? plan.modules.map(mod => {
+    const stage = Math.max(1, (plan.stages.findIndex(s => s.includes(mod.id)) + 1) || 1)
+    const state = moduleStates[mod.id]
+    const viewStatus = storeStatusToView(state?.status)
+    return {
+      id: mod.id,
+      name: mod.name,
+      category: mod.category,
+      status: status === 'completed' && viewStatus === 'pending' ? 'done' : viewStatus,
+      progress: status === 'completed' && viewStatus === 'pending' ? 100 : progressFor(viewStatus),
+      assets: state?.outputs_count ?? 0,
+      findings: findingsByModule[mod.id] ?? 0,
+      elapsed: elapsedSecondsFor(state, viewStatus, nowMs),
+      stage,
+      ...(state?.error_message == null ? {} : { error: state.error_message }),
     }
-    return map
-  }, [findings])
+  }) : []
 
-  // Módulos memoizados — recalcula só quando plan/moduleStates/status/nowMs/findingsByModule mudam
-  const displayModules = useMemo<ModuleState[]>(() => {
-    if (!plan) return []
-    return plan.modules.map(mod => {
-      const stage = Math.max(1, (plan.stages.findIndex(s => s.includes(mod.id)) + 1) || 1)
-      const state = moduleStates[mod.id]
-      const viewStatus = storeStatusToView(state?.status)
-      return {
-        id: mod.id,
-        name: mod.name,
-        category: mod.category,
-        status: status === 'completed' && viewStatus === 'pending' ? 'done' : viewStatus,
-        progress: status === 'completed' && viewStatus === 'pending' ? 100 : progressFor(viewStatus),
-        assets: state?.outputs_count ?? 0,
-        findings: findingsByModule[mod.id] ?? 0,
-        elapsed: elapsedSecondsFor(state, viewStatus, nowMs),
-        stage,
-        ...(state?.error_message == null ? {} : { error: state.error_message }),
-      }
-    })
-  }, [plan, moduleStates, status, nowMs, findingsByModule])
+  const eventLogs: LogEntry[] = plan ? recentOutputs.slice().reverse().map((entry, i) => {
+    const severity = entry.preview.includes('[critical]') || entry.preview.includes('[CRITICAL]')
+      ? 'CRITICAL' as const
+      : undefined
+    return {
+      id: entry.ts + i,
+      time: formatEventTime(entry.ts),
+      module: entry.module_id.split('.').pop() || entry.module_id,
+      value: entry.preview,
+      type: logTypeFor(entry.module_id, entry.preview),
+      ...(severity ? { severity } : {}),
+    }
+  }) : []
+  const displayLogs: LogEntry[] = !plan
+    ? logs
+    : eventLogs.length
+      ? eventLogs
+      : [
+        ...assets.slice(-60).map((asset, i) => ({
+          id: 100000 + i,
+          time: formatEventTime(timestampMs(asset.last_seen || asset.first_seen) ?? Date.now()),
+          module: asset.type,
+          value: asset.value,
+          type: logTypeForAsset(asset),
+        })),
+        ...findings.slice(-40).map((finding, i) => {
+          const severity = logSeverity(finding.severity)
+          return {
+            id: 200000 + i,
+            time: formatEventTime(timestampMs(finding.found_at) ?? Date.now()),
+            module: finding.module_id.split('.').pop() || finding.module_id,
+            value: finding.title,
+            type: 'FINDING' as const,
+            ...(severity ? { severity } : {}),
+          }
+        }),
+      ]
 
-  // Logs de eventos — memoizados, recalcula só quando recentOutputs/assets/findings mudam
-  const displayLogs = useMemo<LogEntry[]>(() => {
-    if (!plan) return logs
-    const eventLogs: LogEntry[] = recentOutputs.slice().reverse().map((entry, i) => {
-      const severity = entry.preview.includes('[critical]') || entry.preview.includes('[CRITICAL]')
-        ? 'CRITICAL' as const
-        : undefined
-      return {
-        id: entry.ts + i,
-        time: formatEventTime(entry.ts),
-        module: entry.module_id.split('.').pop() || entry.module_id,
-        value: entry.preview,
-        type: logTypeFor(entry.module_id, entry.preview),
-        ...(severity ? { severity } : {}),
-      }
-    })
-    if (eventLogs.length) return eventLogs
-    return [
-      ...assets.slice(-60).map((asset, i) => ({
-        id: 100000 + i,
-        time: formatEventTime(timestampMs(asset.last_seen || asset.first_seen) ?? Date.now()),
-        module: asset.type,
-        value: asset.value,
-        type: logTypeForAsset(asset),
+  const matrixEvents = !plan
+    ? recentOutputs
+    : [
+      ...recentOutputs
+        .slice(-MATRIX_OUTPUT_EVENT_LIMIT)
+        .map(entry => ({ module_id: entry.module_id, preview: entry.preview, ts: entry.ts })),
+      ...assets.slice(-MATRIX_ASSET_EVENT_LIMIT).map(asset => ({
+        module_id: `asset.${asset.type}`,
+        preview: asset.value,
+        ts: timestampMs(asset.last_seen || asset.first_seen) ?? Date.now(),
       })),
-      ...findings.slice(-40).map((finding, i) => {
-        const severity = logSeverity(finding.severity)
-        return {
-          id: 200000 + i,
-          time: formatEventTime(timestampMs(finding.found_at) ?? Date.now()),
-          module: finding.module_id.split('.').pop() || finding.module_id,
-          value: finding.title,
-          type: 'FINDING' as const,
-          ...(severity ? { severity } : {}),
-        }
-      }),
-    ]
-  }, [plan, recentOutputs, assets, findings, logs])
-
-  // Eventos para a matrix — memoizados separadamente (aba diferente do log)
-  const matrixEvents = useMemo(() => {
-    if (!plan) return recentOutputs
-    const outputEvents = recentOutputs
-      .slice(-MATRIX_OUTPUT_EVENT_LIMIT)
-      .map(entry => ({ module_id: entry.module_id, preview: entry.preview, ts: entry.ts }))
-    const assetEvents = assets.slice(-MATRIX_ASSET_EVENT_LIMIT).map(asset => ({
-      module_id: `asset.${asset.type}`,
-      preview: asset.value,
-      ts: timestampMs(asset.last_seen || asset.first_seen) ?? Date.now(),
-    }))
-    const findingEvents = findings.slice(-MATRIX_FINDING_EVENT_LIMIT).map(finding => ({
-      module_id: finding.module_id,
-      preview: `[${finding.severity.toUpperCase()}] ${finding.title}`,
-      ts: timestampMs(finding.found_at) ?? Date.now(),
-    }))
-    return [
-      ...outputEvents,
-      ...assetEvents,
-      ...findingEvents,
+      ...findings.slice(-MATRIX_FINDING_EVENT_LIMIT).map(finding => ({
+        module_id: finding.module_id,
+        preview: `[${finding.severity.toUpperCase()}] ${finding.title}`,
+        ts: timestampMs(finding.found_at) ?? Date.now(),
+      })),
     ].sort((a, b) => a.ts - b.ts).slice(-MATRIX_TOTAL_EVENT_LIMIT)
-  }, [plan, recentOutputs, assets, findings])
 
-  const derivedObservability = useMemo(() => {
-    return deriveObservabilityMetrics({
-      plan,
-      moduleStates,
-      nowMs,
-      summary,
-      scanId,
-      assetsCount: assets.length,
-      findingsCount: findings.length,
-    })
-  }, [assets.length, findings.length, moduleStates, nowMs, plan, scanId, summary])
+  const derivedObservability = deriveObservabilityMetrics({
+    plan,
+    moduleStates,
+    nowMs,
+    summary,
+    scanId,
+    assetsCount: assets.length,
+    findingsCount: findings.length,
+  })
 
   const observabilityDecisions = decisions.length > 0
     ? decisions
@@ -209,53 +193,47 @@ export function ScanProgress({
     }
     : derivedObservability?.metrics ?? null
 
-  const totalProgress = useMemo(() =>
-    displayModules.length
-      ? displayModules.reduce((s, m) => s + m.progress, 0) / displayModules.length
-      : 0,
-    [displayModules]
-  )
+  const totalProgress = displayModules.length
+    ? displayModules.reduce((s, m) => s + m.progress, 0) / displayModules.length
+    : 0
 
-  const isComplete = useMemo(() =>
-    status === 'completed' || (displayModules.length > 0 && displayModules.every(m => m.status === 'done' || m.status === 'failed' || m.status === 'skipped')),
-    [status, displayModules]
+  const isComplete = status === 'completed' || (
+    displayModules.length > 0 && displayModules.every(m => m.status === 'done' || m.status === 'failed' || m.status === 'skipped')
   )
 
   const networkSignal = useNetworkTelemetry(!isComplete)
-  const networkDisplay = useMemo(() => {
-    const quality = Math.round(networkSignal.signalQuality * 100)
-    const snrDb = networkSignal.snrDb ?? (
-      networkSignal.rssiDbm != null && networkSignal.noiseDbm != null
-        ? networkSignal.rssiDbm - networkSignal.noiseDbm
-        : undefined
-    )
-    const qualityColor = !networkSignal.online
-      ? 'var(--critical)'
-      : quality >= 72
-        ? 'var(--accent-teal)'
-        : quality >= 42
-          ? 'var(--medium)'
-          : 'var(--high)'
-    const band = networkSignal.band ?? formatFrequencyMhz(networkSignal.frequencyMhz)
-    return {
-      quality,
-      qualityColor,
-      snrDb,
-      band: band === '—' ? 'LINK' : band,
-      channel: shortChannel(networkSignal.channel),
-      tooltip: [
-        t('progress.networkTooltip.signal', { value: quality }),
-        `RSSI ${formatDbm(networkSignal.rssiDbm)}`,
-        t('progress.networkTooltip.noise', { value: formatDbm(networkSignal.noiseDbm) }),
-        `SNR ${formatDb(snrDb)}`,
-        t('progress.networkTooltip.band', { value: band }),
-        t('progress.networkTooltip.channel', { value: networkSignal.channel ?? '—' }),
-        `RX ${formatRate(networkSignal.rxBps)}`,
-        `TX ${formatRate(networkSignal.txBps)}`,
-        t('progress.networkTooltip.packetRate', { value: Math.round(networkSignal.packetRate) }),
-      ].join(' · '),
-    }
-  }, [networkSignal, t])
+  const networkQuality = Math.round(networkSignal.signalQuality * 100)
+  const snrDb = networkSignal.snrDb ?? (
+    networkSignal.rssiDbm != null && networkSignal.noiseDbm != null
+      ? networkSignal.rssiDbm - networkSignal.noiseDbm
+      : undefined
+  )
+  const networkQualityColor = !networkSignal.online
+    ? 'var(--critical)'
+    : networkQuality >= 72
+      ? 'var(--accent-teal)'
+      : networkQuality >= 42
+        ? 'var(--medium)'
+        : 'var(--high)'
+  const networkBand = networkSignal.band ?? formatFrequencyMhz(networkSignal.frequencyMhz)
+  const networkDisplay = {
+    quality: networkQuality,
+    qualityColor: networkQualityColor,
+    snrDb,
+    band: networkBand === '—' ? 'LINK' : networkBand,
+    channel: shortChannel(networkSignal.channel),
+    tooltip: [
+      t('progress.networkTooltip.signal', { value: networkQuality }),
+      `RSSI ${formatDbm(networkSignal.rssiDbm)}`,
+      t('progress.networkTooltip.noise', { value: formatDbm(networkSignal.noiseDbm) }),
+      `SNR ${formatDb(snrDb)}`,
+      t('progress.networkTooltip.band', { value: networkBand }),
+      t('progress.networkTooltip.channel', { value: networkSignal.channel ?? '—' }),
+      `RX ${formatRate(networkSignal.rxBps)}`,
+      `TX ${formatRate(networkSignal.txBps)}`,
+      t('progress.networkTooltip.packetRate', { value: Math.round(networkSignal.packetRate) }),
+    ].join(' · '),
+  }
 
   useEffect(() => {
     const latestCritical = findings
@@ -286,15 +264,11 @@ export function ScanProgress({
     if (el) el.scrollTop = el.scrollHeight
   }, [displayLogs.length])
 
-  const { currentStage, activeModules, stageNumbers, assetsFound } = useMemo(() => {
-    const running = displayModules.filter(m => m.status === 'running')
-    return {
-      currentStage: running.length ? Math.max(...running.map(m => m.stage)) : 0,
-      activeModules: running.length,
-      stageNumbers: Array.from(new Set(displayModules.map(m => m.stage))).sort((a, b) => a - b),
-      assetsFound: Math.max(assets.length, summary?.assets_found ?? 0),
-    }
-  }, [displayModules, assets.length, summary?.assets_found])
+  const runningModules = displayModules.filter(m => m.status === 'running')
+  const currentStage = runningModules.length ? Math.max(...runningModules.map(m => m.stage)) : 0
+  const activeModules = runningModules.length
+  const stageNumbers = Array.from(new Set(displayModules.map(m => m.stage))).sort((a, b) => a - b)
+  const assetsFound = Math.max(assets.length, summary?.assets_found ?? 0)
 
   type RightTab = 'matrix' | 'orbital' | 'radar' | 'observability' | 'timeline'
   const [rightTab, setRightTab] = useState<RightTab>('matrix')
@@ -305,31 +279,23 @@ export function ScanProgress({
     return () => clearInterval(id)
   }, [activeModules, documentVisible])
 
-  // Contagens de findings por severidade
-  const sevCounts = useMemo(() => {
-    const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
-    for (const f of findings) {
-      const s = f.severity.toLowerCase()
-      if (s === 'critical') counts.critical++
-      else if (s === 'high') counts.high++
-      else if (s === 'medium') counts.medium++
-      else if (s === 'low') counts.low++
-      else counts.info++
-    }
-    return counts
-  }, [findings])
+  const sevCounts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
+  for (const f of findings) {
+    const s = f.severity.toLowerCase()
+    if (s === 'critical') sevCounts.critical++
+    else if (s === 'high') sevCounts.high++
+    else if (s === 'medium') sevCounts.medium++
+    else if (s === 'low') sevCounts.low++
+    else sevCounts.info++
+  }
 
-  // Tempo total elapsed em segundos
-  const elapsedSecs = useMemo(() => {
-    if (summary?.duration_secs) return summary.duration_secs
-    if (observabilityMetrics?.elapsed_ms) return Math.floor(observabilityMetrics.elapsed_ms / 1000)
-    return 0
-  }, [summary, observabilityMetrics])
+  const elapsedSecs = summary?.duration_secs
+    ? summary.duration_secs
+    : observabilityMetrics?.elapsed_ms
+      ? Math.floor(observabilityMetrics.elapsed_ms / 1000)
+      : 0
 
-  const completedModules = useMemo(() =>
-    displayModules.filter(m => m.status === 'done' || m.status === 'failed' || m.status === 'skipped').length,
-    [displayModules]
-  )
+  const completedModules = displayModules.filter(m => m.status === 'done' || m.status === 'failed' || m.status === 'skipped').length
 
   const visualizationTabs = [
     { id: 'matrix',        label: t('progress.tabs.dataMatrix') },

@@ -26,6 +26,8 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - run: go test -race -coverprofile=coverage.out ./...
+      - run: go test -run TestPlannerQualityLatencyMemoryAndRecall -v ./internal/quality
+      - run: go test -bench=. -benchmem ./internal/planner ./internal/evidence
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: go tool cover -func=coverage.out | tail -1
       - uses: actions/upload-artifact@v7.0.1
@@ -45,9 +47,15 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      - run: npm run audit:repo
       - run: npm audit --omit=dev
+      - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:ui
+      - run: npm run ipc:bench
+      - run: npm run release:version-check
+      - run: npm run release:updater-check
       - run: npm run build
       - uses: actions/upload-artifact@v7.0.1
         with:
@@ -102,6 +110,12 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - run: npm run audit:repo
+      - run: npm run format:check
+      - run: npm run test:ui
+      - run: npm run ipc:bench
+      - run: npm run release:version-check
+      - run: npm run release:updater-check
       - name: Build Tauri app
         run: npm run app:build
         env:

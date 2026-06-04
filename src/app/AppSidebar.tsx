@@ -58,6 +58,18 @@ function IconTools() {
   )
 }
 
+function IconDNS() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1"/>
+      <path d="M3.5 7h13M3.5 11h13" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity={0.55}/>
+      <path d="M9 2.5c1.5 1.5 2.2 3.7 2.2 6.5S10.5 14 9 15.5C7.5 14 6.8 11.8 6.8 9S7.5 4 9 2.5Z"
+        stroke="currentColor" strokeWidth="1"/>
+      <circle cx="9" cy="9" r="1.2" fill="currentColor"/>
+    </svg>
+  )
+}
+
 function IconRecent() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -92,6 +104,7 @@ const NAV_SCREENS: Array<{ screen: Screen; Icon: React.FC; tooltipKey: string }>
   { screen: 'findings', Icon: IconFindings, tooltipKey: 'findings' },
   { screen: 'report',   Icon: IconReport,   tooltipKey: 'report' },
   { screen: 'tools',    Icon: IconTools,    tooltipKey: 'tools' },
+  { screen: 'dns',      Icon: IconDNS,      tooltipKey: 'dns' },
   { screen: 'recent',   Icon: IconRecent,   tooltipKey: 'recent' },
 ]
 
