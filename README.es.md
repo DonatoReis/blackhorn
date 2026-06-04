@@ -218,11 +218,18 @@ npm run tauri dev     # inicia el servidor de desarrollo Tauri
 
 ## Actualizaciones
 
-BLACKHORN incluye un actualizador automático firmado. La versión `v0.1.3` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG y `sha256.txt` mediante GitHub Releases.
+BLACKHORN incluye un actualizador automático firmado. La versión `v0.1.4` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG y `sha256.txt` mediante GitHub Releases y replica el canal del updater en Cloudflare R2 público.
 
-Las compilaciones antiguas firmadas con otra clave pública deben instalar el DMG `v0.1.3` una vez para iniciar la cadena de actualizaciones firmadas.
+Las compilaciones antiguas firmadas con otra clave pública deben instalar el DMG `v0.1.4` una vez para iniciar la cadena de actualizaciones firmadas.
 
-Si el repositorio es privado, CI puede verificar los assets con `GITHUB_TOKEN`, pero las actualizaciones automáticas para usuarios finales siguen necesitando manifest y artefacto públicos por HTTPS.
+El repositorio puede seguir privado porque las actualizaciones automáticas para usuarios finales usan el manifest y el artefacto públicos de R2 por HTTPS.
+
+### v0.1.4
+
+- Endpoint de producción del updater movido al `latest.json` público de Cloudflare R2.
+- Workflow de release publica assets firmados, DMG y checksums en el bucket R2.
+- Los usuarios finales reciben actualizaciones por HTTPS público sin abrir el repositorio.
+- Documentación, checks y auditoría validan el canal R2.
 
 ### v0.1.3
 

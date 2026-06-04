@@ -249,7 +249,7 @@ Signed updater artifacts are produced only by release builds:
 
 ```bash
 TAURI_SIGNING_PRIVATE_KEY="..." \
-BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
+BLACKHORN_UPDATE_ENDPOINT="https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
 npm run app:build:signed
 ```
 
@@ -274,10 +274,10 @@ Updates are signed with **ed25519** keys. The public key is embedded at build ti
 
 ### Update Server
 
-The production update endpoint is the `latest.json` asset attached to the latest GitHub Release:
+The production update endpoint is the public Cloudflare R2 `latest.json` object:
 
 ```
-https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}
+https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}
 ```
 
 The manifest follows the Tauri Updater v2 format:
@@ -285,12 +285,12 @@ The manifest follows the Tauri Updater v2 format:
 ```
 Response (JSON):
 {
-  "version": "0.1.3",
+  "version": "0.1.4",
   "notes": "Release notes...",
   "pub_date": "2026-06-15T00:00:00Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/DonatoReis/blackhorn/releases/download/v0.1.3/BLACKHORN.app.tar.gz",
+      "url": "https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/BLACKHORN.app.tar.gz",
       "signature": "<base64-minisign-signature>"
     }
   }
@@ -305,39 +305,40 @@ npm run release:notes
 
 # 2. Build signed updater artifacts
 TAURI_SIGNING_PRIVATE_KEY="..." \
-BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
+BLACKHORN_UPDATE_ENDPOINT="https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
 npm run app:build:signed
 
-# 3. Upload BLACKHORN.app.tar.gz and BLACKHORN.app.tar.gz.sig to the GitHub Release
-
-# 4. Generate the public update manifest
-BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.3/BLACKHORN.app.tar.gz" \
+# 3. Generate the public update manifest
+BLACKHORN_UPDATE_ARTIFACT_URL="https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/BLACKHORN.app.tar.gz" \
 npm run release:update-manifest
 
-# 5. Verify release updater readiness
-TAURI_SIGNING_PRIVATE_KEY="..." \
-BLACKHORN_UPDATE_ENDPOINT="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
-BLACKHORN_UPDATE_ARTIFACT_URL="https://github.com/DonatoReis/blackhorn/releases/download/v0.1.3/BLACKHORN.app.tar.gz" \
-BLACKHORN_UPDATE_MANIFEST_URL="https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json" \
-npm run release:updater-check:strict
-
-# 6. Generate release checksums after collecting artifacts
+# 4. Generate release checksums after collecting artifacts
 npm run release:checksums -- release-artifacts
 
+# 5. Upload release artifacts to Cloudflare R2
+npm run release:r2-upload -- release-artifacts
+
+# 6. Verify release updater readiness
+TAURI_SIGNING_PRIVATE_KEY="..." \
+BLACKHORN_UPDATE_ENDPOINT="https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}" \
+BLACKHORN_UPDATE_ARTIFACT_URL="https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/BLACKHORN.app.tar.gz" \
+BLACKHORN_UPDATE_MANIFEST_URL="https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/latest.json" \
+npm run release:updater-check:strict
+
 # 7. Tag and push
-git tag -a v0.1.3 -m "v0.1.3"
-git push origin v0.1.3
+git tag -a v0.1.4 -m "v0.1.4"
+git push origin v0.1.4
 ```
 
 For local upgrade tests only, set `BLACKHORN_ALLOW_INSECURE_UPDATE=1` and point `BLACKHORN_UPDATE_ENDPOINT` / `BLACKHORN_UPDATE_ARTIFACT_URL` to a local server. Release builds must keep the default HTTPS-only behavior.
 
 Run `npm run release:updater-check` in development to validate the static updater configuration, capabilities and manifest example without requiring private signing material. The strict check is the release gate: it requires the signing key, signed `.app.tar.gz` artifacts, HTTPS release URLs and a reachable HTTPS manifest that matches the generated `release-notes/latest.json`.
 
-Publish installable builds through GitHub Releases, not through the source tree. Each release should attach the macOS DMG, the updater `.app.tar.gz` plus `.sig` when updater signing is available, and a `sha256.txt` checksum manifest. GitHub automatically provides source archives for developers.
+Publish installable builds through GitHub Releases and mirror the updater channel to Cloudflare R2, not through the source tree. Each release should attach the macOS DMG, the updater `.app.tar.gz` plus `.sig` when updater signing is available, and a `sha256.txt` checksum manifest. GitHub automatically provides source archives for developers.
 
-Builds signed with an older updater public key cannot automatically install `v0.1.3`; install the `v0.1.3` DMG once to bootstrap future signed updates.
+Builds signed with an older updater public key cannot automatically install `v0.1.4`; install the `v0.1.4` DMG once to bootstrap future signed updates.
 
-If the repository is private, GitHub Actions can verify release assets through `GITHUB_TOKEN`, but end-user auto-updates still require the manifest and updater artifact to be publicly reachable by HTTPS.
+The repository can remain private because end-user auto-updates use the public R2 HTTPS manifest and updater artifact. GitHub Releases remain the source of installable release assets and audit history.
 
 Developer ID notarization is enabled in the release workflow when these GitHub Secrets are present: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`. Without them, macOS artifacts remain signed for Tauri updater verification but are not Apple Developer ID notarized.
 
@@ -417,12 +418,14 @@ blackhorn/
 │   ├── ui-contracts.mjs          # UI contract tests
 │   ├── smoke-tauri.mjs           # Smoke tests
 │   ├── release-notes.mjs         # Release note generator
+│   ├── r2-upload.mjs             # Cloudflare R2 release artifact uploader
 │   └── update-manifest.mjs       # Signed manifest generator
 │
 └── release-notes/                # Changelogs by version
     ├── BLACKHORN-0.1.0.md
     ├── BLACKHORN-0.1.2.md
     ├── BLACKHORN-0.1.3.md
+    ├── BLACKHORN-0.1.4.md
     └── latest.json
 ```
 
@@ -490,6 +493,17 @@ KeyWebEndpoints →  nuclei        →  KeyFindings
 ---
 
 ## Changelog
+
+### v0.1.4 — 2026-06-04
+
+**Public R2 updater distribution patch.**
+
+- Production updater endpoint now uses public Cloudflare R2 `latest.json`
+- Release workflow uploads signed updater assets, DMG and checksums to the R2 bucket
+- GitHub repository can stay private while end users receive updater artifacts over public HTTPS
+- Release docs, checks and audit gates now validate the R2 channel
+
+See [release-notes/BLACKHORN-0.1.4.md](release-notes/BLACKHORN-0.1.4.md) for full details.
 
 ### v0.1.3 — 2026-06-04
 

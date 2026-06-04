@@ -4,21 +4,22 @@ Atualizada em: 2026-06-04 15:56:00 -03
 Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 
 ## Resumo
-- Conforme: 307
+- Conforme: 309
 - Parcial: 0
-- N/A: 23
+- N/A: 24
 
 ## Arquivo por arquivo
 | Arquivo | Status | Evidência |
 | --- | --- | --- |
 | .github/workflows/ci.yml | Conforme | inclui audit:repo, formato, contratos UI, IPC bench, version/updater static, Go quality/bench, go test/govulncheck, checks frontend e build Tauri |
-| .github/workflows/release.yml | Conforme | release assinado exige audit:repo, formato, contratos UI, IPC bench, Go quality/bench, secrets, strict updater check, artefatos instaláveis e sha256 via script versionado |
+| .github/workflows/release.yml | Conforme | release assinado exige audit:repo, formato, contratos UI, IPC bench, Go quality/bench, secrets, upload R2 publico, strict updater check, artefatos instaláveis e sha256 via script versionado |
 | .gitignore | Conforme | — |
 | .gitmodules | Conforme | — |
 | docs/BLACKHORN.svg | N/A | não aplicável ao guia de implementação |
 | docs/auditoria-por-arquivo-2026-06-03.md | Conforme | artefato de auditoria com cobertura do repositório principal e evidências de validação |
 | docs/patches-proximo-commit-tag-v0.1.2.md | Conforme | documento base para o commit final e descrição da tag v0.1.2 |
 | docs/patches-proximo-commit-tag-v0.1.3.md | Conforme | documento base para o commit final e descrição da tag v0.1.3 |
+| docs/patches-proximo-commit-tag-v0.1.4.md | Conforme | documento base para o commit final e descrição da tag v0.1.4 com canal R2 publico |
 | docs/screenshots/home.png | N/A | não aplicável ao guia de implementação |
 | docs/screenshots/target.png | N/A | não aplicável ao guia de implementação |
 | eslint.config.js | Conforme | — |
@@ -140,9 +141,9 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | orbit-core/src-tauri/icons/icon.icns | N/A | não aplicável ao guia de implementação |
 | orbit-core/src-tauri/icons/icon.ico | N/A | não aplicável ao guia de implementação |
 | package-lock.json | Conforme | — |
-| package.json | Conforme | scripts de check, build, PGO, auditoria de guias local/CI, release e checksums versionados |
+| package.json | Conforme | scripts de check, build, PGO, auditoria de guias local/CI, release, upload R2 e checksums versionados |
 | README.es.md | Conforme | — |
-| README.md | Conforme | documenta PGO, gates de qualidade, release assinado, manifest remoto obrigatório, updater HTTPS, checksums e GitHub Releases |
+| README.md | Conforme | documenta PGO, gates de qualidade, release assinado, manifest remoto obrigatório, updater HTTPS em R2 publico, checksums e GitHub Releases |
 | README.pt-BR.md | Conforme | — |
 | README.ru.md | Conforme | — |
 | README.zh.md | Conforme | — |
@@ -150,10 +151,11 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | release-notes/BLACKHORN-0.1.1.md | N/A | não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.2.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.3.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
+| release-notes/BLACKHORN-0.1.4.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/latest.json | Conforme | — |
 | release-notes/update-manifest.example.json | Conforme | — |
 | results/tetraquimicametal.com.br.txt | Conforme | — |
-| scripts/audit-guides.mjs | Conforme | gate automatizado valida cobertura arquivo por arquivo, invariantes dos guias práticos, i18n do DNS, quick target compacto embaixo sem card retangular nativo, tray menu estável, manifest remoto obrigatório e presença dos checks críticos no CI/release, com modo repo-only para CI |
+| scripts/audit-guides.mjs | Conforme | gate automatizado valida cobertura arquivo por arquivo, invariantes dos guias práticos, i18n do DNS, quick target compacto embaixo sem card retangular nativo, tray menu estável, canal R2 publico, manifest remoto obrigatório e presença dos checks críticos no CI/release, com modo repo-only para CI |
 | scripts/check-format.mjs | Conforme | — |
 | scripts/core-build.mjs | Conforme | build Go centralizado injeta a versão do app no orbit-core via ldflags |
 | scripts/core-pgo.mjs | Conforme | regenera default.pgo e remove binário temporário de benchmark |
@@ -162,6 +164,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | scripts/release-checksums.mjs | Conforme | gera sha256.txt determinístico para artefatos de release |
 | scripts/release-notes.mjs | Conforme | — |
 | scripts/release-version-check.mjs | Conforme | — |
+| scripts/r2-upload.mjs | Conforme | uploader S3 SigV4 publica artifacts assinados no Cloudflare R2 sem dependencia externa de AWS CLI |
 | scripts/smoke-tauri.mjs | Conforme | valida updater, capabilities e invariantes do tray/menu compacto |
 | scripts/tauri-build.mjs | Conforme | — |
 | scripts/ui-contracts.mjs | Conforme | contratos cobrem launcher quick target acima do Dock sem sombra nativa retangular, DAG responsivo, glass shell e telas críticas |

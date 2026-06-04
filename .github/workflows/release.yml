@@ -23,13 +23,19 @@ jobs:
     name: macOS release artifacts
     runs-on: macos-latest
     env:
-      BLACKHORN_UPDATE_ENDPOINT: https://github.com/DonatoReis/blackhorn/releases/latest/download/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}
-      BLACKHORN_UPDATE_ARTIFACT_URL: ${{ vars.BLACKHORN_UPDATE_ARTIFACT_URL || format('https://github.com/{0}/releases/download/{1}/BLACKHORN.app.tar.gz', github.repository, github.ref_name || inputs.tag) }}
-      BLACKHORN_UPDATE_MANIFEST_URL: ${{ vars.BLACKHORN_UPDATE_MANIFEST_URL || format('https://github.com/{0}/releases/latest/download/latest.json', github.repository) }}
-      BLACKHORN_ALLOW_PRIVATE_GITHUB_RELEASE: "1"
+      BLACKHORN_R2_PUBLIC_BASE_URL: ${{ vars.BLACKHORN_R2_PUBLIC_BASE_URL || 'https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev' }}
+      BLACKHORN_UPDATE_ENDPOINT: ${{ vars.BLACKHORN_UPDATE_ENDPOINT || 'https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/latest.json?target={{target}}&arch={{arch}}&current_version={{current_version}}' }}
+      BLACKHORN_UPDATE_ARTIFACT_URL: ${{ vars.BLACKHORN_UPDATE_ARTIFACT_URL || 'https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/BLACKHORN.app.tar.gz' }}
+      BLACKHORN_UPDATE_MANIFEST_URL: ${{ vars.BLACKHORN_UPDATE_MANIFEST_URL || 'https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/latest.json' }}
       BLACKHORN_RELEASE_TAG: ${{ github.ref_name || inputs.tag }}
       GITHUB_TOKEN: ${{ github.token }}
       CARGO_PROFILE_RELEASE_PANIC: unwind
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET || vars.R2_BUCKET || 'blackhorn-releases' }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT || vars.R2_ENDPOINT || 'https://43cfa69538ee60ac1220b887800ca0ea.r2.cloudflarestorage.com' }}
+      R2_PUBLIC_BASE_URL: ${{ vars.BLACKHORN_R2_PUBLIC_BASE_URL || 'https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev' }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -128,6 +134,9 @@ jobs:
           name: blackhorn-${{ github.ref_name || inputs.tag }}-macos
           path: release-artifacts/*
           retention-days: 30
+
+      - name: Publish public R2 updater channel
+        run: npm run release:r2-upload -- release-artifacts
 
       - name: Publish GitHub Release
         env:

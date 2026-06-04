@@ -264,9 +264,16 @@ O BLACKHORN inclui um atualizador automático assinado. Quando uma nova versão 
 
 As atualizações são assinadas com chaves **ed25519**. A chave pública está embutida no build; o binário recusa qualquer atualização que falhe na verificação de assinatura.
 
-A versão `v0.1.3` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG e `sha256.txt` via GitHub Releases. Builds antigos assinados com outra chave pública precisam instalar o DMG `v0.1.3` uma vez para iniciar a cadeia de updates assinados.
+A versão `v0.1.4` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG e `sha256.txt` via GitHub Releases e espelha o canal de updater no Cloudflare R2 público. Builds antigos assinados com outra chave pública precisam instalar o DMG `v0.1.4` uma vez para iniciar a cadeia de updates assinados.
 
-Se o repositório estiver privado, o CI consegue verificar os assets com `GITHUB_TOKEN`, mas o auto-update para usuários finais ainda exige manifest e artefato acessíveis publicamente por HTTPS.
+O repositório pode continuar privado porque o auto-update para usuários finais usa o manifest e o artefato públicos do R2 por HTTPS.
+
+## v0.1.4
+
+- Endpoint de produção do updater movido para `latest.json` público no Cloudflare R2.
+- Workflow de release publica assets assinados, DMG e checksums no bucket R2.
+- Usuários finais recebem updates por HTTPS público sem abrir o repositório.
+- Documentação, checks e auditoria passam a validar o canal R2.
 
 ## v0.1.3
 

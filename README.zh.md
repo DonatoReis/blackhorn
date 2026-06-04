@@ -218,11 +218,18 @@ npm run tauri dev     # 启动 Tauri 开发服务器
 
 ## 更新
 
-BLACKHORN 包含已签名的自动更新器。`v0.1.3` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、DMG 和 `sha256.txt`。
+BLACKHORN 包含已签名的自动更新器。`v0.1.4` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、DMG 和 `sha256.txt`，并将 updater 通道镜像到公开的 Cloudflare R2。
 
-如果旧版本使用了不同的更新公钥签名，需要先手动安装一次 `v0.1.3` DMG，之后才能进入新的签名更新链。
+如果旧版本使用了不同的更新公钥签名，需要先手动安装一次 `v0.1.4` DMG，之后才能进入新的签名更新链。
 
-如果仓库是私有的，CI 可以用 `GITHUB_TOKEN` 验证 assets，但面向最终用户的自动更新仍需要公开可访问的 HTTPS manifest 和 artifact。
+仓库可以保持私有，因为面向最终用户的自动更新使用公开 R2 HTTPS manifest 和 artifact。
+
+### v0.1.4
+
+- 生产 updater endpoint 已迁移到公开 Cloudflare R2 `latest.json`。
+- Release workflow 会将签名 assets、DMG 和 checksums 发布到 R2 bucket。
+- 最终用户可通过公开 HTTPS 获取更新，无需公开仓库。
+- 文档、checks 和审计现在会验证 R2 通道。
 
 ### v0.1.3
 

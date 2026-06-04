@@ -207,8 +207,12 @@ async function assertSecurityAndReleasePractices() {
   assert.ok(releaseWorkflow.includes("npm run core:quality"), "release workflow must run planner quality gate");
   assert.ok(releaseWorkflow.includes("npm run core:bench"), "release workflow must run Go benchmark gate");
   assert.ok(releaseWorkflow.includes("npm run app:build:signed"), "release workflow must build signed app");
+  assert.ok(releaseWorkflow.includes("npm run release:r2-upload"), "release workflow must publish artifacts to R2");
   assert.ok(releaseWorkflow.includes("npm run release:updater-check:strict"), "release workflow must enforce strict updater checks");
   assert.ok(releaseWorkflow.includes("npm run release:checksums"), "release workflow must generate checksums");
+  assert.ok(releaseWorkflow.includes("R2_ACCESS_KEY_ID"), "release workflow must read R2 access credentials from secrets");
+  assert.ok(releaseWorkflow.includes("BLACKHORN_R2_PUBLIC_BASE_URL"), "release workflow must expose the public R2 updater base URL");
+  assert.ok(tauri.plugins?.updater?.endpoints?.every((endpoint) => endpoint.includes(".r2.dev/")), "updater endpoints must use the public R2 release channel");
   assert.ok(updaterCheck.includes("TAURI_SIGNING_PRIVATE_KEY"), "updater strict check must require signing key");
   assert.ok(updaterCheck.includes("strict updater check requires BLACKHORN_UPDATE_MANIFEST_URL"), "updater strict check must require remote manifest URL");
   assert.ok(updaterCheck.includes("BLACKHORN_UPDATE_MANIFEST_URL"), "updater strict check must support remote manifest proof");
