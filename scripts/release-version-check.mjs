@@ -36,9 +36,13 @@ const uniqueVersions = new Set(Object.values(versions));
 assert.equal(uniqueVersions.size, 1, `release versions must match: ${JSON.stringify(versions)}`);
 
 const version = pkg.version;
-const tag = process.env.BLACKHORN_RELEASE_TAG || process.env.GITHUB_REF_NAME;
+const releaseTag = process.env.BLACKHORN_RELEASE_TAG;
+const githubRefName = process.env.GITHUB_REF_NAME;
+const githubRefType = process.env.GITHUB_REF_TYPE;
+const tag = releaseTag || (githubRefType === "tag" ? githubRefName : null);
+
 if (tag) {
   assert.equal(tag, `v${version}`, `release tag ${tag} must match v${version}`);
 }
 
-console.log(JSON.stringify({ version, tag: tag || null, files: versions }, null, 2));
+console.log(JSON.stringify({ version, tag, ref: githubRefName || null, refType: githubRefType || null, files: versions }, null, 2));
