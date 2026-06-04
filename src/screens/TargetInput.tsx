@@ -652,7 +652,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill, 
           fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.1em',
           textAlign: 'center',
         }}>
-          {t('target.legalFooter')}
+          {t('target.legalFooter', { version: __APP_VERSION__ })}
         </div>}
       </div>
 

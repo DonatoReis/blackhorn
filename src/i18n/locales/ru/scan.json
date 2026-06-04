@@ -11,7 +11,7 @@
     "recentScans": "Последние сканы",
     "targets": "целей",
     "findings": "находок",
-    "legalFooter": "использовать только на авторизованных целях · blackhorn v0.1.0"
+    "legalFooter": "использовать только на авторизованных целях · blackhorn v{{version}}"
   },
   "targetTypes": {
     "DOMAIN": "ДОМЕН",

@@ -226,7 +226,10 @@ async fn wait_for_core_ready(app: &AppHandle, core_url: &str) {
         {
             if resp.status().is_success() {
                 if let Ok(body) = resp.json::<serde_json::Value>().await {
-                    let version = body["version"].as_str().unwrap_or("0.1.0").to_string();
+                    let version = body["version"]
+                        .as_str()
+                        .unwrap_or(env!("CARGO_PKG_VERSION"))
+                        .to_string();
                     tracing::info!("orbit-core ready v{}", version);
                     let _ = app.emit("core:ready", serde_json::json!({ "version": version }));
                     return;

@@ -17,7 +17,7 @@ import (
 	"github.com/orbit-security/orbit-core/internal/tools"
 )
 
-const version = "0.1.0"
+var version = "0.0.0-dev"
 
 func main() {
 	port := flag.Int("port", 52834, "HTTP port to listen on")

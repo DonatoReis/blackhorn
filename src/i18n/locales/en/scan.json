@@ -11,7 +11,7 @@
     "recentScans": "Recent scans",
     "targets": "targets",
     "findings": "findings",
-    "legalFooter": "use only on authorized targets · blackhorn v0.1.0"
+    "legalFooter": "use only on authorized targets · blackhorn v{{version}}"
   },
   "targetTypes": {
     "DOMAIN": "DOMAIN",

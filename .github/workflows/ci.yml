@@ -81,8 +81,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.1
         with:
           workspaces: src-tauri
-      - run: go build -o ../src-tauri/binaries/orbit-core-aarch64-apple-darwin ./cmd/orbit-core
-        working-directory: orbit-core
+      - run: npm run core:build
       - run: mkdir -p dist && printf '<!doctype html><div id="root"></div>' > dist/index.html
       - run: cargo check --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings

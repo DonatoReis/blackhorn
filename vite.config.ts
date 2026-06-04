@@ -1,7 +1,11 @@
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { defineConfig } from "vite";
+
+const require = createRequire(import.meta.url);
+const packageJson = require("./package.json") as { version: string };
 
 const noDeprecation = process.noDeprecation;
 process.noDeprecation = true;
@@ -24,6 +28,9 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+  },
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   clearScreen: false,
   server: {

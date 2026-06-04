@@ -11,7 +11,7 @@
     "recentScans": "近期扫描",
     "targets": "个目标",
     "findings": "个发现",
-    "legalFooter": "仅在已授权目标上使用 · blackhorn v0.1.0"
+    "legalFooter": "仅在已授权目标上使用 · blackhorn v{{version}}"
   },
   "targetTypes": {
     "DOMAIN": "域名",
