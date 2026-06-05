@@ -1,7 +1,7 @@
 {
-  "version": "0.1.4",
-  "notes": "BLACKHORN 0.1.4",
-  "pub_date": "2026-06-04T00:00:00Z",
+  "version": "0.1.6",
+  "notes": "BLACKHORN 0.1.6",
+  "pub_date": "2026-06-05T00:00:00Z",
   "platforms": {
     "darwin-aarch64": {
       "url": "https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.dev/BLACKHORN.app.tar.gz",

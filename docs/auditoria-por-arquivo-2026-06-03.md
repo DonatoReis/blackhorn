@@ -1,12 +1,12 @@
 # AUDITORIA — GUIAS PRÁTICOS
 Gerada em: 2026-06-03T22:47:26.608Z
-Atualizada em: 2026-06-05 12:35:00 -03
+Atualizada em: 2026-06-05 12:57:40 -03
 Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 
 ## Resumo
 - Conforme: 322
 - Parcial: 0
-- N/A: 27
+- N/A: 28
 
 ## Arquivo por arquivo
 | Arquivo | Status | Evidência |
@@ -163,6 +163,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | release-notes/BLACKHORN-0.1.2.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.3.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.4.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
+| release-notes/BLACKHORN-0.1.6.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/latest.json | Conforme | — |
 | release-notes/update-manifest.example.json | Conforme | — |
 | results/tetraquimicametal.com.br.txt | Conforme | — |
