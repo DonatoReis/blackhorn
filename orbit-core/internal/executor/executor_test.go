@@ -1,13 +1,36 @@
 package executor
 
 import (
+	"context"
+	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/orbit-security/orbit-core/internal/db"
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/process"
 )
+
+type noopEmitter struct{}
+
+func (noopEmitter) Emit(string, any) {}
+
+type retryAuditModule struct{}
+
+func (retryAuditModule) ID() string                          { return "test.retry_audit" }
+func (retryAuditModule) Name() string                        { return "Retry Audit" }
+func (retryAuditModule) BinaryName() string                  { return "" }
+func (retryAuditModule) Preconditions() []modules.ContextKey { return nil }
+func (retryAuditModule) Produces() []modules.ContextKey      { return nil }
+func (retryAuditModule) Intensity() modules.Intensity        { return modules.IntensityPassive }
+func (retryAuditModule) BuildCommand(*modules.ScanContext) (*modules.Command, error) {
+	return &modules.Command{Binary: ""}, nil
+}
+func (retryAuditModule) ParseLine(string) (*modules.Output, error) { return nil, nil }
+func (retryAuditModule) OnComplete(*modules.ScanContext, []modules.Output) []modules.Output {
+	return nil
+}
 
 func TestDirectURLSeedsWebModules(t *testing.T) {
 	scan := &db.Scan{ID: "scan-1", Profile: "standard"}
@@ -39,6 +62,75 @@ func TestDirectURLSeedsWebModules(t *testing.T) {
 	seedDirectTarget(ctx)
 	if got := buildStdin(&modules.KatanaModule{}, ctx); !reflect.DeepEqual(got, []string{"https://app.example.com"}) {
 		t.Fatalf("katana stdin after refresh seed = %#v", got)
+	}
+}
+
+func TestRetryModuleWritesAuditLog(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer database.Close()
+
+	project, err := database.CreateProject(ctx, "test", nil, nil)
+	if err != nil {
+		t.Fatalf("create project: %v", err)
+	}
+	target, err := database.CreateTarget(ctx, project.ID, "example.com", "domain", "example.com", nil)
+	if err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+	scan, err := database.CreateScan(ctx, target.ID, "standard", "{}")
+	if err != nil {
+		t.Fatalf("create scan: %v", err)
+	}
+
+	registry := modules.NewRegistry()
+	registry.Register(retryAuditModule{})
+	exec := &Executor{
+		DB:      database,
+		Runner:  process.NewRunner(t.TempDir()),
+		Reg:     registry,
+		Emitter: noopEmitter{},
+		DataDir: t.TempDir(),
+	}
+
+	if err := exec.RetryModule(ctx, scan, "test.retry_audit"); err != nil {
+		t.Fatalf("RetryModule: %v", err)
+	}
+
+	events, err := database.GetAuditLog(ctx, scan.ID, 20)
+	if err != nil {
+		t.Fatalf("GetAuditLog: %v", err)
+	}
+	if len(events) != 2 {
+		t.Fatalf("audit events = %d, want 2: %+v", len(events), events)
+	}
+	if got := events[0]["action"]; got != "scan.module_retry_started" {
+		t.Fatalf("first audit action = %v", got)
+	}
+	if got := events[1]["action"]; got != "scan.module_retry_completed" {
+		t.Fatalf("second audit action = %v", got)
+	}
+	for _, event := range events {
+		detailsRaw, ok := event["details"].(string)
+		if !ok {
+			t.Fatalf("details should be string: %+v", event)
+		}
+		var details map[string]string
+		if err := json.Unmarshal([]byte(detailsRaw), &details); err != nil {
+			t.Fatalf("decode audit details %q: %v", detailsRaw, err)
+		}
+		if details["module_id"] != "test.retry_audit" {
+			t.Fatalf("module_id in details = %q", details["module_id"])
+		}
+		if details["module_name"] != "Retry Audit" {
+			t.Fatalf("module_name in details = %q", details["module_name"])
+		}
+		if details["error"] != "" {
+			t.Fatalf("successful retry audit leaked error: %+v", details)
+		}
 	}
 }
 

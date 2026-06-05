@@ -171,6 +171,21 @@
     "writable": "WRITABLE",
     "check": "CHECK",
     "coreHealthUnavailable": "СОСТОЯНИЕ ЯДРА НЕДОСТУПНО",
+    "coreRows": {
+      "core": "CORE",
+      "schema": "SCHEMA",
+      "db": "DB",
+      "modules": "МОДУЛИ",
+      "platform": "ПЛАТФОРМА",
+      "memory": "ПАМЯТЬ",
+      "gc": "GC",
+      "planCache": "КЭШ ПЛАНА",
+      "cacheOps": "ОПЕРАЦИИ КЭША",
+      "toolsDir": "КАТАЛОГ TOOLS"
+    },
+    "memoryUsage": "{{heap}} heap / {{sys}} sys",
+    "planCacheStats": "{{entries}}/{{maxEntries}} · {{hitRate}}% hit",
+    "cacheOpsStats": "{{hits}} hit / {{misses}} miss",
     "changelogItems": {
       "20260601": "Реальная телеметрия скана, Markdown отчёты, диагностика stdout/command/PID по модулям, focus mode и синхронизация rate-limit профиля.",
       "20260531": "Центр настроек, premium пресеты тем, брендинг отчётов и расширенная диагностика инструментов.",

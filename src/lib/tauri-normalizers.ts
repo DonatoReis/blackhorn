@@ -34,6 +34,7 @@ import type {
   ToolsResponse,
   ToolStatus,
 } from "./tauri-types";
+import { sanitizeLogMessage } from "./logger";
 import {
   arrayFrom,
   boolOr,
@@ -46,6 +47,14 @@ import {
 } from "./tauri-normalizer-utils";
 
 export { arrayFrom, isRecord, optionalProp } from "./tauri-normalizer-utils";
+
+function sanitizeOperationalText(value: unknown, fallback = "") {
+  return sanitizeLogMessage(String(value ?? fallback));
+}
+
+function optionalOperationalText(value: unknown) {
+  return value == null || value === "" ? undefined : sanitizeOperationalText(value);
+}
 
 const MODULE_META: Record<
   string,
@@ -363,7 +372,7 @@ export function normalizeEvidence(value: unknown): Evidence {
     id: String(raw?.id ?? ""),
     finding_id: String(raw?.finding_id ?? ""),
     type,
-    preview: String(raw?.preview ?? ""),
+    preview: sanitizeOperationalText(raw?.preview),
     hash_sha256: String(raw?.hash_sha256 ?? raw?.hash ?? ""),
     size_bytes: numberOr(raw?.size_bytes, 0),
     entropy: numberOr(raw?.entropy, 0),
@@ -475,15 +484,15 @@ export function normalizeScanJob(value: unknown): ScanJob {
     ...optionalProp("completed_at", raw?.completed_at == null ? undefined : String(raw.completed_at)),
     ...optionalProp("duration_ms", optionalNumber(raw?.duration_ms)),
     outputs_count: numberOr(raw?.outputs_count, 0),
-    ...optionalProp("skip_reason", raw?.skip_reason ? String(raw.skip_reason) : undefined),
-    ...optionalProp("stderr_preview", raw?.stderr_preview ? String(raw.stderr_preview) : undefined),
-    ...optionalProp("stdout_preview", raw?.stdout_preview ? String(raw.stdout_preview) : undefined),
+    ...optionalProp("skip_reason", optionalOperationalText(raw?.skip_reason)),
+    ...optionalProp("stderr_preview", optionalOperationalText(raw?.stderr_preview)),
+    ...optionalProp("stdout_preview", optionalOperationalText(raw?.stdout_preview)),
     ...optionalProp("resolved_binary", raw?.resolved_binary ? String(raw.resolved_binary) : undefined),
     ...optionalProp("stdin_lines_count", optionalNumber(raw?.stdin_lines_count)),
-    ...optionalProp("command_preview", raw?.command_preview ? String(raw.command_preview) : undefined),
+    ...optionalProp("command_preview", optionalOperationalText(raw?.command_preview)),
     ...optionalProp("process_id", optionalNumber(raw?.process_id)),
     ...optionalProp("exit_code", optionalNumber(raw?.exit_code)),
-    ...optionalProp("error_message", raw?.error_message == null ? undefined : String(raw.error_message)),
+    ...optionalProp("error_message", optionalOperationalText(raw?.error_message)),
     timed_out: boolOr(raw?.timed_out),
   };
 }
@@ -494,7 +503,7 @@ export function normalizeAuditEvent(value: unknown): AuditEvent {
     action: String(raw?.action ?? ""),
     entity_type: String(raw?.entity_type ?? ""),
     entity_id: String(raw?.entity_id ?? ""),
-    details: typeof raw?.details === "string" ? raw.details : JSON.stringify(raw?.details ?? {}),
+    details: sanitizeOperationalText(typeof raw?.details === "string" ? raw.details : JSON.stringify(raw?.details ?? {})),
     timestamp: String(raw?.timestamp ?? ""),
   };
 }
@@ -537,7 +546,6 @@ export function normalizeCoreHealth(value: unknown): CoreHealth {
     ...optionalProp("schema_version", raw?.schema_version == null ? undefined : String(raw.schema_version)),
     ...optionalProp("db_ok", raw?.db_ok == null ? undefined : boolOr(raw.db_ok)),
     ...optionalProp("modules", optionalNumber(raw?.modules)),
-    ...optionalProp("data_dir", raw?.data_dir == null ? undefined : String(raw.data_dir)),
     ...optionalProp("tools_dir_ok", raw?.tools_dir_ok == null ? undefined : boolOr(raw.tools_dir_ok)),
     ...optionalProp("platform", normalizePlatform(raw?.platform)),
     ...optionalProp("memory", normalizeCoreMemory(raw?.memory)),

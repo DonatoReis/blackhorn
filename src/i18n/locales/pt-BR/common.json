@@ -25,7 +25,16 @@
   },
   "core": {
     "online": "CORE ONLINE",
-    "offline": "CORE OFFLINE"
+    "offline": "CORE OFFLINE",
+    "onlineShort": "Core",
+    "offlineShort": "Offline",
+    "securityOrchestrator": "Orquestrador de Segurança",
+    "boot": {
+      "syncingCore": "SINCRONIZANDO ORBIT CORE",
+      "loadingToolRegistry": "CARREGANDO REGISTRO DE FERRAMENTAS",
+      "verifyingAuthorization": "VERIFICANDO AUTORIZAÇÃO",
+      "secureChannelReady": "CANAL SEGURO PRONTO"
+    }
   },
   "actions": {
     "start": "Iniciar Scan",
@@ -139,6 +148,42 @@
       "copyFailed": "Cópia falhou: {{error}}",
       "registryUnavailable": "Registro de ferramentas indisponível",
       "registryUnavailableWithError": "Registro de ferramentas indisponível: {{error}}"
+    }
+  },
+  "recon": {
+    "title": "Recon output",
+    "description": "Inventário consolidado do reconhecimento preservado para triagem e relatório.",
+    "targetFallback": "alvo",
+    "empty": "Nenhum asset de recon normalizado ainda.",
+    "additional": "+{{count}} adicionais",
+    "showing": "{{visible}}/{{total}} assets renderizados",
+    "showMore": "Mostrar +{{count}}",
+    "stats": {
+      "assets": "assets",
+      "inScope": "em escopo",
+      "types": "tipos",
+      "highSignal": "alta sinalização"
+    },
+    "columns": {
+      "type": "tipo",
+      "value": "valor",
+      "scope": "escopo",
+      "seen": "visto"
+    },
+    "scope": {
+      "yes": "sim",
+      "no": "não"
+    },
+    "types": {
+      "subdomain": "SUBDOMAINS",
+      "url": "URLS",
+      "ip": "IPS",
+      "port": "PORTAS",
+      "dns_record": "DNS",
+      "certificate": "CERTIFICADOS",
+      "tech": "TECNOLOGIAS",
+      "bucket": "BUCKETS",
+      "repository": "REPOSITÓRIOS"
     }
   },
   "errors": {

@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -51,14 +52,10 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	timeout := optionInt(ctx, moduleID, "timeout", 8, 2, 60)
 	maxHosts := optionInt(ctx, moduleID, "max_hosts", 15, 1, 200)
 	payloadURL := optionString(ctx, moduleID, "payload_url", orEvil)
+	requestCtx := scanContext(ctx)
 
-	client := &http.Client{
-		Timeout: time.Duration(timeout) * time.Second,
-		// Não segue redirects — queremos o Location header direto
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	// Não segue redirects — queremos o Location header direto.
+	client := newModuleNoRedirectHTTPClient(time.Duration(timeout) * time.Second)
 
 	var findings []Output
 	seen := make(map[string]struct{})
@@ -68,7 +65,7 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	for _, base := range hosts {
 		for _, param := range redirectParams {
 			testURL := base + "?" + param + "=" + url.QueryEscape(payloadURL)
-			loc, code := probeRedirect(client, testURL)
+			loc, code := probeRedirect(requestCtx, client, testURL)
 			if code >= 300 && code < 400 && isEvil(loc, payloadURL) {
 				key := base + ":" + param
 				if _, dup := seen[key]; dup {
@@ -101,7 +98,7 @@ func (m *OpenRedirectModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 			params.Set(rp, payloadURL)
 			u.RawQuery = params.Encode()
 			testURL := u.String()
-			loc, code := probeRedirect(client, testURL)
+			loc, code := probeRedirect(requestCtx, client, testURL)
 			if code >= 300 && code < 400 && isEvil(loc, payloadURL) {
 				seen[key] = struct{}{}
 				findings = append(findings, orFinding(rawURL, rp, testURL, loc, code, "existing_param"))
@@ -141,8 +138,8 @@ func orFinding(original, param, testURL, location string, statusCode int, source
 // Só retorna Location quando o status é realmente 3xx (redirect canônico).
 // Ignorar Location em respostas 200 evita FPs de frameworks que incluem
 // "Location" como metadado de resource em respostas bem-sucedidas.
-func probeRedirect(client *http.Client, rawURL string) (string, int) {
-	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+func probeRedirect(ctx context.Context, client *http.Client, rawURL string) (string, int) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return "", 0
 	}

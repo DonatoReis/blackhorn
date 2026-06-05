@@ -184,9 +184,9 @@ fn install_tray(
         .item(&quit)
         .build()?;
 
-    let tray_icon = app.default_window_icon().cloned().unwrap_or_else(|| {
-        Image::from_bytes(include_bytes!("../icons/32x32.png")).expect("valid tray icon")
-    });
+    // macOS template icons must be transparent masks; the filled app icon renders as a white square.
+    let tray_icon =
+        Image::from_bytes(include_bytes!("../icons/tray-template.png")).expect("valid tray icon");
 
     let core_for_menu = core_process.clone();
     let quitting_for_menu = quitting.clone();

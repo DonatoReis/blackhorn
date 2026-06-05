@@ -8,13 +8,16 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/orbit-security/orbit-core/internal/classifier"
@@ -25,15 +28,38 @@ import (
 	"github.com/orbit-security/orbit-core/internal/privacy"
 	"github.com/orbit-security/orbit-core/internal/process"
 	"github.com/orbit-security/orbit-core/internal/reports"
+	"github.com/orbit-security/orbit-core/internal/tools"
 )
 
 const (
-	maxCrashLogTailBytes   int64 = 256 * 1024
-	defaultCollectionLimit       = 1000
-	maxCollectionLimit           = 5000
-	maxCollectionOffset          = 1_000_000
-	assetCSVBatchSize            = 1000
-	maxJSONBodyBytes       int64 = 1 * 1024 * 1024
+	maxCrashLogTailBytes            int64 = 256 * 1024
+	defaultCollectionLimit                = 1000
+	maxCollectionLimit                    = 5000
+	maxCollectionOffset                   = 1_000_000
+	assetCSVBatchSize                     = 1000
+	maxJSONBodyBytes                int64 = 1 * 1024 * 1024
+	maxUpdateRouteTokenLen                = 128
+	maxUpdateFileNameLen                  = 255
+	maxProjectIDLen                       = 128
+	maxProjectNameLen                     = 120
+	maxProjectClientLen                   = 160
+	maxProjectDescriptionLen              = 2000
+	maxScanIDLen                          = 128
+	maxFindingIDLen                       = 128
+	maxFindingStatusReasonLen             = 1000
+	maxFindingNotesLen                    = 10_000
+	maxFindingTagLen                      = 64
+	maxFindingTags                        = 32
+	maxExportBaseURLLen                   = 2048
+	maxJiraProjectKeyLen                  = 32
+	maxModuleSettingsOptions              = 64
+	maxModuleSettingsSecrets              = 64
+	maxModuleSettingsKeyLen               = 128
+	maxModuleSettingsStringValueLen       = 8_192
+	maxReportIDLen                        = 128
+	maxReportBrandNameLen                 = 120
+	maxReportAnalystNameLen               = 120
+	maxReportFooterLen                    = 500
 )
 
 // ─── Health ──────────────────────────────────────────────────────
@@ -60,7 +86,6 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"schema_version": "2026.06.01",
 		"db_ok":          dbOK,
 		"modules":        len(s.reg.All()),
-		"data_dir":       s.cfg.DataDir,
 		"tools_dir_ok":   toolsDirOK,
 		"platform": map[string]string{
 			"os":   runtime.GOOS,
@@ -136,9 +161,15 @@ func readFileTail(path string, maxBytes int64) ([]byte, int64, error) {
 }
 
 func (s *Server) handleUpdateManifest(w http.ResponseWriter, r *http.Request) {
-	target := chi.URLParam(r, "target")
-	arch := chi.URLParam(r, "arch")
-	currentVersion := chi.URLParam(r, "current_version")
+	target, arch, currentVersion, err := normalizeUpdateManifestParams(
+		chi.URLParam(r, "target"),
+		chi.URLParam(r, "arch"),
+		chi.URLParam(r, "current_version"),
+	)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	manifestPath := filepath.Join(s.cfg.DataDir, "updates", "latest.json")
 
 	payload, err := os.ReadFile(manifestPath)
@@ -179,9 +210,9 @@ func (s *Server) handleUpdateManifest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdateDownload(w http.ResponseWriter, r *http.Request) {
-	name := filepath.Base(chi.URLParam(r, "file"))
-	if name == "." || name == "/" || name == "" {
-		writeError(w, http.StatusBadRequest, "invalid update file")
+	name, err := normalizeUpdateFileName(chi.URLParam(r, "file"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	path := filepath.Join(s.cfg.DataDir, "updates", name)
@@ -195,6 +226,72 @@ func (s *Server) handleUpdateDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	http.ServeFile(w, r, path)
+}
+
+func normalizeUpdateManifestParams(target, arch, currentVersion string) (string, string, string, error) {
+	target, err := normalizeUpdateRouteToken(target, "target", false)
+	if err != nil {
+		return "", "", "", err
+	}
+	arch, err = normalizeUpdateRouteToken(arch, "arch", false)
+	if err != nil {
+		return "", "", "", err
+	}
+	currentVersion, err = normalizeUpdateRouteToken(currentVersion, "current_version", true)
+	if err != nil {
+		return "", "", "", err
+	}
+	return target, arch, currentVersion, nil
+}
+
+func normalizeUpdateRouteToken(raw, field string, allowPlus bool) (string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", fmt.Errorf("%s is required", field)
+	}
+	if value != raw {
+		return "", fmt.Errorf("%s contains invalid characters", field)
+	}
+	if len(value) > maxUpdateRouteTokenLen {
+		return "", fmt.Errorf("%s is too long", field)
+	}
+	for _, char := range value {
+		if (char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '.' || char == '_' || char == '-' || (allowPlus && char == '+') {
+			continue
+		}
+		return "", fmt.Errorf("%s contains invalid characters", field)
+	}
+	return value, nil
+}
+
+func normalizeUpdateFileName(raw string) (string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", fmt.Errorf("update file is required")
+	}
+	if value != raw {
+		return "", fmt.Errorf("update file contains invalid characters")
+	}
+	if len(value) > maxUpdateFileNameLen {
+		return "", fmt.Errorf("update file is too long")
+	}
+	if value == "." || value == ".." || value != filepath.Base(value) || strings.ContainsAny(value, `/\`) {
+		return "", fmt.Errorf("invalid update file")
+	}
+	for _, char := range value {
+		if (char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '.' || char == '_' || char == '-' {
+			continue
+		}
+		return "", fmt.Errorf("update file contains invalid characters")
+	}
+	switch {
+	case value == "latest.json", value == "sha256.txt":
+		return value, nil
+	case strings.HasSuffix(value, ".tar.gz"), strings.HasSuffix(value, ".tar.gz.sig"), strings.HasSuffix(value, ".dmg"):
+		return value, nil
+	default:
+		return "", fmt.Errorf("update file extension is not allowed")
+	}
 }
 
 func boundedQueryInt(r *http.Request, key string, fallback, min, max int) int {
@@ -267,11 +364,12 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if body.Name == "" {
-		writeError(w, http.StatusBadRequest, "name is required")
+	name, client, description, err := normalizeProjectCreateRequest(body.Name, body.Client, body.Description)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	p, err := s.cfg.DB.CreateProject(r.Context(), body.Name, body.Client, body.Description)
+	p, err := s.cfg.DB.CreateProject(r.Context(), name, client, description)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -281,7 +379,11 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+	id, err := normalizeProjectID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err := s.cfg.DB.DeleteProject(r.Context(), id); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -289,7 +391,66 @@ func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func normalizeProjectCreateRequest(name string, client, description *string) (string, *string, *string, error) {
+	normalizedName, err := normalizeRequiredProjectString(name, "name", maxProjectNameLen)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	normalizedClient, err := normalizeOptionalProjectString(client, "client", maxProjectClientLen)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	normalizedDescription, err := normalizeOptionalProjectString(description, "description", maxProjectDescriptionLen)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	return normalizedName, normalizedClient, normalizedDescription, nil
+}
+
+func normalizeProjectID(id string) (string, error) {
+	return normalizeRequiredProjectString(id, "project_id", maxProjectIDLen)
+}
+
+func normalizeRequiredProjectString(raw, field string, maxLen int) (string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", fmt.Errorf("%s is required", field)
+	}
+	if len(value) > maxLen {
+		return "", fmt.Errorf("%s is too long", field)
+	}
+	return value, nil
+}
+
+func normalizeOptionalProjectString(raw *string, field string, maxLen int) (*string, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	value := strings.TrimSpace(*raw)
+	if value == "" {
+		return nil, nil
+	}
+	if len(value) > maxLen {
+		return nil, fmt.Errorf("%s is too long", field)
+	}
+	return &value, nil
+}
+
 // ─── Scans ───────────────────────────────────────────────────────
+
+func normalizeScanID(id string) (string, error) {
+	value := strings.TrimSpace(id)
+	if value == "" {
+		return "", fmt.Errorf("scan_id is required")
+	}
+	if len(value) > maxScanIDLen {
+		return "", fmt.Errorf("scan_id is too long")
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) {
+		return "", fmt.Errorf("scan_id must not contain control characters")
+	}
+	return value, nil
+}
 
 func (s *Server) handleAnalyzeTarget(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -374,7 +535,11 @@ func (s *Server) handleAnalyzeTarget(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	var body struct {
 		DisabledModules []string   `json:"disabled_modules"`
 		RateLimitPerSec int        `json:"rate_limit_per_sec"`
@@ -410,7 +575,11 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePreviewScanModulePolicy(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	var body struct {
 		DisabledModules []string   `json:"disabled_modules"`
 		ModuleStages    [][]string `json:"module_stages"`
@@ -440,7 +609,11 @@ func (s *Server) handlePreviewScanModulePolicy(w http.ResponseWriter, r *http.Re
 }
 
 func (s *Server) handleCancelScan(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	scan, err := s.cfg.DB.GetScan(r.Context(), scanID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "scan not found")
@@ -465,7 +638,11 @@ func (s *Server) handleCancelScan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleApproveScan(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	var body struct {
 		DisabledModules []string   `json:"disabled_modules"`
 		RateLimitPerSec int        `json:"rate_limit_per_sec"`
@@ -511,11 +688,13 @@ func (s *Server) applyModuleStageOverride(ctx context.Context, scan *db.Scan, mo
 }
 
 func (s *Server) handlePauseScan(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
-	s.runningMu.Lock()
-	_, running := s.running[scanID]
-	s.runningMu.Unlock()
-	if !running {
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	kind, running := s.scanExecutionKind(scanID)
+	if !running || kind != "scan" {
 		writeError(w, http.StatusConflict, "scan is not running")
 		return
 	}
@@ -532,7 +711,11 @@ func (s *Server) handlePauseScan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleResumeScan(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if !s.exec.ResumeScan(scanID) {
 		writeError(w, http.StatusConflict, "scan is not paused")
 		return
@@ -550,8 +733,9 @@ func (s *Server) handleStartScanByID(w http.ResponseWriter, r *http.Request, sca
 }
 
 func (s *Server) startScanByID(w http.ResponseWriter, r *http.Request, scanID string, alreadyRunningStatus int) {
-	if scanID == "" {
-		writeError(w, http.StatusBadRequest, "scan id is required")
+	scanID, err := normalizeScanID(scanID)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if _, err := s.cfg.DB.GetScan(r.Context(), scanID); err != nil {
@@ -559,9 +743,8 @@ func (s *Server) startScanByID(w http.ResponseWriter, r *http.Request, scanID st
 		return
 	}
 
-	s.runningMu.Lock()
-	if _, exists := s.running[scanID]; exists {
-		s.runningMu.Unlock()
+	ctx, _, started := s.beginScanExecution(scanID, "scan")
+	if !started {
 		if alreadyRunningStatus >= http.StatusBadRequest {
 			writeError(w, alreadyRunningStatus, "scan already running")
 		} else {
@@ -570,16 +753,8 @@ func (s *Server) startScanByID(w http.ResponseWriter, r *http.Request, scanID st
 		return
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	s.running[scanID] = cancel
-	s.runningMu.Unlock()
-
 	go func() {
-		defer func() {
-			s.runningMu.Lock()
-			delete(s.running, scanID)
-			s.runningMu.Unlock()
-		}()
+		defer s.endScanExecution(scanID)
 		if err := s.exec.Run(ctx, scanID); err != nil {
 			_ = s.cfg.DB.UpdateScanStatus(context.Background(), scanID, "failed")
 			s.cfg.DB.AuditLog(context.Background(), "scan.failed", "scan", scanID, map[string]any{
@@ -596,7 +771,11 @@ func (s *Server) startScanByID(w http.ResponseWriter, r *http.Request, scanID st
 }
 
 func (s *Server) handleExportAssetsCSV(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	firstPage, err := s.cfg.DB.GetAssetsPage(r.Context(), scanID, assetCSVBatchSize, 0)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -653,7 +832,11 @@ func (s *Server) handleExportAssetsCSV(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetScanMetrics(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	snap, ok := s.exec.GetMetrics(scanID)
 	if !ok {
 		// Scan não está ativo — retorna vazio em vez de 404
@@ -664,7 +847,12 @@ func (s *Server) handleGetScanMetrics(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetScan(w http.ResponseWriter, r *http.Request) {
-	scan, err := s.cfg.DB.GetScan(r.Context(), chi.URLParam(r, "id"))
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	scan, err := s.cfg.DB.GetScan(r.Context(), scanID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, err.Error())
 		return
@@ -673,7 +861,17 @@ func (s *Server) handleGetScan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetScanJobs(w http.ResponseWriter, r *http.Request) {
-	jobs, err := s.cfg.DB.GetScanJobs(r.Context(), chi.URLParam(r, "id"))
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	jobs, err := s.cfg.DB.GetScanJobsPage(
+		r.Context(),
+		scanID,
+		boundedQueryInt(r, "limit", 200, 1, 1000),
+		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
+	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -703,8 +901,16 @@ func (s *Server) handleListScans(w http.ResponseWriter, r *http.Request) {
 // ─── Assets ──────────────────────────────────────────────────────
 
 func (s *Server) handleCompareScans(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
-	otherID := chi.URLParam(r, "other_id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	otherID, err := normalizeScanID(chi.URLParam(r, "other_id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	ctx := r.Context()
 	limit := boundedQueryInt(r, "limit", 200, 1, 1000)
 
@@ -765,9 +971,14 @@ func (s *Server) handleCompareScans(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetAssets(w http.ResponseWriter, r *http.Request) {
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	assets, err := s.cfg.DB.GetAssetsPage(
 		r.Context(),
-		chi.URLParam(r, "id"),
+		scanID,
 		boundedQueryInt(r, "limit", defaultCollectionLimit, 1, maxCollectionLimit),
 		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
 	)
@@ -779,9 +990,14 @@ func (s *Server) handleGetAssets(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetAssetRelations(w http.ResponseWriter, r *http.Request) {
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	rels, err := s.cfg.DB.GetAssetRelationsPage(
 		r.Context(),
-		chi.URLParam(r, "id"),
+		scanID,
 		boundedQueryInt(r, "limit", defaultCollectionLimit, 1, maxCollectionLimit),
 		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
 	)
@@ -795,9 +1011,14 @@ func (s *Server) handleGetAssetRelations(w http.ResponseWriter, r *http.Request)
 // ─── Findings ────────────────────────────────────────────────────
 
 func (s *Server) handleGetFindings(w http.ResponseWriter, r *http.Request) {
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	findings, err := s.cfg.DB.GetFindingsPage(
 		r.Context(),
-		chi.URLParam(r, "id"),
+		scanID,
 		boundedQueryInt(r, "limit", defaultCollectionLimit, 1, maxCollectionLimit),
 		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
 	)
@@ -810,21 +1031,30 @@ func (s *Server) handleGetFindings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleUpdateFindingStatus(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Status string `json:"status"`
-		Reason string `json:"reason"`
+		Status string  `json:"status"`
+		Reason *string `json:"reason"`
 	}
 	if err := decodeJSONBody(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	id := chi.URLParam(r, "id")
-	if err := s.cfg.DB.UpdateFindingStatusWithReason(r.Context(), id, body.Status, body.Reason); err != nil {
+	id, err := normalizeFindingID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	status, reason, err := normalizeFindingStatusRequest(body.Status, body.Reason)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.cfg.DB.UpdateFindingStatusWithReason(r.Context(), id, status, reason); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	s.cfg.DB.AuditLog(r.Context(), "finding.status_changed", "finding", id, map[string]any{
-		"status": body.Status,
-		"reason": body.Reason,
+		"status": status,
+		"reason": reason,
 	})
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -837,8 +1067,17 @@ func (s *Server) handleUpdateFindingNotes(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	id := chi.URLParam(r, "id")
-	if err := s.cfg.DB.UpdateFindingNotes(r.Context(), id, body.Notes); err != nil {
+	id, err := normalizeFindingID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	notes, err := normalizeFindingNotes(body.Notes)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.cfg.DB.UpdateFindingNotes(r.Context(), id, notes); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -853,8 +1092,21 @@ func (s *Server) handleUpdateFindingTags(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	tagsJSON, _ := json.Marshal(body.Tags)
-	id := chi.URLParam(r, "id")
+	id, err := normalizeFindingID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	tags, err := normalizeFindingTags(body.Tags)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	tagsJSON, err := json.Marshal(tags)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err := s.cfg.DB.UpdateFindingCustomTags(r.Context(), id, string(tagsJSON)); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -862,17 +1114,130 @@ func (s *Server) handleUpdateFindingTags(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func normalizeFindingID(id string) (string, error) {
+	value := strings.TrimSpace(id)
+	if value == "" {
+		return "", fmt.Errorf("finding_id is required")
+	}
+	if len(value) > maxFindingIDLen {
+		return "", fmt.Errorf("finding_id is too long")
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) {
+		return "", fmt.Errorf("finding_id must not contain control characters")
+	}
+	return value, nil
+}
+
+func normalizeFindingStatusRequest(status string, reason *string) (string, string, error) {
+	status = strings.TrimSpace(status)
+	switch status {
+	case "open", "confirmed", "false_positive", "accepted_risk", "fixed":
+	default:
+		return "", "", fmt.Errorf("status is invalid")
+	}
+	normalizedReason, err := normalizeOptionalFindingText(reason, "reason", maxFindingStatusReasonLen)
+	if err != nil {
+		return "", "", err
+	}
+	return status, normalizedReason, nil
+}
+
+func normalizeOptionalFindingText(raw *string, field string, maxLen int) (string, error) {
+	if raw == nil {
+		return "", nil
+	}
+	value := strings.TrimSpace(*raw)
+	if value == "" {
+		return "", nil
+	}
+	if len(value) > maxLen {
+		return "", fmt.Errorf("%s is too long", field)
+	}
+	return value, nil
+}
+
+func normalizeFindingNotes(notes string) (string, error) {
+	if len(notes) > maxFindingNotesLen {
+		return "", fmt.Errorf("notes is too long")
+	}
+	return notes, nil
+}
+
+func normalizeFindingTags(tags []string) ([]string, error) {
+	if len(tags) > maxFindingTags {
+		return nil, fmt.Errorf("tags has too many entries")
+	}
+	normalized := make([]string, 0, len(tags))
+	seen := make(map[string]struct{}, len(tags))
+	for _, tag := range tags {
+		value := strings.TrimSpace(tag)
+		if value == "" {
+			continue
+		}
+		if len(value) > maxFindingTagLen {
+			return nil, fmt.Errorf("tag is too long")
+		}
+		if strings.ContainsFunc(value, unicode.IsControl) {
+			return nil, fmt.Errorf("tag must not contain control characters")
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		normalized = append(normalized, value)
+	}
+	return normalized, nil
+}
+
 func (s *Server) handleGetEvidence(w http.ResponseWriter, r *http.Request) {
-	evs, err := s.cfg.DB.GetFindingEvidence(r.Context(), chi.URLParam(r, "id"))
+	findingID, err := normalizeFindingID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	evs, err := s.cfg.DB.GetFindingEvidence(r.Context(), findingID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, evs)
+	writeJSON(w, http.StatusOK, evidenceResponse(evs))
+}
+
+type evidenceResponseItem struct {
+	ID          string  `json:"id"`
+	FindingID   string  `json:"finding_id"`
+	Type        string  `json:"type"`
+	HashSHA256  string  `json:"hash_sha256"`
+	SizeBytes   int64   `json:"size_bytes"`
+	Preview     string  `json:"preview"`
+	Entropy     float64 `json:"entropy"`
+	CollectedAt string  `json:"collected_at"`
+}
+
+func evidenceResponse(evs []db.Evidence) []evidenceResponseItem {
+	out := make([]evidenceResponseItem, 0, len(evs))
+	for _, ev := range evs {
+		out = append(out, evidenceResponseItem{
+			ID:          ev.ID,
+			FindingID:   ev.FindingID,
+			Type:        ev.Type,
+			HashSHA256:  ev.HashSHA256,
+			SizeBytes:   ev.SizeBytes,
+			Preview:     privacy.SanitizeText(ev.Preview),
+			Entropy:     ev.Entropy,
+			CollectedAt: ev.CollectedAt.Format(time.RFC3339),
+		})
+	}
+	return out
 }
 
 func (s *Server) handleExportEvidence(w http.ResponseWriter, r *http.Request) {
-	path, err := evidence.ExportFindingZIP(r.Context(), s.cfg.DB, s.cfg.DataDir, chi.URLParam(r, "id"))
+	findingID, err := normalizeFindingID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	path, err := evidence.ExportFindingZIP(r.Context(), s.cfg.DB, s.cfg.DataDir, findingID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -889,7 +1254,17 @@ func (s *Server) handleExportFindingGitHub(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	findings, err := s.cfg.DB.GetFindingByID(r.Context(), chi.URLParam(r, "id"))
+	repoURL, err := normalizeHTTPSBaseURL(body.RepoURL, "repo_url")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	findingID, err := normalizeFindingID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	findings, err := s.cfg.DB.GetFindingByID(r.Context(), findingID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "finding not found")
 		return
@@ -904,7 +1279,7 @@ func (s *Server) handleExportFindingGitHub(w http.ResponseWriter, r *http.Reques
 			return "See security team for guidance."
 		}(),
 	)
-	issueURL := body.RepoURL + "/issues/new?title=" + urlEncode(title) + "&body=" + urlEncode(body2) + "&labels=security,bug"
+	issueURL := repoURL + "/issues/new?title=" + urlEncode(title) + "&body=" + urlEncode(body2) + "&labels=security,bug"
 	writeJSON(w, http.StatusOK, map[string]string{"url": issueURL})
 }
 
@@ -918,18 +1293,79 @@ func (s *Server) handleExportFindingJira(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	findings, err := s.cfg.DB.GetFindingByID(r.Context(), chi.URLParam(r, "id"))
+	jiraURL, err := normalizeHTTPSBaseURL(body.JiraURL, "jira_url")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	projectKey, err := normalizeJiraProjectKey(body.ProjectKey)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	findingID, err := normalizeFindingID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	findings, err := s.cfg.DB.GetFindingByID(r.Context(), findingID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "finding not found")
 		return
 	}
 	summary := fmt.Sprintf("[SECURITY] %s — %s", strings.ToUpper(findings.Severity), findings.Title)
 	issueURL := fmt.Sprintf("%s/secure/CreateIssueDetails!init.jspa?pid=%s&issuetype=1&summary=%s&priority=%s",
-		body.JiraURL, body.ProjectKey,
+		jiraURL, projectKey,
 		urlEncode(summary),
 		jiraPriority(findings.Severity),
 	)
 	writeJSON(w, http.StatusOK, map[string]string{"url": issueURL})
+}
+
+func normalizeHTTPSBaseURL(raw, field string) (string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", fmt.Errorf("%s is required", field)
+	}
+	if len(value) > maxExportBaseURLLen {
+		return "", fmt.Errorf("%s is too long", field)
+	}
+	parsed, err := url.Parse(value)
+	if err != nil {
+		return "", fmt.Errorf("%s must be a valid URL", field)
+	}
+	if parsed.Scheme != "https" {
+		return "", fmt.Errorf("%s must use https", field)
+	}
+	if parsed.Host == "" {
+		return "", fmt.Errorf("%s must include a host", field)
+	}
+	if parsed.User != nil {
+		return "", fmt.Errorf("%s must not include credentials", field)
+	}
+	if parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("%s must not include query or fragment", field)
+	}
+	return strings.TrimRight(parsed.String(), "/"), nil
+}
+
+func normalizeJiraProjectKey(raw string) (string, error) {
+	key := strings.ToUpper(strings.TrimSpace(raw))
+	if key == "" {
+		return "", fmt.Errorf("project_key is required")
+	}
+	if len(key) > maxJiraProjectKeyLen {
+		return "", fmt.Errorf("project_key is too long")
+	}
+	for i, char := range key {
+		if i == 0 && !((char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z')) {
+			return "", fmt.Errorf("project_key must start with an ASCII letter")
+		}
+		if !((char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9') || char == '_') {
+			return "", fmt.Errorf("project_key must contain only ASCII letters, numbers or underscore")
+		}
+	}
+	return key, nil
 }
 
 func urlEncode(s string) string {
@@ -964,7 +1400,11 @@ func jiraPriority(severity string) string {
 // ─── Scan Retry ──────────────────────────────────────────────────
 
 func (s *Server) handleRetryModule(w http.ResponseWriter, r *http.Request) {
-	scanID := chi.URLParam(r, "id")
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	var body struct {
 		ModuleID string `json:"module_id"`
 	}
@@ -991,8 +1431,15 @@ func (s *Server) handleRetryModule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ctx, _, started := s.beginScanExecution(scanID, "retry")
+	if !started {
+		writeError(w, http.StatusConflict, "scan is already running; wait for it to complete before retrying a module")
+		return
+	}
+
 	go func() {
-		if err := s.exec.RetryModule(context.Background(), scan, body.ModuleID); err != nil {
+		defer s.endScanExecution(scanID)
+		if err := s.exec.RetryModule(ctx, scan, body.ModuleID); err != nil {
 			s.emitter.Emit("scan:module_retry_failed", map[string]any{
 				"scan_id":   scanID,
 				"module_id": body.ModuleID,
@@ -1018,17 +1465,20 @@ func (s *Server) handleGenerateReport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if body.ReportType == "" {
-		body.ReportType = "technical"
+	scanID, format, reportType, brand, err := normalizeReportRequest(
+		chi.URLParam(r, "id"),
+		body.Format,
+		body.ReportType,
+		body.CompanyName,
+		body.AnalystName,
+		body.FooterText,
+		body.PrimaryColor,
+	)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
 	}
-	brand := reports.Branding{
-		CompanyName:  body.CompanyName,
-		AnalystName:  body.AnalystName,
-		ReportFooter: body.FooterText,
-		PrimaryColor: body.PrimaryColor,
-	}
-	scanID := chi.URLParam(r, "id")
-	path, err := reports.GenerateWithBranding(r.Context(), s.cfg.DB, s.cfg.DataDir, scanID, body.Format, body.ReportType, brand)
+	path, err := reports.GenerateWithBranding(r.Context(), s.cfg.DB, s.cfg.DataDir, scanID, format, reportType, brand)
 	if err != nil {
 		if errors.Is(err, reports.ErrUnsupportedFormat) {
 			writeError(w, http.StatusBadRequest, err.Error())
@@ -1037,13 +1487,18 @@ func (s *Server) handleGenerateReport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"path": path, "status": "generated", "report_type": body.ReportType})
+	writeJSON(w, http.StatusOK, map[string]string{"path": path, "status": "generated", "report_type": reportType})
 }
 
 func (s *Server) handleGetReportHistory(w http.ResponseWriter, r *http.Request) {
+	scanID, err := normalizeReportID(chi.URLParam(r, "id"), "scan_id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	history, err := s.cfg.DB.GetReportHistoryPage(
 		r.Context(),
-		chi.URLParam(r, "id"),
+		scanID,
 		boundedQueryInt(r, "limit", 50, 1, 200),
 		boundedQueryInt(r, "offset", 0, 0, 1_000_000),
 	)
@@ -1054,8 +1509,120 @@ func (s *Server) handleGetReportHistory(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, history)
 }
 
+func normalizeReportRequest(scanID, format, reportType, companyName, analystName, footerText, primaryColor string) (string, string, string, reports.Branding, error) {
+	scanID, err := normalizeReportID(scanID, "scan_id")
+	if err != nil {
+		return "", "", "", reports.Branding{}, err
+	}
+	format, err = normalizeReportFormat(format)
+	if err != nil {
+		return "", "", "", reports.Branding{}, err
+	}
+	reportType, err = normalizeReportType(reportType)
+	if err != nil {
+		return "", "", "", reports.Branding{}, err
+	}
+	companyName, err = normalizeReportText(companyName, "company_name", maxReportBrandNameLen)
+	if err != nil {
+		return "", "", "", reports.Branding{}, err
+	}
+	analystName, err = normalizeReportText(analystName, "analyst_name", maxReportAnalystNameLen)
+	if err != nil {
+		return "", "", "", reports.Branding{}, err
+	}
+	footerText, err = normalizeReportText(footerText, "footer_text", maxReportFooterLen)
+	if err != nil {
+		return "", "", "", reports.Branding{}, err
+	}
+	primaryColor, err = normalizeReportColor(primaryColor)
+	if err != nil {
+		return "", "", "", reports.Branding{}, err
+	}
+	return scanID, format, reportType, reports.Branding{
+		CompanyName:  companyName,
+		AnalystName:  analystName,
+		ReportFooter: footerText,
+		PrimaryColor: primaryColor,
+	}, nil
+}
+
+func normalizeReportID(value, field string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", fmt.Errorf("%s is required", field)
+	}
+	if len(value) > maxReportIDLen {
+		return "", fmt.Errorf("%s is too long", field)
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) {
+		return "", fmt.Errorf("%s must not contain control characters", field)
+	}
+	return value, nil
+}
+
+func normalizeReportFormat(format string) (string, error) {
+	format = strings.ToLower(strings.TrimSpace(format))
+	switch format {
+	case "":
+		return "html", nil
+	case "html", "pdf", "csv", "json", "markdown", "md", "sarif":
+		return format, nil
+	default:
+		return "", fmt.Errorf("report format is invalid")
+	}
+}
+
+func normalizeReportType(reportType string) (string, error) {
+	reportType = strings.ToLower(strings.TrimSpace(reportType))
+	switch reportType {
+	case "":
+		return "technical", nil
+	case "technical", "executive":
+		return reportType, nil
+	default:
+		return "", fmt.Errorf("report_type is invalid")
+	}
+}
+
+func normalizeReportText(value, field string, maxLen int) (string, error) {
+	value = strings.TrimSpace(value)
+	if len(value) > maxLen {
+		return "", fmt.Errorf("%s is too long", field)
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) {
+		return "", fmt.Errorf("%s must not contain control characters", field)
+	}
+	return value, nil
+}
+
+func normalizeReportColor(value string) (string, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" {
+		return "", nil
+	}
+	if len(value) != 7 || !strings.HasPrefix(value, "#") {
+		return "", fmt.Errorf("primary_color must be a #RRGGBB hex color")
+	}
+	for _, char := range value[1:] {
+		if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f')) {
+			return "", fmt.Errorf("primary_color must be a #RRGGBB hex color")
+		}
+	}
+	return value, nil
+}
+
 func (s *Server) handleGetScanAuditLog(w http.ResponseWriter, r *http.Request) {
-	events, err := s.cfg.DB.GetAuditLog(r.Context(), chi.URLParam(r, "id"), 200)
+	scanID, err := normalizeScanID(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	events, err := s.cfg.DB.GetAuditLogPage(
+		r.Context(),
+		scanID,
+		boundedQueryInt(r, "limit", 200, 1, 1000),
+		boundedQueryInt(r, "offset", 0, 0, maxCollectionOffset),
+	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1078,6 +1645,10 @@ func (s *Server) handleListTools(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDownloadTools(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.ToolManager == nil {
+		writeError(w, http.StatusServiceUnavailable, "tool manager unavailable")
+		return
+	}
 	var body struct {
 		ToolIDs []string `json:"tool_ids"`
 	}
@@ -1085,24 +1656,45 @@ func (s *Server) handleDownloadTools(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	toolIDs, err := tools.NormalizeToolIDs(body.ToolIDs)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
-	go s.cfg.ToolManager.DownloadTools(body.ToolIDs, s.emitter)
+	go s.cfg.ToolManager.DownloadTools(toolIDs, s.emitter)
 	w.WriteHeader(http.StatusAccepted)
 }
 
 func (s *Server) handleUpdateTools(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.ToolManager == nil {
+		writeError(w, http.StatusServiceUnavailable, "tool manager unavailable")
+		return
+	}
 	go s.cfg.ToolManager.UpdateAll(s.emitter)
 	w.WriteHeader(http.StatusAccepted)
 }
 
 func (s *Server) handleRepairTools(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.ToolManager == nil {
+		writeError(w, http.StatusServiceUnavailable, "tool manager unavailable")
+		return
+	}
 	go s.cfg.ToolManager.RepairAll(s.runner, s.emitter)
 	w.WriteHeader(http.StatusAccepted)
 }
 
 func (s *Server) handleUpdateTool(w http.ResponseWriter, r *http.Request) {
-	toolID := chi.URLParam(r, "id")
-	go s.cfg.ToolManager.DownloadTools([]string{toolID}, s.emitter)
+	if s.cfg.ToolManager == nil {
+		writeError(w, http.StatusServiceUnavailable, "tool manager unavailable")
+		return
+	}
+	toolIDs, err := tools.NormalizeToolIDs([]string{chi.URLParam(r, "id")})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	go s.cfg.ToolManager.DownloadTools(toolIDs, s.emitter)
 	w.WriteHeader(http.StatusAccepted)
 }
 
@@ -1188,6 +1780,15 @@ func sanitizeModuleSettings(ctx context.Context, database *db.DB, moduleID strin
 	if !ok {
 		return map[string]any{}, map[string]string{}, nil
 	}
+	if len(rawOptions) > maxModuleSettingsOptions {
+		return nil, nil, fmt.Errorf("options has too many entries")
+	}
+	if len(rawSecrets) > maxModuleSettingsSecrets {
+		return nil, nil, fmt.Errorf("secrets has too many entries")
+	}
+	if len(clearSecrets) > maxModuleSettingsSecrets {
+		return nil, nil, fmt.Errorf("clear_secrets has too many entries")
+	}
 	optionSchema := make(map[string]modules.ModuleOptionSchema, len(schema.Options))
 	for _, opt := range schema.Options {
 		optionSchema[opt.Key] = opt
@@ -1198,7 +1799,11 @@ func sanitizeModuleSettings(ctx context.Context, database *db.DB, moduleID strin
 	}
 
 	options := make(map[string]any, len(rawOptions))
-	for key, value := range rawOptions {
+	for rawKey, value := range rawOptions {
+		key, err := normalizeModuleSettingsKey(rawKey, "option")
+		if err != nil {
+			return nil, nil, err
+		}
 		spec, ok := optionSchema[key]
 		if !ok {
 			return nil, nil, fmt.Errorf("unsupported option %q for %s", key, moduleID)
@@ -1208,6 +1813,9 @@ func sanitizeModuleSettings(ctx context.Context, database *db.DB, moduleID strin
 			return nil, nil, err
 		}
 		if include {
+			if _, exists := options[key]; exists {
+				return nil, nil, fmt.Errorf("duplicate option %q for %s", key, moduleID)
+			}
 			options[key] = normalized
 		}
 	}
@@ -1224,12 +1832,31 @@ func sanitizeModuleSettings(ctx context.Context, database *db.DB, moduleID strin
 			}
 		}
 	}
-	for _, key := range clearSecrets {
-		delete(secrets, strings.TrimSpace(key))
-	}
-	for key, value := range rawSecrets {
+	cleared := make(map[string]struct{}, len(clearSecrets))
+	for _, rawKey := range clearSecrets {
+		key, err := normalizeModuleSettingsKey(rawKey, "clear_secret")
+		if err != nil {
+			return nil, nil, err
+		}
 		if _, ok := secretSchema[key]; !ok {
 			return nil, nil, fmt.Errorf("unsupported secret %q for %s", key, moduleID)
+		}
+		if _, exists := cleared[key]; exists {
+			return nil, nil, fmt.Errorf("duplicate clear_secret %q for %s", key, moduleID)
+		}
+		cleared[key] = struct{}{}
+		delete(secrets, key)
+	}
+	for rawKey, value := range rawSecrets {
+		key, err := normalizeModuleSettingsKey(rawKey, "secret")
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, ok := secretSchema[key]; !ok {
+			return nil, nil, fmt.Errorf("unsupported secret %q for %s", key, moduleID)
+		}
+		if len(value) > maxModuleSettingsStringValueLen {
+			return nil, nil, fmt.Errorf("secret %q is too long", key)
 		}
 		value = strings.TrimSpace(value)
 		if value != "" && value != "configured" {
@@ -1237,6 +1864,17 @@ func sanitizeModuleSettings(ctx context.Context, database *db.DB, moduleID strin
 		}
 	}
 	return options, secrets, nil
+}
+
+func normalizeModuleSettingsKey(raw, field string) (string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", fmt.Errorf("%s is required", field)
+	}
+	if len(value) > maxModuleSettingsKeyLen {
+		return "", fmt.Errorf("%s is too long", field)
+	}
+	return value, nil
 }
 
 func moduleSettingsSchemaByID(moduleID string) (modules.ModuleSettingsSchema, bool) {
@@ -1276,11 +1914,17 @@ func normalizeModuleOption(spec modules.ModuleOptionSchema, value any) (any, boo
 		if !ok {
 			return nil, false, fmt.Errorf("%s must be string", spec.Key)
 		}
+		if len(v) > maxModuleSettingsStringValueLen {
+			return nil, false, fmt.Errorf("%s is too long", spec.Key)
+		}
 		return strings.TrimSpace(v), strings.TrimSpace(v) != "", nil
 	case "choice":
 		v, ok := value.(string)
 		if !ok {
 			return nil, false, fmt.Errorf("%s must be string", spec.Key)
+		}
+		if len(v) > maxModuleSettingsStringValueLen {
+			return nil, false, fmt.Errorf("%s is too long", spec.Key)
 		}
 		v = strings.TrimSpace(v)
 		for _, choice := range spec.Choices {
@@ -1297,6 +1941,9 @@ func normalizeModuleOption(spec modules.ModuleOptionSchema, value any) (any, boo
 func numericInt(value any) (int, bool) {
 	switch v := value.(type) {
 	case float64:
+		if math.Trunc(v) != v {
+			return 0, false
+		}
 		return int(v), true
 	case int:
 		return v, true
@@ -1317,11 +1964,12 @@ func (s *Server) handleSetModuleTimeout(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if body.ModuleID == "" {
-		writeError(w, http.StatusBadRequest, "module_id is required")
+	moduleID, timeoutSec, err := s.normalizeModuleTimeout(body.ModuleID, body.TimeoutSec)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.cfg.DB.SetModuleTimeout(r.Context(), body.ModuleID, body.TimeoutSec); err != nil {
+	if err := s.cfg.DB.SetModuleTimeout(r.Context(), moduleID, timeoutSec); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -1339,13 +1987,9 @@ func (s *Server) handleReplaceModuleTimeouts(w http.ResponseWriter, r *http.Requ
 
 	cleaned := make(map[string]int, len(body.Timeouts))
 	for moduleID, timeoutSec := range body.Timeouts {
-		moduleID = strings.TrimSpace(moduleID)
-		if moduleID == "" {
-			writeError(w, http.StatusBadRequest, "module_id is required")
-			return
-		}
-		if timeoutSec < 0 || timeoutSec > 7200 {
-			writeError(w, http.StatusBadRequest, "timeout_sec must be between 0 and 7200")
+		moduleID, timeoutSec, err := s.normalizeModuleTimeout(moduleID, timeoutSec)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		if timeoutSec > 0 {
@@ -1358,4 +2002,18 @@ func (s *Server) handleReplaceModuleTimeouts(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) normalizeModuleTimeout(moduleID string, timeoutSec int) (string, int, error) {
+	moduleID = strings.TrimSpace(moduleID)
+	if moduleID == "" {
+		return "", 0, fmt.Errorf("module_id is required")
+	}
+	if _, ok := s.reg.Get(moduleID); !ok {
+		return "", 0, fmt.Errorf("module_id is not registered")
+	}
+	if timeoutSec < 0 || timeoutSec > 7200 {
+		return "", 0, fmt.Errorf("timeout_sec must be between 0 and 7200")
+	}
+	return moduleID, timeoutSec, nil
 }

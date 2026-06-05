@@ -1,8 +1,8 @@
 package modules
 
 import (
+	"context"
 	"encoding/json"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -134,19 +134,14 @@ func (m *KatanaModule) ParseLine(line string) (*Output, error) {
 	}, nil
 }
 
-func (m *KatanaModule) OnComplete(_ *ScanContext, outputs []Output) []Output {
-	return detectSourcemaps(outputs)
+func (m *KatanaModule) OnComplete(ctx *ScanContext, outputs []Output) []Output {
+	return detectSourcemaps(scanContext(ctx), outputs)
 }
 
 // detectSourcemaps verifica se arquivos .js descobertos têm sourcemaps expostos.
 // Para cada URL .js, testa <url>.map — se retorna 200, emite finding.
-func detectSourcemaps(outputs []Output) []Output {
-	client := &http.Client{
-		Timeout: 6 * time.Second,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+func detectSourcemaps(ctx context.Context, outputs []Output) []Output {
+	client := newModuleNoRedirectHTTPClient(6 * time.Second)
 
 	var findings []Output
 	seen := make(map[string]struct{})
@@ -175,7 +170,7 @@ func detectSourcemaps(outputs []Output) []Output {
 		seen[mapURL] = struct{}{}
 		checked++
 
-		if httpStatusCode(client, mapURL) == 200 {
+		if httpStatusCode(ctx, client, mapURL) == 200 {
 			host := hostOf(mapURL)
 			findings = append(findings, Output{
 				Type: OutputFinding,

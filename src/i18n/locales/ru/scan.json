@@ -80,6 +80,10 @@
       "observability": "Наблюдаемость",
       "timeline": "Хронология"
     },
+    "timeline": {
+      "loading": "ЗАГРУЗКА ХРОНОЛОГИИ...",
+      "empty": "Событий аудита пока нет."
+    },
     "stageNumber": "Этап {{stage}}",
     "awaitingPlan": "Ожидание плана выполнения",
     "completeCount": "{{completed}}/{{total}} завершено",

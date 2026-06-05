@@ -171,6 +171,21 @@
     "writable": "GRAVÁVEL",
     "check": "VERIFICAR",
     "coreHealthUnavailable": "SAÚDE DO CORE INDISPONÍVEL",
+    "coreRows": {
+      "core": "CORE",
+      "schema": "SCHEMA",
+      "db": "DB",
+      "modules": "MÓDULOS",
+      "platform": "PLATAFORMA",
+      "memory": "MEMÓRIA",
+      "gc": "GC",
+      "planCache": "CACHE DO PLANO",
+      "cacheOps": "OPS DE CACHE",
+      "toolsDir": "DIR. FERRAMENTAS"
+    },
+    "memoryUsage": "{{heap}} heap / {{sys}} sys",
+    "planCacheStats": "{{entries}}/{{maxEntries}} · {{hitRate}}% acerto",
+    "cacheOpsStats": "{{hits}} acerto / {{misses}} falha",
     "changelogItems": {
       "20260601": "Telemetria real de scan, relatórios Markdown, diagnósticos de stdout/comando/PID por módulo, modo foco e sincronização de rate-limit por perfil.",
       "20260531": "Hub de configurações, presets premium de tema, identidade de relatório e diagnósticos de ferramentas mais ricos.",

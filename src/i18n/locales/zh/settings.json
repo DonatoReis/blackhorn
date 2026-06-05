@@ -171,6 +171,21 @@
     "writable": "可写",
     "check": "检查",
     "coreHealthUnavailable": "核心健康不可用",
+    "coreRows": {
+      "core": "CORE",
+      "schema": "SCHEMA",
+      "db": "DB",
+      "modules": "模块",
+      "platform": "平台",
+      "memory": "内存",
+      "gc": "GC",
+      "planCache": "计划缓存",
+      "cacheOps": "缓存操作",
+      "toolsDir": "工具目录"
+    },
+    "memoryUsage": "{{heap}} heap / {{sys}} sys",
+    "planCacheStats": "{{entries}}/{{maxEntries}} · {{hitRate}}% 命中",
+    "cacheOpsStats": "{{hits}} 命中 / {{misses}} 未命中",
     "changelogItems": {
       "20260601": "真实扫描遥测、Markdown 报告、模块 stdout/command/PID 诊断、专注模式和 profile rate-limit 同步。",
       "20260531": "设置中心、高级主题预设、报告品牌标识和更丰富的工具诊断。",

@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"context"
 	"strconv"
 	"time"
 )
@@ -86,6 +87,7 @@ const StdinFilePlaceholder = "{{ORBIT_STDIN_FILE}}"
 
 // ScanContext contém o estado acumulado do scan.
 type ScanContext struct {
+	Context         context.Context
 	ScanID          string
 	TargetType      string
 	TargetValue     string
@@ -111,6 +113,13 @@ type ScanContext struct {
 	SeenSubdomains map[string]struct{}
 	SeenIPs        map[string]struct{}
 	SeenEndpoints  map[string]struct{}
+}
+
+func scanContext(ctx *ScanContext) context.Context {
+	if ctx != nil && ctx.Context != nil {
+		return ctx.Context
+	}
+	return context.Background()
 }
 
 func rateLimitArg(ctx *ScanContext, fallback int) string {
@@ -177,6 +186,13 @@ func NewRegistry() *Registry {
 func (r *Registry) Get(id string) (Module, bool) {
 	m, ok := r.modules[id]
 	return m, ok
+}
+
+func (r *Registry) Register(m Module) {
+	if r.modules == nil {
+		r.modules = make(map[string]Module)
+	}
+	r.modules[m.ID()] = m
 }
 
 func (r *Registry) All() []Module {

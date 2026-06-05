@@ -180,8 +180,8 @@ BLACKHORN включает трёхуровневую систему сниже�
 | Платформа | Файл |
 |-----------|------|
 | macOS (Apple Silicon) | `BLACKHORN_0.x.x_aarch64.dmg` |
-| macOS (Intel) | `BLACKHORN_0.x.x_x64.dmg` |
-| Linux (x86_64) | `blackhorn_0.x.x_amd64.AppImage` |
+
+Текущие публичные releases публикуют только артефакты macOS Apple Silicon (`darwin-aarch64`): DMG installer, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, `latest.json` и `sha256.txt`. Пакеты macOS Intel и Linux пока не публикуются release workflow; соберите их из исходного кода, если нужны эти targets.
 
 ### Сборка из Исходного Кода
 
@@ -218,7 +218,7 @@ npm run tauri dev     # запустить сервер разработки Tau
 
 ## Обновления
 
-BLACKHORN включает подписанный автообновитель. Версия `v0.1.4` публикует `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG и `sha256.txt` через GitHub Releases и зеркалирует канал updater в публичный Cloudflare R2.
+BLACKHORN включает подписанный автообновитель. Версия `v0.1.4` публикует `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG Apple Silicon и `sha256.txt` через GitHub Releases и зеркалирует канал updater в публичный Cloudflare R2.
 
 Старые сборки, подписанные другим публичным ключом, должны один раз установить DMG `v0.1.4`, чтобы начать цепочку подписанных обновлений.
 

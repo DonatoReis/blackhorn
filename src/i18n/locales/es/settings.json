@@ -171,6 +171,21 @@
     "writable": "ESCRIBIBLE",
     "check": "VERIFICAR",
     "coreHealthUnavailable": "SALUD DEL CORE NO DISPONIBLE",
+    "coreRows": {
+      "core": "CORE",
+      "schema": "SCHEMA",
+      "db": "DB",
+      "modules": "MÓDULOS",
+      "platform": "PLATAFORMA",
+      "memory": "MEMORIA",
+      "gc": "GC",
+      "planCache": "CACHE DEL PLAN",
+      "cacheOps": "OPS DE CACHE",
+      "toolsDir": "DIR. HERRAMIENTAS"
+    },
+    "memoryUsage": "{{heap}} heap / {{sys}} sys",
+    "planCacheStats": "{{entries}}/{{maxEntries}} · {{hitRate}}% acierto",
+    "cacheOpsStats": "{{hits}} acierto / {{misses}} fallo",
     "changelogItems": {
       "20260601": "Telemetría real de scan, informes Markdown, diagnósticos de stdout/comando/PID por módulo, modo foco y sincronización de rate-limit por perfil.",
       "20260531": "Hub de configuración, presets premium de tema, identidad de informe y diagnósticos de herramientas más ricos.",

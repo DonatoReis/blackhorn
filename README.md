@@ -222,8 +222,8 @@ Pre-built installers are available on the [Releases](https://github.com/DonatoRe
 | Platform | File |
 |----------|------|
 | macOS (Apple Silicon) | `BLACKHORN_0.x.x_aarch64.dmg` |
-| macOS (Intel) | `BLACKHORN_0.x.x_x64.dmg` |
-| Linux (x86_64) | `blackhorn_0.x.x_amd64.AppImage` |
+
+Current public releases publish Apple Silicon macOS artifacts only (`darwin-aarch64`): the DMG installer, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, `latest.json` and `sha256.txt`. Intel macOS and Linux packages are not published by the release workflow yet; build them from source if you need those targets.
 
 ### Build from Source
 
@@ -334,7 +334,7 @@ For local upgrade tests only, set `BLACKHORN_ALLOW_INSECURE_UPDATE=1` and point 
 
 Run `npm run release:updater-check` in development to validate the static updater configuration, capabilities and manifest example without requiring private signing material. The strict check is the release gate: it requires the signing key, signed `.app.tar.gz` artifacts, HTTPS release URLs and a reachable HTTPS manifest that matches the generated `release-notes/latest.json`.
 
-Publish installable builds through GitHub Releases and mirror the updater channel to Cloudflare R2, not through the source tree. Each release should attach the macOS DMG, the updater `.app.tar.gz` plus `.sig` when updater signing is available, and a `sha256.txt` checksum manifest. GitHub automatically provides source archives for developers.
+Publish installable builds through GitHub Releases and mirror the updater channel to Cloudflare R2, not through the source tree. The current release workflow attaches the Apple Silicon macOS DMG, the updater `.app.tar.gz`, its `.sig`, `latest.json` and a `sha256.txt` checksum manifest. GitHub automatically provides source archives for developers.
 
 Builds signed with an older updater public key cannot automatically install `v0.1.4`; install the `v0.1.4` DMG once to bootstrap future signed updates.
 

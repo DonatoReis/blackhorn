@@ -25,7 +25,16 @@
   },
   "core": {
     "online": "核心在线",
-    "offline": "核心离线"
+    "offline": "核心离线",
+    "onlineShort": "核心",
+    "offlineShort": "离线",
+    "securityOrchestrator": "安全编排器",
+    "boot": {
+      "syncingCore": "正在同步 ORBIT CORE",
+      "loadingToolRegistry": "正在加载工具注册表",
+      "verifyingAuthorization": "正在验证授权",
+      "secureChannelReady": "安全通道已就绪"
+    }
   },
   "actions": {
     "start": "开始扫描",
@@ -139,6 +148,42 @@
       "copyFailed": "复制失败: {{error}}",
       "registryUnavailable": "工具注册表不可用",
       "registryUnavailableWithError": "工具注册表不可用: {{error}}"
+    }
+  },
+  "recon": {
+    "title": "侦察输出",
+    "description": "为分诊和报告保留的统一侦察资产清单。",
+    "targetFallback": "目标",
+    "empty": "尚无已规范化的侦察资产。",
+    "additional": "+{{count}} 个更多",
+    "showing": "已渲染 {{visible}}/{{total}} 个资产",
+    "showMore": "显示 +{{count}}",
+    "stats": {
+      "assets": "资产",
+      "inScope": "范围内",
+      "types": "类型",
+      "highSignal": "高信号"
+    },
+    "columns": {
+      "type": "类型",
+      "value": "值",
+      "scope": "范围",
+      "seen": "发现时间"
+    },
+    "scope": {
+      "yes": "是",
+      "no": "否"
+    },
+    "types": {
+      "subdomain": "子域",
+      "url": "URL",
+      "ip": "IP",
+      "port": "端口",
+      "dns_record": "DNS",
+      "certificate": "证书",
+      "tech": "技术",
+      "bucket": "存储桶",
+      "repository": "仓库"
     }
   },
   "errors": {

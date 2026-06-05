@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useDocumentVisible } from '../../hooks/useDocumentVisible'
 import { useVisualEffectsEnabled } from '../../hooks/useVisualEffectsEnabled'
 import blackhornLogo from '../../assets/brand/deadbolt_white_ui.png'
@@ -7,14 +8,15 @@ interface BootingProps {
   visible: boolean
 }
 
-const BOOT_LINES = [
-  'SYNCING ORBIT CORE',
-  'LOADING TOOL REGISTRY',
-  'VERIFYING AUTHORIZATION',
-  'SECURE CHANNEL READY',
-]
+const BOOT_LINE_KEYS = [
+  'core.boot.syncingCore',
+  'core.boot.loadingToolRegistry',
+  'core.boot.verifyingAuthorization',
+  'core.boot.secureChannelReady',
+] as const
 
 export function CoreBooting({ visible }: BootingProps) {
+  const { t } = useTranslation('common')
   const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const [bootLine, setBootLine] = useState(0)
@@ -23,13 +25,13 @@ export function CoreBooting({ visible }: BootingProps) {
     if (!visible) return
     if (!documentVisible) return
     if (!visualEffectsEnabled) {
-      setBootLine(BOOT_LINES.length - 1)
+      setBootLine(BOOT_LINE_KEYS.length - 1)
       return
     }
 
     setBootLine(0)
     const interval = setInterval(() => {
-      setBootLine(current => Math.min(current + 1, BOOT_LINES.length - 1))
+      setBootLine(current => Math.min(current + 1, BOOT_LINE_KEYS.length - 1))
     }, 620)
 
     return () => clearInterval(interval)
@@ -38,7 +40,8 @@ export function CoreBooting({ visible }: BootingProps) {
   if (!visible) return null
 
   const shouldAnimate = visualEffectsEnabled && documentVisible
-  const status = BOOT_LINES[bootLine] ?? BOOT_LINES[BOOT_LINES.length - 1]
+  const statusKey = BOOT_LINE_KEYS[bootLine] ?? 'core.boot.secureChannelReady'
+  const progressValue = Math.round(((bootLine + 1) / BOOT_LINE_KEYS.length) * 100)
 
   return (
     <div style={{
@@ -116,7 +119,7 @@ export function CoreBooting({ visible }: BootingProps) {
           textTransform: 'uppercase',
           paddingLeft: '0.34em',
         }}>
-          Security Orchestrator
+          {t('core.securityOrchestrator')}
         </div>
       </div>
 
@@ -138,9 +141,9 @@ export function CoreBooting({ visible }: BootingProps) {
           letterSpacing: '0.18em',
           textTransform: 'uppercase',
         }}>
-          <span>{status}</span>
+          <span>{t(statusKey)}</span>
           <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
-            {Math.round(((bootLine + 1) / BOOT_LINES.length) * 100)}%
+            {progressValue}%
           </span>
         </div>
         <div style={{
@@ -150,7 +153,7 @@ export function CoreBooting({ visible }: BootingProps) {
         }}>
           <div style={{
             height: '100%',
-            width: shouldAnimate ? '100%' : `${Math.round(((bootLine + 1) / BOOT_LINES.length) * 100)}%`,
+            width: shouldAnimate ? '100%' : `${progressValue}%`,
             background: 'linear-gradient(90deg, var(--accent-orange), var(--accent-teal))',
             boxShadow: '0 0 14px rgba(0,200,204,0.34)',
             transformOrigin: 'left center',

@@ -4,7 +4,6 @@ import { orbit, onScanEvent } from '../lib/tauri'
 const CORE_HEALTH_ONLINE_MS = 30_000
 const CORE_HEALTH_OFFLINE_INITIAL_MS = 5_000
 const CORE_HEALTH_OFFLINE_MAX_MS = 30_000
-const CORE_HEALTH_HIDDEN_MS = 60_000
 
 export function useCoreHealth() {
   const [coreOnline, setCoreOnline] = useState(false)
@@ -37,7 +36,6 @@ export function useCoreHealth() {
     }
 
     function nextHealthDelay() {
-      if (document.hidden) return CORE_HEALTH_HIDDEN_MS
       if (lastOnline) return CORE_HEALTH_ONLINE_MS
       const backoff = CORE_HEALTH_OFFLINE_INITIAL_MS * 2 ** Math.min(offlineFailures, 3)
       return Math.min(backoff, CORE_HEALTH_OFFLINE_MAX_MS)
@@ -46,6 +44,7 @@ export function useCoreHealth() {
     function scheduleCoreHealth(delayMs: number) {
       if (!mounted) return
       clearHealthTimer()
+      if (document.hidden) return
       healthTimer = setTimeout(() => { void checkCoreHealth() }, delayMs)
     }
 
@@ -73,8 +72,8 @@ export function useCoreHealth() {
     }
 
     function handleVisibilityChange() {
+      clearHealthTimer()
       if (!document.hidden) {
-        clearHealthTimer()
         void checkCoreHealth()
       }
     }

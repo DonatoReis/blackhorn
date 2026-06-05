@@ -80,6 +80,10 @@
       "observability": "Observabilidade",
       "timeline": "Timeline"
     },
+    "timeline": {
+      "loading": "CARREGANDO TIMELINE...",
+      "empty": "Nenhum evento de auditoria ainda."
+    },
     "stageNumber": "Estágio {{stage}}",
     "awaitingPlan": "Aguardando plano de execução",
     "completeCount": "{{completed}}/{{total}} concluídos",

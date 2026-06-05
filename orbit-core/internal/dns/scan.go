@@ -18,23 +18,14 @@ func ScanUDP(ctx context.Context, req Request) (ScanResponse, error) {
 	recordType := normalizeRecordType(req.RecordType)
 	timeout := time.Duration(normalizeTimeoutMs(req.TimeoutMs)) * time.Millisecond
 	resolvers := PublicResolvers()
-	results := make([]QueryResult, len(resolvers))
-
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, maxConcurrentResolverQueries)
-	for idx, resolver := range resolvers {
-		if !acquireResolverSlot(ctx, slots) {
-			results[idx] = canceledQueryResult(resolver, ProtocolUDP, domain)
-			continue
-		}
-		wg.Add(1)
-		go func(idx int, resolver Resolver) {
-			defer wg.Done()
-			defer releaseResolverSlot(slots)
-			results[idx] = queryOnce(ctx, resolver, ProtocolUDP, domain, recordType, timeout)
-		}(idx, resolver)
-	}
-	wg.Wait()
+	results := runResolverFanout(ctx, resolvers,
+		func(resolver Resolver) QueryResult {
+			return canceledQueryResult(resolver, ProtocolUDP, domain)
+		},
+		func(ctx context.Context, resolver Resolver) QueryResult {
+			return queryOnce(ctx, resolver, ProtocolUDP, domain, recordType, timeout)
+		},
+	)
 	annotateDivergence(results, recordType)
 
 	return ScanResponse{
@@ -57,23 +48,14 @@ func BenchmarkResolvers(ctx context.Context, req Request) (BenchmarkResponse, er
 	queries := normalizeQueries(req.Queries)
 	timeout := time.Duration(normalizeTimeoutMs(req.TimeoutMs)) * time.Millisecond
 	resolvers := PublicResolvers()
-	results := make([]BenchmarkResult, len(resolvers))
-
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, maxConcurrentResolverQueries)
-	for idx, resolver := range resolvers {
-		if !acquireResolverSlot(ctx, slots) {
-			results[idx] = canceledBenchmarkResult(resolver, domain, queries)
-			continue
-		}
-		wg.Add(1)
-		go func(idx int, resolver Resolver) {
-			defer wg.Done()
-			defer releaseResolverSlot(slots)
-			results[idx] = benchmarkResolver(ctx, resolver, domain, recordType, queries, timeout)
-		}(idx, resolver)
-	}
-	wg.Wait()
+	results := runResolverFanout(ctx, resolvers,
+		func(resolver Resolver) BenchmarkResult {
+			return canceledBenchmarkResult(resolver, domain, queries)
+		},
+		func(ctx context.Context, resolver Resolver) BenchmarkResult {
+			return benchmarkResolver(ctx, resolver, domain, recordType, queries, timeout)
+		},
+	)
 	sort.SliceStable(results, func(i, j int) bool {
 		left := results[i]
 		right := results[j]
@@ -107,23 +89,14 @@ func CompareUDPDoT(ctx context.Context, req Request) (CompareResponse, error) {
 	queries := normalizeQueries(req.Queries)
 	timeout := time.Duration(normalizeTimeoutMs(req.TimeoutMs)) * time.Millisecond
 	resolvers := PublicResolvers()
-	results := make([]ProtocolComparison, len(resolvers))
-
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, maxConcurrentResolverQueries)
-	for idx, resolver := range resolvers {
-		if !acquireResolverSlot(ctx, slots) {
-			results[idx] = canceledProtocolComparison(resolver, domain)
-			continue
-		}
-		wg.Add(1)
-		go func(idx int, resolver Resolver) {
-			defer wg.Done()
-			defer releaseResolverSlot(slots)
-			results[idx] = compareResolver(ctx, resolver, domain, recordType, queries, timeout)
-		}(idx, resolver)
-	}
-	wg.Wait()
+	results := runResolverFanout(ctx, resolvers,
+		func(resolver Resolver) ProtocolComparison {
+			return canceledProtocolComparison(resolver, domain)
+		},
+		func(ctx context.Context, resolver Resolver) ProtocolComparison {
+			return compareResolver(ctx, resolver, domain, recordType, queries, timeout)
+		},
+	)
 	sort.SliceStable(results, func(i, j int) bool {
 		if results[i].DOTLatencyMs == nil {
 			return false
@@ -148,9 +121,41 @@ func CompareUDPDoT(ctx context.Context, req Request) (CompareResponse, error) {
 	}, nil
 }
 
+func runResolverFanout[T any](
+	ctx context.Context,
+	resolvers []Resolver,
+	canceled func(Resolver) T,
+	query func(context.Context, Resolver) T,
+) []T {
+	results := make([]T, len(resolvers))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, maxConcurrentResolverQueries)
+	for idx, resolver := range resolvers {
+		if !acquireResolverSlot(ctx, slots) {
+			results[idx] = canceled(resolver)
+			continue
+		}
+		wg.Add(1)
+		go func(idx int, resolver Resolver) {
+			defer wg.Done()
+			defer releaseResolverSlot(slots)
+			results[idx] = query(ctx, resolver)
+		}(idx, resolver)
+	}
+	wg.Wait()
+	return results
+}
+
 func acquireResolverSlot(ctx context.Context, slots chan struct{}) bool {
+	if ctx.Err() != nil {
+		return false
+	}
 	select {
 	case slots <- struct{}{}:
+		if ctx.Err() != nil {
+			releaseResolverSlot(slots)
+			return false
+		}
 		return true
 	case <-ctx.Done():
 		return false

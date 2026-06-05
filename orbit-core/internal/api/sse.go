@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+
+	"github.com/orbit-security/orbit-core/internal/privacy"
 )
 
 // SSEEmitter gerencia conexões SSE e publica eventos.
@@ -29,7 +31,7 @@ func NewSSEEmitter() *SSEEmitter {
 // O lock é mantido apenas para copiar os channels — a entrega ocorre sem lock,
 // eliminando contention quando há múltiplos clientes ou eventos de alta frequência.
 func (e *SSEEmitter) Emit(event string, payload any) {
-	b, err := json.Marshal(payload)
+	b, err := json.Marshal(privacy.SanitizeEventValue(payload))
 	if err != nil {
 		slog.Error("emit marshal", "error", err)
 		return

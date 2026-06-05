@@ -31,6 +31,7 @@ type EventEmitter interface {
 
 const minOutputPreviewEventInterval = 150 * time.Millisecond
 const maxSuppressedOutputPreviewEvents = 25
+const retryAuditTimeout = 2 * time.Second
 
 // Executor orquestra a execução de um scan completo.
 type Executor struct {
@@ -118,6 +119,7 @@ func (e *Executor) RetryModule(ctx context.Context, scan *db.Scan, moduleID stri
 	}
 
 	scanCtx := buildScanContext(scan, target, e.DataDir)
+	scanCtx.Context = ctx
 	scanCtx.GlobalRateLimit = e.DB.GetScanRateLimit(ctx, scan.ID)
 	e.attachModuleSettings(ctx, scanCtx)
 	e.refreshContext(ctx, scan.ID, scanCtx)
@@ -141,15 +143,34 @@ func (e *Executor) RetryModule(ctx context.Context, scan *db.Scan, moduleID stri
 		"module_id":   moduleID,
 		"module_name": mod.Name(),
 	})
+	e.auditModuleRetry(ctx, "scan.module_retry_started", scan.ID, moduleID, mod.Name(), nil)
 
 	err = e.runModule(ctx, scan.ID, -1, mod, scanCtx, m)
 	e.DB.UpdateScanCounts(ctx, scan.ID)
+	if err != nil {
+		e.auditModuleRetry(ctx, "scan.module_retry_failed", scan.ID, moduleID, mod.Name(), err)
+	} else {
+		e.auditModuleRetry(ctx, "scan.module_retry_completed", scan.ID, moduleID, mod.Name(), nil)
+	}
 	e.Emitter.Emit("scan:module_retry_completed", map[string]any{
 		"scan_id":   scan.ID,
 		"module_id": moduleID,
 		"error":     errStr(err),
 	})
 	return err
+}
+
+func (e *Executor) auditModuleRetry(parent context.Context, action, scanID, moduleID, moduleName string, err error) {
+	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(parent), retryAuditTimeout)
+	defer cancel()
+	details := map[string]any{
+		"module_id":   moduleID,
+		"module_name": moduleName,
+	}
+	if err != nil {
+		details["error"] = process.SanitizePreview(err.Error())
+	}
+	_ = e.DB.AuditLog(auditCtx, action, "scan", scanID, details)
 }
 
 func errStr(err error) string {
@@ -177,6 +198,7 @@ func (e *Executor) Run(ctx context.Context, scanID string) error {
 	}
 
 	scanCtx := buildScanContext(scan, target, e.DataDir)
+	scanCtx.Context = ctx
 	scanCtx.GlobalRateLimit = e.DB.GetScanRateLimit(ctx, scan.ID)
 	e.attachModuleSettings(ctx, scanCtx)
 

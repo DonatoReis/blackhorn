@@ -180,8 +180,8 @@ BLACKHORN 的**工具**界面显示已安装的工具，并允许一键安装缺
 | 平台 | 文件 |
 |------|------|
 | macOS (Apple Silicon) | `BLACKHORN_0.x.x_aarch64.dmg` |
-| macOS (Intel) | `BLACKHORN_0.x.x_x64.dmg` |
-| Linux (x86_64) | `blackhorn_0.x.x_amd64.AppImage` |
+
+当前公开 release 只发布 macOS Apple Silicon (`darwin-aarch64`) 工件：DMG 安装器、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、`latest.json` 和 `sha256.txt`。macOS Intel 和 Linux 包尚未由 release workflow 发布；如需这些目标，请从源代码构建。
 
 ### 从源代码构建
 
@@ -218,7 +218,7 @@ npm run tauri dev     # 启动 Tauri 开发服务器
 
 ## 更新
 
-BLACKHORN 包含已签名的自动更新器。`v0.1.4` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、DMG 和 `sha256.txt`，并将 updater 通道镜像到公开的 Cloudflare R2。
+BLACKHORN 包含已签名的自动更新器。`v0.1.4` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、Apple Silicon DMG 和 `sha256.txt`，并将 updater 通道镜像到公开的 Cloudflare R2。
 
 如果旧版本使用了不同的更新公钥签名，需要先手动安装一次 `v0.1.4` DMG，之后才能进入新的签名更新链。
 

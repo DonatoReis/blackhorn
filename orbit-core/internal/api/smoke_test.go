@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/orbit-security/orbit-core/internal/db"
@@ -96,6 +97,70 @@ func TestHealthIncludesMemoryStats(t *testing.T) {
 	}
 	if got.Memory["sys_bytes"] == 0 || got.Memory["heap_alloc_bytes"] == 0 {
 		t.Fatalf("health memory stats missing core counters: %+v", got.Memory)
+	}
+}
+
+func TestHealthDoesNotExposeLocalDataDir(t *testing.T) {
+	database, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer database.Close()
+
+	dataDir := t.TempDir()
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	rec := httptest.NewRecorder()
+	NewServer(Config{Version: "smoke", DB: database, DataDir: dataDir}).Router().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("health returned %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var got map[string]any
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode health: %v", err)
+	}
+	if _, ok := got["data_dir"]; ok {
+		t.Fatalf("health exposed data_dir: %+v", got["data_dir"])
+	}
+	if strings.Contains(rec.Body.String(), dataDir) {
+		t.Fatalf("health body leaked local data dir %q", dataDir)
+	}
+}
+
+func TestWriteErrorRedactsInternalServerErrorDetails(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeError(rec, http.StatusInternalServerError, "open /Users/example/.blackhorn/token.txt: token=secret-value")
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	var got map[string]string
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode error: %v", err)
+	}
+	if got["error"] != "internal server error" {
+		t.Fatalf("error = %q, want generic internal error", got["error"])
+	}
+	for _, leaked := range []string{"/Users/example", "secret-value"} {
+		if strings.Contains(rec.Body.String(), leaked) {
+			t.Fatalf("internal error response leaked %q in %s", leaked, rec.Body.String())
+		}
+	}
+}
+
+func TestWriteErrorKeepsClientErrorMessage(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeError(rec, http.StatusBadRequest, "domain is required")
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	var got map[string]string
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode error: %v", err)
+	}
+	if got["error"] != "domain is required" {
+		t.Fatalf("error = %q, want client validation message", got["error"])
 	}
 }
 

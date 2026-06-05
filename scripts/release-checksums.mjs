@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { assertAllowedReleaseArtifactName } from "./release-artifact-policy.mjs";
 
 const outputName = "sha256.txt";
 const inputDir = resolve(process.argv[2] || "release-artifacts");
@@ -12,7 +13,10 @@ async function fileEntries(dir) {
     if (entry === outputName || entry.startsWith(".")) continue;
     const path = join(dir, entry);
     const info = await stat(path);
-    if (info.isFile()) files.push({ name: entry, path });
+    if (info.isFile()) {
+      assertAllowedReleaseArtifactName(entry, "checksum artifact");
+      files.push({ name: entry, path });
+    }
   }
   return files.sort((a, b) => a.name.localeCompare(b.name));
 }

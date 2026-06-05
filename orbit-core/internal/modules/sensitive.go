@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -111,13 +112,9 @@ func (m *SensitiveModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	timeout := optionInt(ctx, moduleID, "timeout", 8, 2, 60)
 	maxHosts := optionInt(ctx, moduleID, "max_hosts", 10, 1, 200)
 	includeLow := optionBool(ctx, moduleID, "include_low", true)
+	requestCtx := scanContext(ctx)
 
-	client := &http.Client{
-		Timeout: time.Duration(timeout) * time.Second,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	client := newModuleNoRedirectHTTPClient(time.Duration(timeout) * time.Second)
 
 	roots := hostRoots(ctx.WebEndpoints, maxHosts)
 	if len(roots) == 0 && ctx.RootDomain != "" {
@@ -129,7 +126,7 @@ func (m *SensitiveModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 
 	// prober: detecta hosts wildcard-200 antes de testar paths sensíveis.
 	// Reutiliza o mesmo prober para todos os paths de um dado host.
-	prober := NewSoft404Prober(time.Duration(timeout) * time.Second)
+	prober := NewSoft404Prober(requestCtx, time.Duration(timeout)*time.Second)
 
 	for _, base := range roots {
 		// Verifica se o host retorna 200 para qualquer path (wildcard).
@@ -148,7 +145,7 @@ func (m *SensitiveModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 			if _, dup := seen[key]; dup {
 				continue
 			}
-			body, headers, code := httpFetchBody(client, testURL)
+			body, headers, code := httpFetchBody(requestCtx, client, testURL)
 			if code != 200 {
 				continue
 			}
@@ -206,8 +203,8 @@ func (m *SensitiveModule) RetainOutputHistory() bool { return false }
 
 // httpFetchBody faz GET e retorna (body, headers, statusCode).
 // Usado pelos módulos que precisam validar o conteúdo, não só o status.
-func httpFetchBody(client *http.Client, rawURL string) (string, http.Header, int) {
-	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+func httpFetchBody(ctx context.Context, client *http.Client, rawURL string) (string, http.Header, int) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return "", nil, 0
 	}
@@ -223,9 +220,9 @@ func httpFetchBody(client *http.Client, rawURL string) (string, http.Header, int
 
 // httpStatusCode faz HEAD (fallback GET) e retorna o status code.
 // Para validação de existência quando o conteúdo não importa (ex: sourcemaps, probes simples).
-func httpStatusCode(client *http.Client, rawURL string) int {
+func httpStatusCode(ctx context.Context, client *http.Client, rawURL string) int {
 	for _, method := range []string{http.MethodHead, http.MethodGet} {
-		req, err := http.NewRequest(method, rawURL, nil)
+		req, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
 		if err != nil {
 			return 0
 		}

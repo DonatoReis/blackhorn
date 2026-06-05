@@ -48,6 +48,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run audit:repo
+      - run: npm run security:secrets
       - run: npm audit --omit=dev
       - run: npm run format:check
       - run: npm run lint
@@ -110,6 +111,7 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npm run audit:repo
+      - run: npm run security:secrets
       - run: npm run format:check
       - run: npm run test:ui
       - run: npm run ipc:bench

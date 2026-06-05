@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { formatTauriError, orbit, type AuditEvent } from '../../lib/tauri'
 
 const ACTION_ICONS: Record<string, string> = {
@@ -57,6 +58,7 @@ interface Props {
 }
 
 export function ScanTimeline({ scanId }: Props) {
+  const { t } = useTranslation('scan')
   const [events, setEvents] = useState<AuditEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -84,6 +86,11 @@ export function ScanTimeline({ scanId }: Props) {
 
     function schedule(delayMs: number) {
       if (cancelled) return
+      if (document.hidden) {
+        if (timer) clearTimeout(timer)
+        timer = undefined
+        return
+      }
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => { void tick() }, delayMs)
     }
@@ -95,13 +102,16 @@ export function ScanTimeline({ scanId }: Props) {
       inFlight = false
       if (cancelled) return
       if (data?.some(ev => TERMINAL_SCAN_ACTIONS.has(ev.action))) return
-      schedule(document.hidden ? 60_000 : 12_000)
+      schedule(12_000)
     }
 
     function handleVisibilityChange() {
       if (!document.hidden) {
         if (timer) clearTimeout(timer)
         void tick()
+      } else if (timer) {
+        clearTimeout(timer)
+        timer = undefined
       }
     }
 
@@ -118,7 +128,7 @@ export function ScanTimeline({ scanId }: Props) {
   if (loading) {
     return (
       <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 10, letterSpacing: '0.1em' }}>
-        LOADING TIMELINE…
+        {t('progress.timeline.loading')}
       </div>
     )
   }
@@ -132,7 +142,7 @@ export function ScanTimeline({ scanId }: Props) {
   if (events.length === 0) {
     return (
       <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 9 }}>
-        No audit events yet.
+        {t('progress.timeline.empty')}
       </div>
     )
   }

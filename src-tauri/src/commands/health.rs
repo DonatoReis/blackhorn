@@ -40,7 +40,6 @@ pub struct CoreHealthDto {
     pub schema_version: Option<String>,
     pub db_ok: Option<bool>,
     pub modules: Option<u32>,
-    pub data_dir: Option<String>,
     pub tools_dir_ok: Option<bool>,
     pub platform: Option<PlatformDto>,
     pub memory: Option<CoreMemoryDto>,

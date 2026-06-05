@@ -7,6 +7,15 @@ import {
   normalizeScanSummary,
 } from "./tauri-normalizers";
 import { arrayFrom, boolOr, numberOr, optionalNumber, recordFrom } from "./tauri-normalizer-utils";
+import { sanitizeLogMessage } from "./logger";
+
+function sanitizeOperationalText(value: unknown, fallback = "") {
+  return sanitizeLogMessage(String(value ?? fallback));
+}
+
+function optionalOperationalText(value: unknown) {
+  return value == null ? undefined : sanitizeOperationalText(value);
+}
 
 export function normalizeEventPayload<K extends keyof ScanEvents>(
   event: K,
@@ -44,13 +53,13 @@ export function normalizeEventPayload<K extends keyof ScanEvents>(
         exit_code: numberOr(raw?.exit_code, 0),
         timed_out: boolOr(raw?.timed_out),
         skipped: boolOr(raw?.skipped),
-        skip_reason: raw?.skip_reason == null ? undefined : String(raw.skip_reason),
+        skip_reason: optionalOperationalText(raw?.skip_reason),
         duration_ms: optionalNumber(raw?.duration_ms),
         stage: optionalNumber(raw?.stage),
         resolved_binary: raw?.resolved_binary == null ? undefined : String(raw.resolved_binary),
-        stderr_preview: raw?.stderr_preview == null ? undefined : String(raw.stderr_preview),
-        stdout_preview: raw?.stdout_preview == null ? undefined : String(raw.stdout_preview),
-        command_preview: raw?.command_preview == null ? undefined : String(raw.command_preview),
+        stderr_preview: optionalOperationalText(raw?.stderr_preview),
+        stdout_preview: optionalOperationalText(raw?.stdout_preview),
+        command_preview: optionalOperationalText(raw?.command_preview),
         process_id: optionalNumber(raw?.process_id),
         stdin_count: optionalNumber(raw?.stdin_count),
       } as ScanEvents[K];
@@ -59,14 +68,14 @@ export function normalizeEventPayload<K extends keyof ScanEvents>(
         scan_id: String(raw?.scan_id ?? ""),
         module_id: String(raw?.module_id ?? ""),
         module_name: String(raw?.module_name ?? raw?.module_id ?? ""),
-        reason: String(raw?.reason ?? "skipped"),
+        reason: sanitizeOperationalText(raw?.reason, "skipped"),
         stage: numberOr(raw?.stage, 0),
       } as ScanEvents[K];
     case "scan:output":
       return {
         scan_id: String(raw?.scan_id ?? ""),
         module_id: String(raw?.module_id ?? ""),
-        preview: String(raw?.preview ?? ""),
+        preview: sanitizeOperationalText(raw?.preview),
       } as ScanEvents[K];
     case "scan:plan_updated":
       return {
@@ -83,23 +92,23 @@ export function normalizeEventPayload<K extends keyof ScanEvents>(
       return {
         scan_id: String(raw?.scan_id ?? ""),
         module_id: String(raw?.module_id ?? ""),
-        error: raw?.error == null ? undefined : String(raw.error),
+        error: optionalOperationalText(raw?.error),
       } as ScanEvents[K];
     case "scan:module_retry_failed":
       return {
         scan_id: String(raw?.scan_id ?? ""),
         module_id: String(raw?.module_id ?? ""),
-        error: String(raw?.error ?? "retry failed"),
+        error: sanitizeOperationalText(raw?.error, "retry failed"),
       } as ScanEvents[K];
     case "scan:failed":
       return {
         scan_id: String(raw?.scan_id ?? ""),
-        error: String(raw?.error ?? "scan failed"),
+        error: sanitizeOperationalText(raw?.error, "scan failed"),
       } as ScanEvents[K];
     case "scan:paused":
       return {
         scan_id: String(raw?.scan_id ?? ""),
-        reason: String(raw?.reason ?? ""),
+        reason: sanitizeOperationalText(raw?.reason),
       } as ScanEvents[K];
     case "scan:resumed":
       return {
@@ -114,7 +123,7 @@ function normalizeDecision(value: unknown): ScanEvents["scan:metrics"]["metrics"
   const raw = recordFrom(value);
   const action = raw.action === "skipped" || raw.action === "failed" ? raw.action : "executed";
   const outputs = numberOr(raw.outputs, 0);
-  const reason = String(raw.reason ?? "");
+  const reason = sanitizeOperationalText(raw.reason);
   return {
     timestamp: String(raw.timestamp ?? new Date(0).toISOString()),
     module_id: String(raw.module_id ?? ""),

@@ -2,6 +2,7 @@ package modules
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -52,13 +53,9 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	timeout := optionInt(ctx, moduleID, "timeout", 10, 2, 60)
 	maxHosts := optionInt(ctx, moduleID, "max_hosts", 10, 1, 200)
 	testCORS := optionBool(ctx, moduleID, "test_cors", true)
+	requestCtx := scanContext(ctx)
 
-	client := &http.Client{
-		Timeout: time.Duration(timeout) * time.Second,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	client := newModuleNoRedirectHTTPClient(time.Duration(timeout) * time.Second)
 
 	roots := hostRoots(ctx.WebEndpoints, maxHosts)
 	var findings []Output
@@ -71,7 +68,7 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				continue
 			}
 
-			code, typenameBody := gqlPost(client, endpoint, gqlTypenameQuery)
+			code, typenameBody := gqlPost(requestCtx, client, endpoint, gqlTypenameQuery)
 			if code != 200 {
 				continue
 			}
@@ -96,7 +93,7 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 			host := hostOf(endpoint)
 
 			// Testa introspection completa
-			_, introBody := gqlPost(client, endpoint, gqlIntrospectQuery)
+			_, introBody := gqlPost(requestCtx, client, endpoint, gqlIntrospectQuery)
 			if strings.Contains(introBody, `"__schema"`) {
 				typeCount := strings.Count(introBody, `"name"`)
 				findings = append(findings, Output{
@@ -118,7 +115,7 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				})
 			} else {
 				// Testa introspection parcial (bypass comum)
-				_, partBody := gqlPost(client, endpoint, gqlPartialQuery)
+				_, partBody := gqlPost(requestCtx, client, endpoint, gqlPartialQuery)
 				if strings.Contains(partBody, `"__schema"`) {
 					findings = append(findings, Output{
 						Type: OutputFinding,
@@ -136,7 +133,7 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 			}
 
 			if testCORS {
-				corsFindings := checkGraphQLCORS(client, endpoint, host)
+				corsFindings := checkGraphQLCORS(requestCtx, client, endpoint, host)
 				findings = append(findings, corsFindings...)
 			}
 		}
@@ -147,8 +144,8 @@ func (m *GraphQLModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 func (m *GraphQLModule) RetainOutputHistory() bool { return false }
 
 // gqlPost envia query GraphQL via POST JSON e retorna status + corpo.
-func gqlPost(client *http.Client, endpoint, query string) (int, string) {
-	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewBufferString(query))
+func gqlPost(ctx context.Context, client *http.Client, endpoint, query string) (int, string) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewBufferString(query))
 	if err != nil {
 		return 0, ""
 	}
@@ -164,8 +161,8 @@ func gqlPost(client *http.Client, endpoint, query string) (int, string) {
 }
 
 // checkGraphQLCORS verifica se o endpoint GraphQL aceita origem arbitrária com credentials.
-func checkGraphQLCORS(client *http.Client, endpoint, host string) []Output {
-	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+func checkGraphQLCORS(ctx context.Context, client *http.Client, endpoint, host string) []Output {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil
 	}

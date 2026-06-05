@@ -75,8 +75,21 @@ func (db *DB) GetScanJob(ctx context.Context, jobID string) (*ScanJob, error) {
 	return scanJobFromRow(row.Scan)
 }
 
-// GetScanJobs retorna todos os jobs de um scan.
+// GetScanJobs retorna os jobs de um scan com limite padrão.
 func (db *DB) GetScanJobs(ctx context.Context, scanID string) ([]ScanJob, error) {
+	return db.GetScanJobsPage(ctx, scanID, 0, 0)
+}
+
+func (db *DB) GetScanJobsPage(ctx context.Context, scanID string, limit, offset int) ([]ScanJob, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 1000 {
+		limit = 1000
+	}
+	if offset < 0 {
+		offset = 0
+	}
 	rows, err := db.QueryContext(ctx, `
 		SELECT id, scan_id, module_id, module_name, status,
 		       started_at, completed_at, duration_ms, outputs_count,
@@ -85,7 +98,8 @@ func (db *DB) GetScanJobs(ctx context.Context, scanID string) ([]ScanJob, error)
 		       COALESCE(stdout_preview,''), COALESCE(resolved_binary,''),
 		       COALESCE(stdin_lines_count,0), COALESCE(command_preview,''),
 		       COALESCE(process_id,0)
-		FROM scan_jobs WHERE scan_id = ? ORDER BY started_at ASC`, scanID)
+		FROM scan_jobs WHERE scan_id = ? ORDER BY started_at ASC LIMIT ? OFFSET ?`,
+		scanID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -573,15 +587,25 @@ func (db *DB) GetScanRateLimit(ctx context.Context, scanID string) int {
 	return limit
 }
 
-// GetAuditLog retorna os eventos de audit_log de um scan.
+// GetAuditLog retorna os eventos de audit_log de um scan com limite padrão.
 func (db *DB) GetAuditLog(ctx context.Context, entityID string, limit int) ([]map[string]any, error) {
+	return db.GetAuditLogPage(ctx, entityID, limit, 0)
+}
+
+func (db *DB) GetAuditLogPage(ctx context.Context, entityID string, limit, offset int) ([]map[string]any, error) {
 	if limit <= 0 {
 		limit = 100
 	}
+	if limit > 1000 {
+		limit = 1000
+	}
+	if offset < 0 {
+		offset = 0
+	}
 	rows, err := db.QueryContext(ctx,
 		`SELECT action, entity_type, entity_id, details, timestamp
-		 FROM audit_log WHERE entity_id = ? ORDER BY timestamp ASC LIMIT ?`,
-		entityID, limit)
+		 FROM audit_log WHERE entity_id = ? ORDER BY timestamp ASC LIMIT ? OFFSET ?`,
+		entityID, limit, offset)
 	if err != nil {
 		return nil, err
 	}

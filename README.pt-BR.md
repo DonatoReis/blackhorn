@@ -222,8 +222,8 @@ Instaladores pré-compilados estão disponíveis na página de [Releases](https:
 | Plataforma | Arquivo |
 |------------|---------|
 | macOS (Apple Silicon) | `BLACKHORN_0.x.x_aarch64.dmg` |
-| macOS (Intel) | `BLACKHORN_0.x.x_x64.dmg` |
-| Linux (x86_64) | `blackhorn_0.x.x_amd64.AppImage` |
+
+As releases públicas atuais publicam somente artefatos macOS Apple Silicon (`darwin-aarch64`): instalador DMG, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, `latest.json` e `sha256.txt`. Pacotes macOS Intel e Linux ainda não são publicados pelo workflow de release; compile a partir do código-fonte se precisar desses alvos.
 
 ### Compilar a Partir do Código-Fonte
 
@@ -264,7 +264,7 @@ O BLACKHORN inclui um atualizador automático assinado. Quando uma nova versão 
 
 As atualizações são assinadas com chaves **ed25519**. A chave pública está embutida no build; o binário recusa qualquer atualização que falhe na verificação de assinatura.
 
-A versão `v0.1.4` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG e `sha256.txt` via GitHub Releases e espelha o canal de updater no Cloudflare R2 público. Builds antigos assinados com outra chave pública precisam instalar o DMG `v0.1.4` uma vez para iniciar a cadeia de updates assinados.
+A versão `v0.1.4` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG Apple Silicon e `sha256.txt` via GitHub Releases e espelha o canal de updater no Cloudflare R2 público. Builds antigos assinados com outra chave pública precisam instalar o DMG `v0.1.4` uma vez para iniciar a cadeia de updates assinados.
 
 O repositório pode continuar privado porque o auto-update para usuários finais usa o manifest e o artefato públicos do R2 por HTTPS.
 

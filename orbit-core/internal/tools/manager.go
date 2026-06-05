@@ -101,6 +101,44 @@ var knownTools = []ToolInfo{
 	{ID: "gitleaks", Name: "gitleaks", Description: "Git secret scanner", RequiredFor: []string{"secret.gitleaks"}},
 }
 
+// NormalizeToolIDs trims, validates, deduplicates and bounds a tool batch before
+// any installer command is scheduled.
+func NormalizeToolIDs(toolIDs []string) ([]string, error) {
+	if len(toolIDs) == 0 {
+		return nil, fmt.Errorf("tool_ids must include at least one tool")
+	}
+	if len(toolIDs) > len(knownTools) {
+		return nil, fmt.Errorf("tool_ids contains too many items")
+	}
+
+	seen := make(map[string]struct{}, len(toolIDs))
+	normalized := make([]string, 0, len(toolIDs))
+	for _, raw := range toolIDs {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			return nil, fmt.Errorf("tool_id must not be empty")
+		}
+		if !IsKnownToolID(id) {
+			return nil, fmt.Errorf("unknown tool_id: %s", id)
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		normalized = append(normalized, id)
+	}
+	return normalized, nil
+}
+
+func IsKnownToolID(id string) bool {
+	for _, tool := range knownTools {
+		if tool.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // minVersions define a versão mínima aceitável por ferramenta (semver prefix check).
 var minVersions = map[string]string{
 	"python3":     "3.10",
@@ -328,6 +366,11 @@ func (m *Manager) RepairAll(checker BinaryChecker, emitter Emitter) {
 
 // DownloadTools instala ferramentas pelo ID.
 func (m *Manager) DownloadTools(toolIDs []string, emitter Emitter) {
+	toolIDs, err := NormalizeToolIDs(toolIDs)
+	if err != nil {
+		emitter.Emit("tool:download_error", map[string]any{"tool_id": "", "error": err.Error()})
+		return
+	}
 	for _, id := range toolIDs {
 		slog.Info("download tool requested", "tool", id)
 		emitter.Emit("tool:download_progress", map[string]any{

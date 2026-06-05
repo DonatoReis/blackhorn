@@ -47,7 +47,7 @@ const contracts = [
       "src/i18n/locales/pt-BR/dns.json",
       "src/app/AppSidebar.tsx",
       "src/app/AppRoutes.tsx",
-      "src/lib/tauri.ts",
+      "src/features/dns/dnsClient.ts",
       "src-tauri/src/lib.rs",
       "orbit-core/internal/api/server.go",
     ],
@@ -64,7 +64,10 @@ for (const contract of contracts) {
   }
 }
 
-const tauriApi = await readFile(new URL("../src/lib/tauri.ts", import.meta.url), "utf8");
+const invokeSourceFiles = ["src/lib/tauri.ts", "src/features/dns/dnsClient.ts"];
+const tauriApi = (
+  await Promise.all(invokeSourceFiles.map(file => readFile(new URL(`../${file}`, import.meta.url), "utf8")))
+).join("\n");
 const tauriLib = await readFile(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
 const frontendInvokes = [...tauriApi.matchAll(/invoke(?:<[^>]+>)?\("([^"]+)"/g)].map((match) => match[1]);
 const registeredCommands = new Set(

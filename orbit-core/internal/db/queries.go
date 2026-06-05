@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/orbit-security/orbit-core/internal/privacy"
 )
 
 // ─── Projects ────────────────────────────────────────────────────
@@ -520,7 +521,7 @@ func (db *DB) GetFindingEvidence(ctx context.Context, findingID string) ([]Evide
 // ─── Audit Log ───────────────────────────────────────────────────
 
 func (db *DB) AuditLog(ctx context.Context, action, entityType, entityID string, details any) error {
-	detailsJSON, _ := json.Marshal(details)
+	detailsJSON, _ := json.Marshal(privacy.SanitizeAuditValue(details))
 	_, err := db.ExecContext(ctx,
 		`INSERT INTO audit_log (id, action, entity_type, entity_id, details, timestamp)
 		 VALUES (?, ?, ?, ?, ?, ?)`,

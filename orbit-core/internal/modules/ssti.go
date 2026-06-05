@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -53,13 +54,9 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	timeout := optionInt(ctx, moduleID, "timeout", 10, 2, 60)
 	maxURLs := optionInt(ctx, moduleID, "max_urls", 40, 1, 500)
 	maxBodyKB := optionInt(ctx, moduleID, "max_body_kb", 4, 1, 128)
+	requestCtx := scanContext(ctx)
 
-	client := &http.Client{
-		Timeout: time.Duration(timeout) * time.Second,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	client := newModuleNoRedirectHTTPClient(time.Duration(timeout) * time.Second)
 
 	// Limita a 40 endpoints com parâmetros de query para não sobrecarregar.
 	targets := paramURLs(ctx.WebEndpoints, maxURLs)
@@ -86,7 +83,7 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				baseParams[k] = v
 			}
 			u.RawQuery = baseParams.Encode()
-			baseBody, baseCode := fetchBody(client, u.String(), maxBodyKB*1024)
+			baseBody, baseCode := fetchBody(requestCtx, client, u.String(), maxBodyKB*1024)
 			if baseCode <= 0 || containsEval(baseBody) {
 				// Resposta base já contém "49" ou endpoint não responde — skip.
 				continue
@@ -102,7 +99,7 @@ func (m *SSTIModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 				u.RawQuery = testParams.Encode()
 				testURL := u.String()
 
-				body, code := fetchBody(client, testURL, maxBodyKB*1024)
+				body, code := fetchBody(requestCtx, client, testURL, maxBodyKB*1024)
 				if code <= 0 {
 					continue
 				}
@@ -176,8 +173,8 @@ func containsEval(body string) bool {
 }
 
 // fetchBody faz GET e retorna até maxBytes do corpo + status code.
-func fetchBody(client *http.Client, rawURL string, maxBytes int) (string, int) {
-	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+func fetchBody(ctx context.Context, client *http.Client, rawURL string, maxBytes int) (string, int) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return "", 0
 	}

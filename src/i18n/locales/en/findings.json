@@ -71,14 +71,18 @@
     "selected": "SELECTED"
   },
   "detail": {
+    "asset": "ASSET",
     "module": "MODULE",
     "confidence": "CONFIDENCE",
     "riskScore": "RISK SCORE",
     "evidence": "EVIDENCE",
+    "evidenceCount": "{{count}} item(s)",
     "evidenceIntegrity": "EVIDENCE INTEGRITY",
     "integrity": "Integrity",
     "fingerprint": "Fingerprint",
     "integrityDesc": "Score based on confidence, evidence count, references/tags and risk weight.",
+    "riskDecision": "Risk decision",
+    "factor": "factor",
     "status": "STATUS",
     "description": "DESCRIPTION",
     "remediation": "REMEDIATION",
@@ -130,6 +134,7 @@
   "errors": {
     "saveNotes": "Failed to save notes: {{error}}",
     "saveTags": "Failed to save tags: {{error}}",
+    "clipboardUnavailable": "Clipboard API unavailable",
     "copyMarkdown": "Failed to copy Markdown: {{error}}",
     "updateStatus": "Failed to update status: {{error}}"
   }

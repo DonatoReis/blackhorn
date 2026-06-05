@@ -9,6 +9,14 @@ use tauri::{AppHandle, State};
 const DEFAULT_REPORT_HISTORY_LIMIT: i32 = 50;
 const MAX_REPORT_HISTORY_LIMIT: i32 = 200;
 const MAX_REPORT_HISTORY_OFFSET: i32 = 1_000_000;
+const MAX_REPORT_ID_LEN: usize = 128;
+const MAX_REPORT_BRAND_NAME_LEN: usize = 120;
+const MAX_REPORT_ANALYST_NAME_LEN: usize = 120;
+const MAX_REPORT_FOOTER_LEN: usize = 500;
+#[cfg(target_os = "macos")]
+const SYSTEM_OPEN_COMMAND: &str = "/usr/bin/open";
+#[cfg(not(target_os = "macos"))]
+const SYSTEM_OPEN_COMMAND: &str = "open";
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -23,16 +31,27 @@ pub async fn generate_report(
     state: State<'_, CoreState>,
     app: AppHandle,
 ) -> CommandResult<String> {
+    let scan_id = report_path_component(&scan_id, "scan_id")?;
+    let format = normalize_report_format(&format)?;
+    let report_type = normalize_report_type(report_type)?;
+    let company_name =
+        normalize_optional_report_text(company_name, "company_name", MAX_REPORT_BRAND_NAME_LEN)?;
+    let analyst_name =
+        normalize_optional_report_text(analyst_name, "analyst_name", MAX_REPORT_ANALYST_NAME_LEN)?;
+    let footer_text =
+        normalize_optional_report_text(footer_text, "footer_text", MAX_REPORT_FOOTER_LEN)?;
+    let primary_color = normalize_report_color(primary_color)?;
+
     let response = proxy_post(
         &state.core_url,
-        &format!("/api/v1/scans/{}/report", url_encoding::component(&scan_id)),
+        &format!("/api/v1/scans/{scan_id}/report"),
         &serde_json::json!({
             "format": format,
-            "report_type": report_type.unwrap_or_else(|| "technical".to_string()),
-            "company_name": company_name.unwrap_or_default(),
-            "analyst_name": analyst_name.unwrap_or_default(),
-            "footer_text": footer_text.unwrap_or_default(),
-            "primary_color": primary_color.unwrap_or_default()
+            "report_type": report_type,
+            "company_name": company_name,
+            "analyst_name": analyst_name,
+            "footer_text": footer_text,
+            "primary_color": primary_color
         }),
         &app,
     )
@@ -46,12 +65,10 @@ pub async fn export_evidence_zip(
     state: State<'_, CoreState>,
     app: AppHandle,
 ) -> CommandResult<String> {
+    let finding_id = report_path_component(&finding_id, "finding_id")?;
     let response = proxy_post(
         &state.core_url,
-        &format!(
-            "/api/v1/findings/{}/export",
-            url_encoding::component(&finding_id)
-        ),
+        &format!("/api/v1/findings/{finding_id}/export"),
         &serde_json::Value::Null,
         &app,
     )
@@ -67,6 +84,7 @@ pub async fn get_report_history(
     state: State<'_, CoreState>,
     _app: AppHandle,
 ) -> CommandResult<serde_json::Value> {
+    let scan_id = report_path_component(&scan_id, "scan_id")?;
     let limit = limit
         .unwrap_or(DEFAULT_REPORT_HISTORY_LIMIT)
         .clamp(1, MAX_REPORT_HISTORY_LIMIT);
@@ -75,21 +93,88 @@ pub async fn get_report_history(
         .clamp(0, MAX_REPORT_HISTORY_OFFSET);
     proxy_get(
         &state.core_url,
-        &format!(
-            "/api/v1/scans/{}/reports?limit={}&offset={}",
-            url_encoding::component(&scan_id),
-            limit,
-            offset
-        ),
+        &format!("/api/v1/scans/{scan_id}/reports?limit={limit}&offset={offset}"),
     )
     .await
+}
+
+fn report_path_component(value: &str, field: &str) -> CommandResult<String> {
+    let value = normalize_required_report_text(value, field, MAX_REPORT_ID_LEN)?;
+    Ok(url_encoding::component(&value))
+}
+
+fn normalize_report_format(format: &str) -> CommandResult<String> {
+    let value = format.trim().to_ascii_lowercase();
+    match value.as_str() {
+        "" => Ok("html".to_string()),
+        "html" | "pdf" | "csv" | "json" | "markdown" | "md" | "sarif" => Ok(value),
+        _ => Err(AppError::invalid_input("report format is invalid")),
+    }
+}
+
+fn normalize_report_type(report_type: Option<String>) -> CommandResult<String> {
+    let value = report_type.unwrap_or_else(|| "technical".to_string());
+    let value = value.trim().to_ascii_lowercase();
+    match value.as_str() {
+        "" => Ok("technical".to_string()),
+        "technical" | "executive" => Ok(value),
+        _ => Err(AppError::invalid_input("report_type is invalid")),
+    }
+}
+
+fn normalize_optional_report_text(
+    raw: Option<String>,
+    field: &str,
+    max_len: usize,
+) -> CommandResult<String> {
+    raw.map(|value| normalize_report_text_value(&value, field, max_len))
+        .transpose()
+        .map(|value| value.unwrap_or_default())
+}
+
+fn normalize_required_report_text(raw: &str, field: &str, max_len: usize) -> CommandResult<String> {
+    let value = normalize_report_text_value(raw, field, max_len)?;
+    if value.is_empty() {
+        return Err(AppError::invalid_input(format!("{field} is required")));
+    }
+    Ok(value)
+}
+
+fn normalize_report_text_value(raw: &str, field: &str, max_len: usize) -> CommandResult<String> {
+    let value = raw.trim();
+    if value.len() > max_len {
+        return Err(AppError::invalid_input(format!("{field} is too long")));
+    }
+    if value.chars().any(char::is_control) {
+        return Err(AppError::invalid_input(format!(
+            "{field} must not contain control characters"
+        )));
+    }
+    Ok(value.to_string())
+}
+
+fn normalize_report_color(raw: Option<String>) -> CommandResult<String> {
+    let value = raw.unwrap_or_default();
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    let valid = value.len() == 7
+        && value.starts_with('#')
+        && value.chars().skip(1).all(|char| char.is_ascii_hexdigit());
+    if !valid {
+        return Err(AppError::invalid_input(
+            "primary_color must be a #RRGGBB hex color",
+        ));
+    }
+    Ok(value.to_ascii_lowercase())
 }
 
 #[tauri::command]
 pub async fn open_report_file(file_path: String) -> CommandResult<()> {
     let path = checked_report_path(&file_path)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let status = Command::new("open")
+        let status = Command::new(SYSTEM_OPEN_COMMAND)
             .arg(path)
             .status()
             .map_err(AppError::from)?;
@@ -109,7 +194,7 @@ pub async fn open_report_file(file_path: String) -> CommandResult<()> {
 pub async fn reveal_report_file(file_path: String) -> CommandResult<()> {
     let path = checked_report_path(&file_path)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let status = Command::new("open")
+        let status = Command::new(SYSTEM_OPEN_COMMAND)
             .arg("-R")
             .arg(path)
             .status()
@@ -288,6 +373,59 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_report_generation_fields() {
+        assert_eq!(
+            report_path_component(" scan/id ", "scan_id").unwrap(),
+            "scan%2Fid"
+        );
+        assert_eq!(normalize_report_format(" Markdown ").unwrap(), "markdown");
+        assert_eq!(
+            normalize_report_type(Some(" Executive ".to_string())).unwrap(),
+            "executive"
+        );
+        assert_eq!(
+            normalize_optional_report_text(
+                Some(" BLACKHORN ".to_string()),
+                "company_name",
+                MAX_REPORT_BRAND_NAME_LEN,
+            )
+            .unwrap(),
+            "BLACKHORN"
+        );
+        assert_eq!(
+            normalize_report_color(Some(" #AABBCC ".to_string())).unwrap(),
+            "#aabbcc"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_report_generation_fields() {
+        for raw in ["", "   ", &"s".repeat(MAX_REPORT_ID_LEN + 1)] {
+            let err = report_path_component(raw, "scan_id").expect_err(raw);
+            assert!(matches!(err.code, crate::error::AppErrorCode::InvalidInput));
+        }
+        for raw in ["zip", "exe", "../html"] {
+            let err = normalize_report_format(raw).expect_err(raw);
+            assert!(matches!(err.code, crate::error::AppErrorCode::InvalidInput));
+        }
+        for raw in ["full", "../technical"] {
+            let err = normalize_report_type(Some(raw.to_string())).expect_err(raw);
+            assert!(matches!(err.code, crate::error::AppErrorCode::InvalidInput));
+        }
+        for raw in ["#abc", "00c8cc", "#gggggg"] {
+            let err = normalize_report_color(Some(raw.to_string())).expect_err(raw);
+            assert!(matches!(err.code, crate::error::AppErrorCode::InvalidInput));
+        }
+        let err = normalize_optional_report_text(
+            Some("bad\nname".to_string()),
+            "company_name",
+            MAX_REPORT_BRAND_NAME_LEN,
+        )
+        .expect_err("control char");
+        assert!(matches!(err.code, crate::error::AppErrorCode::InvalidInput));
+    }
+
+    #[test]
     fn rejects_files_outside_allowed_report_roots() {
         let root = temp_root();
         let reports = root.join("reports");
@@ -375,5 +513,11 @@ mod tests {
         ));
 
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn uses_system_open_command_on_macos() {
+        assert_eq!(SYSTEM_OPEN_COMMAND, "/usr/bin/open");
     }
 }

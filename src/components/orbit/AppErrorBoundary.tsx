@@ -1,5 +1,5 @@
 import React from "react";
-import { logEvent } from "@/lib/logger";
+import { logEvent, sanitizeLogMessage } from "@/lib/logger";
 
 interface State {
   error: Error | null;
@@ -52,7 +52,7 @@ export class AppErrorBoundary extends React.Component<React.PropsWithChildren, S
             Frontend fault captured
           </div>
           <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6, color: "var(--text-secondary)" }}>
-            {this.state.error.message}
+            {sanitizeLogMessage(this.state.error.message)}
           </div>
           <button
             type="button"

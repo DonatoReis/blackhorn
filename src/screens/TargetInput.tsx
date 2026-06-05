@@ -19,6 +19,8 @@ const PROFILE_IDS = ['passive', 'stealth', 'fast', 'safe_active', 'standard', 'd
 const TARGET_TYPE_KEYS = ['DOMAIN', 'IP', 'CIDR', 'REPOSITORY'] as const
 
 function BlackhornLogo() {
+  const { t } = useTranslation('common')
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
       <img
@@ -45,7 +47,7 @@ function BlackhornLogo() {
           fontSize: 9, fontWeight: 300, letterSpacing: '0.25em',
           color: 'var(--text-secondary)', marginTop: 4, textTransform: 'uppercase',
         }}>
-          Security Orchestrator
+          {t('core.securityOrchestrator')}
         </div>
       </div>
     </div>
@@ -54,6 +56,7 @@ function BlackhornLogo() {
 
 export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill, quickMode = false }: TargetInputProps) {
   const { t } = useTranslation('scan')
+  const { t: tCommon } = useTranslation('common')
   const documentVisible = useDocumentVisible()
   const visualEffectsEnabled = useVisualEffectsEnabled()
   const [target, setTarget] = useState('')
@@ -310,7 +313,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill, 
                 background: coreOnline ? 'var(--accent-teal)' : 'var(--accent-orange)',
                 boxShadow: coreOnline ? '0 0 10px rgba(0,200,204,0.55)' : '0 0 10px rgba(230,92,0,0.5)',
               }} />
-              {scanning ? t('target.analyzing') : coreOnline ? 'Core' : 'Offline'}
+              {scanning ? t('target.analyzing') : coreOnline ? tCommon('core.onlineShort') : tCommon('core.offlineShort')}
             </div>
           </div>
         </form>
@@ -679,8 +682,7 @@ export function TargetInput({ onAnalyze, coreOnline, recentScans = [], prefill, 
           color: coreOnline ? 'var(--accent-teal)' : 'var(--accent-orange)',
           textTransform: 'uppercase', fontWeight: 500,
         }}>
-          {/* status "CORE ONLINE/OFFLINE" usa as chaves do namespace common */}
-          {coreOnline ? 'CORE ONLINE' : 'CORE OFFLINE'}
+          {tCommon(coreOnline ? 'core.online' : 'core.offline')}
         </span>
       </div>
     </div>

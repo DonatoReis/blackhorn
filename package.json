@@ -1,6 +1,6 @@
 {
   "name": "blackhorn",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,6 +14,7 @@
     "check": "npm run typecheck && eslint .",
     "audit:guides": "node scripts/audit-guides.mjs",
     "audit:repo": "node scripts/audit-guides.mjs --repo-only",
+    "security:secrets": "node scripts/secret-scan.mjs",
     "format:check": "node scripts/check-format.mjs",
     "test:e2e": "node scripts/e2e-main-flow.mjs",
     "test:ui": "node scripts/ui-contracts.mjs",

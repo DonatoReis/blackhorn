@@ -6,6 +6,33 @@ import { useTools } from '../hooks/useTools'
 import { formatTauriError, orbit, type ToolDiagnosticResult } from '../lib/tauri'
 import type { ToolInfo } from '../lib/tauri'
 
+const ALLOWED_TOOL_DOC_HOSTS = new Set(['github.com'])
+
+function redactDiagnosticPath(value: string): string {
+  return value
+    .replace(/\/(?:Users|home)\/[^/:\s]+/g, '~')
+    .replace(/[A-Za-z]:\\Users\\[^\\;\s]+/g, '~')
+}
+
+function shortDiagnosticPath(value: string): string {
+  return redactDiagnosticPath(value).split('/').slice(-2).join('/')
+}
+
+function isAllowedToolDocsUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && ALLOWED_TOOL_DOC_HOSTS.has(url.hostname)
+  } catch {
+    return false
+  }
+}
+
+function openToolDocsUrl(value: string) {
+  if (!isAllowedToolDocsUrl(value)) return
+  const opened = window.open(value, '_blank', 'noopener,noreferrer')
+  if (opened) opened.opener = null
+}
+
 export function Tools() {
   const { t } = useTranslation('common')
   const { tools, downloading, errors, registryError, loading, refresh, downloadTools } = useTools()
@@ -415,9 +442,9 @@ export function Tools() {
                           <span style={{ letterSpacing: '0.1em', textTransform: 'uppercase' }}>{tool.description}</span>
                           {tool.resolved_path && (
                             <span
-                              title={tool.resolved_path}
+                              title={redactDiagnosticPath(tool.resolved_path)}
                               style={{ color: 'var(--accent-teal)', cursor: 'help', fontSize: 7 }}
-                            >● {tool.resolved_path.split('/').slice(-2).join('/')}</span>
+                            >● {shortDiagnosticPath(tool.resolved_path)}</span>
                           )}
                         </div>
                       </div>
@@ -451,7 +478,7 @@ export function Tools() {
                         {tool.docs_url && (
                           <button type="button"
                             title={t('tools.openDocs', { url: tool.docs_url })}
-                            onClick={() => window.open(tool.docs_url, '_blank')}
+                            onClick={() => openToolDocsUrl(tool.docs_url!)}
                             style={{
                               padding: '3px 7px', borderRadius: 4,
                               border: '1px solid var(--border)', background: 'transparent',
@@ -537,7 +564,7 @@ export function Tools() {
               <div>
                 <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--critical)', textTransform: 'uppercase', marginBottom: 4 }}>{t('tools.permissionIssues')}</div>
                 {diagnostic.perm_issues.map((issue, i) => (
-                  <div key={i} style={{ fontSize: 8, color: 'var(--critical)', padding: '2px 0' }}>⚑ {issue}</div>
+                  <div key={i} style={{ fontSize: 8, color: 'var(--critical)', padding: '2px 0' }}>⚑ {redactDiagnosticPath(issue)}</div>
                 ))}
               </div>
             )}
@@ -547,7 +574,7 @@ export function Tools() {
                 <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('tools.externalTools')}</div>
                 {diagnostic.system_tools.filter(t => !t.managed).map(t => (
                   <div key={t.name} style={{ fontSize: 8, color: 'var(--text-secondary)', padding: '2px 0', fontFamily: 'var(--app-mono-font-family)' }}>
-                    <span style={{ color: 'var(--accent-orange)' }}>{t.name}</span> → {t.path}
+                    <span style={{ color: 'var(--accent-orange)' }}>{t.name}</span> → {redactDiagnosticPath(t.path)}
                   </div>
                 ))}
               </div>
@@ -555,7 +582,7 @@ export function Tools() {
 
             <div>
               <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('tools.toolsDir')}</div>
-              <code style={{ fontSize: 8, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>{diagnostic.tools_dir}</code>
+              <code style={{ fontSize: 8, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>{redactDiagnosticPath(diagnostic.tools_dir)}</code>
             </div>
           </div>
         )}
@@ -575,7 +602,7 @@ export function Tools() {
           {resolvedPath && (
             <div style={{ marginTop: 6 }}>
               <span style={{ color: 'var(--accent-teal)' }}>◈ {t('tools.corePath')}: </span>
-              <code style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', fontSize: 8 }}>{resolvedPath}</code>
+              <code style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', fontSize: 8 }}>{redactDiagnosticPath(resolvedPath)}</code>
             </div>
           )}
         </div>

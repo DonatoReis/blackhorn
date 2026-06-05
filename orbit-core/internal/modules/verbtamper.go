@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -45,13 +46,9 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	maxURLs := optionInt(ctx, moduleID, "max_urls", 30, 1, 500)
 	testDestructive := optionBool(ctx, moduleID, "test_destructive", true)
 	testTrace := optionBool(ctx, moduleID, "test_trace", true)
+	requestCtx := scanContext(ctx)
 
-	client := &http.Client{
-		Timeout: time.Duration(timeout) * time.Second,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	client := newModuleNoRedirectHTTPClient(time.Duration(timeout) * time.Second)
 
 	// Seleciona endpoints representativos: API paths + parâmetros (max 30)
 	targets := selectVerbTargets(ctx.WebEndpoints, maxURLs)
@@ -63,7 +60,7 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 	seen := make(map[string]struct{})
 
 	for _, endpoint := range targets {
-		baseBody, baseCode := fetchBodyVerb(client, "GET", endpoint)
+		baseBody, baseCode := fetchBodyVerb(requestCtx, client, "GET", endpoint)
 		if baseCode <= 0 {
 			continue
 		}
@@ -78,7 +75,7 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 		baseLen := len(baseBody)
 
 		for _, verb := range configuredTestVerbs(testDestructive, testTrace) {
-			respBody, code := fetchBodyVerb(client, verb, endpoint)
+			respBody, code := fetchBodyVerb(requestCtx, client, verb, endpoint)
 			if code <= 0 {
 				continue
 			}
@@ -90,7 +87,7 @@ func (m *VerbTamperModule) OnComplete(ctx *ScanContext, _ []Output) []Output {
 
 			switch {
 			case verb == "OPTIONS" && (code == 200 || code == 204):
-				allow := optionsAllow(client, endpoint)
+				allow := optionsAllow(requestCtx, client, endpoint)
 				if hasDangerousVerbs(allow) {
 					seen[key] = struct{}{}
 					findings = append(findings, vtFinding(
@@ -185,8 +182,8 @@ func vtFinding(severity, desc, endpoint, verb string, code int, remediation stri
 	}
 }
 
-func fetchBodyVerb(client *http.Client, verb, rawURL string) (string, int) {
-	req, err := http.NewRequest(verb, rawURL, nil)
+func fetchBodyVerb(ctx context.Context, client *http.Client, verb, rawURL string) (string, int) {
+	req, err := http.NewRequestWithContext(ctx, verb, rawURL, nil)
 	if err != nil {
 		return "", 0
 	}
@@ -202,8 +199,8 @@ func fetchBodyVerb(client *http.Client, verb, rawURL string) (string, int) {
 	return string(b), resp.StatusCode
 }
 
-func optionsAllow(client *http.Client, rawURL string) string {
-	req, err := http.NewRequest(http.MethodOptions, rawURL, nil)
+func optionsAllow(ctx context.Context, client *http.Client, rawURL string) string {
+	req, err := http.NewRequestWithContext(ctx, http.MethodOptions, rawURL, nil)
 	if err != nil {
 		return ""
 	}

@@ -180,8 +180,8 @@ Los instaladores precompilados están disponibles en la página de [Releases](ht
 | Plataforma | Archivo |
 |------------|---------|
 | macOS (Apple Silicon) | `BLACKHORN_0.x.x_aarch64.dmg` |
-| macOS (Intel) | `BLACKHORN_0.x.x_x64.dmg` |
-| Linux (x86_64) | `blackhorn_0.x.x_amd64.AppImage` |
+
+Las releases públicas actuales publican solo artefactos macOS Apple Silicon (`darwin-aarch64`): instalador DMG, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, `latest.json` y `sha256.txt`. Los paquetes macOS Intel y Linux todavía no se publican en el workflow de release; compílalos desde el código fuente si necesitas esos targets.
 
 ### Compilar desde el Código Fuente
 
@@ -218,7 +218,7 @@ npm run tauri dev     # inicia el servidor de desarrollo Tauri
 
 ## Actualizaciones
 
-BLACKHORN incluye un actualizador automático firmado. La versión `v0.1.4` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG y `sha256.txt` mediante GitHub Releases y replica el canal del updater en Cloudflare R2 público.
+BLACKHORN incluye un actualizador automático firmado. La versión `v0.1.4` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG Apple Silicon y `sha256.txt` mediante GitHub Releases y replica el canal del updater en Cloudflare R2 público.
 
 Las compilaciones antiguas firmadas con otra clave pública deben instalar el DMG `v0.1.4` una vez para iniciar la cadena de actualizaciones firmadas.
 

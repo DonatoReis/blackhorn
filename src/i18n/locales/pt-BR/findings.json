@@ -71,14 +71,18 @@
     "selected": "SELECIONADOS"
   },
   "detail": {
+    "asset": "ASSET",
     "module": "MÓDULO",
     "confidence": "CONFIANÇA",
     "riskScore": "PONTUAÇÃO DE RISCO",
     "evidence": "EVIDÊNCIAS",
+    "evidenceCount": "{{count}} item(ns)",
     "evidenceIntegrity": "INTEGRIDADE DA EVIDÊNCIA",
     "integrity": "Integridade",
     "fingerprint": "Impressão digital",
     "integrityDesc": "Score baseado em confiança, quantidade de evidências, referências/tags e peso de risco.",
+    "riskDecision": "Decisão de risco",
+    "factor": "fator",
     "status": "STATUS",
     "description": "DESCRIÇÃO",
     "remediation": "REMEDIAÇÃO",
@@ -130,6 +134,7 @@
   "errors": {
     "saveNotes": "Falha ao salvar notas: {{error}}",
     "saveTags": "Falha ao salvar tags: {{error}}",
+    "clipboardUnavailable": "API de clipboard indisponível",
     "copyMarkdown": "Falha ao copiar Markdown: {{error}}",
     "updateStatus": "Falha ao atualizar status: {{error}}"
   }

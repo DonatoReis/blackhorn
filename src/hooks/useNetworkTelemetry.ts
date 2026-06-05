@@ -36,6 +36,7 @@ const IDLE_SIGNAL: NetworkSignal = {
   scanRxBytes: 0,
   scanTxBytes: 0,
 }
+const NETWORK_TELEMETRY_SAMPLE_MS = 2_500
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, value))
@@ -104,20 +105,22 @@ export function useNetworkTelemetry(enabled: boolean): NetworkSignal {
     let inFlight = false
     let timer: ReturnType<typeof setTimeout> | null = null
 
+    function clearTimer() {
+      if (!timer) return
+      clearTimeout(timer)
+      timer = null
+    }
+
     function schedule(delayMs: number) {
-      if (cancelled) return
-      if (timer) clearTimeout(timer)
+      if (cancelled || document.hidden) return
+      clearTimer()
       timer = setTimeout(() => { void sample() }, delayMs)
     }
 
     async function sample() {
-      if (cancelled) return
-      if (document.hidden) {
-        schedule(8_000)
-        return
-      }
+      if (cancelled || document.hidden) return
       if (inFlight) {
-        schedule(2_500)
+        schedule(NETWORK_TELEMETRY_SAMPLE_MS)
         return
       }
       inFlight = true
@@ -194,17 +197,24 @@ export function useNetworkTelemetry(enabled: boolean): NetworkSignal {
         }
       } finally {
         inFlight = false
-        if (!cancelled) schedule(2_500)
+        if (!cancelled) schedule(NETWORK_TELEMETRY_SAMPLE_MS)
       }
     }
 
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        clearTimer()
+        return
+      }
+      void sample()
+    }
+
     void sample()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
       cancelled = true
-      if (timer) {
-        clearTimeout(timer)
-        timer = null
-      }
+      clearTimer()
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [enabled])
 

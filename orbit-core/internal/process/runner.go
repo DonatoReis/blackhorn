@@ -10,17 +10,19 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/privacy"
 	"github.com/orbit-security/orbit-core/internal/pyenv"
 )
 
 // ErrBinaryNotFound é retornado quando o binário do módulo não está instalado.
 // O executor trata isso como skip gracioso, não como falha de scan.
 var ErrBinaryNotFound = errors.New("binary not found")
+
+const maxCommandPreviewBytes = 2048
 
 // Runner executa módulos de segurança como processos externos.
 type Runner struct {
@@ -399,10 +401,10 @@ func truncate(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	if max <= 1 {
+	if max <= len("…") {
 		return s[:max]
 	}
-	return s[:max-1] + "…"
+	return s[:max-len("…")] + "…"
 }
 
 func commandPreview(binary string, args []string) string {
@@ -429,32 +431,12 @@ func commandPreview(binary string, args []string) string {
 		parts = append(parts, shellQuote(arg))
 		redactNext = false
 	}
-	return SanitizePreview(strings.Join(parts, " "))
+	return truncate(SanitizePreview(strings.Join(parts, " ")), maxCommandPreviewBytes)
 }
-
-const redacted = "[redacted]"
-
-var (
-	authorizationSecretRe = regexp.MustCompile(`(?i)\bauthorization\b(\s*[:=]\s*)(?:bearer\s+)?[^\s,'"]+`)
-	bearerTokenRe         = regexp.MustCompile(`(?i)\b(bearer\s+)[a-z0-9._~+/=-]+`)
-	querySecretRe         = regexp.MustCompile(`(?i)([?&](?:token|api[_-]?key|secret|password|passwd|access_token|refresh_token|authorization)=)[^&\s'"]+`)
-	assignSecretRe        = regexp.MustCompile(`(?i)\b(token|api[_-]?key|apikey|secret|password|passwd|private[_-]?key)\b(\s*[:=]\s*)[^\s,'"]+`)
-	commonSecretRe        = regexp.MustCompile(`(?i)\b(?:ghp[_-]|github_pat[_-]|glpat-|xox[baprs]?[-_])[a-z0-9_/-]{12,}\b`)
-	jwtRe                 = regexp.MustCompile(`\beyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{8,}\b`)
-)
 
 // SanitizePreview mascara tokens e credenciais antes de logs, eventos e previews.
 func SanitizePreview(value string) string {
-	if value == "" {
-		return ""
-	}
-	value = authorizationSecretRe.ReplaceAllString(value, `authorization${1}`+redacted)
-	value = bearerTokenRe.ReplaceAllString(value, `${1}`+redacted)
-	value = querySecretRe.ReplaceAllString(value, `${1}`+redacted)
-	value = assignSecretRe.ReplaceAllString(value, `${1}${2}`+redacted)
-	value = commonSecretRe.ReplaceAllString(value, redacted)
-	value = jwtRe.ReplaceAllString(value, redacted)
-	return value
+	return privacy.SanitizeText(value)
 }
 
 func shellQuote(value string) string {

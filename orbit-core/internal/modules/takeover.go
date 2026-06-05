@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -115,13 +116,9 @@ func (m *TakeoverModule) OnComplete(ctx *ScanContext, outputs []Output) []Output
 	if len(candidates) == 0 {
 		return nil
 	}
+	requestCtx := scanContext(ctx)
 
-	client := &http.Client{
-		Timeout: time.Duration(timeout) * time.Second,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	client := newModuleNoRedirectHTTPClient(time.Duration(timeout) * time.Second)
 
 	var findings []Output
 	for _, c := range candidates {
@@ -130,10 +127,10 @@ func (m *TakeoverModule) OnComplete(ctx *ScanContext, outputs []Output) []Output
 		var headers http.Header
 
 		if probeHTTPS {
-			body, headers, code = httpProbeBody(client, "https://"+c.subdomain)
+			body, headers, code = httpProbeBody(requestCtx, client, "https://"+c.subdomain)
 		}
 		if code == 0 && probeHTTP {
-			body, headers, code = httpProbeBody(client, "http://"+c.subdomain)
+			body, headers, code = httpProbeBody(requestCtx, client, "http://"+c.subdomain)
 		}
 
 		// Determina se é candidato a takeover:
@@ -188,8 +185,8 @@ func (m *TakeoverModule) OnComplete(ctx *ScanContext, outputs []Output) []Output
 }
 
 // httpProbeBody faz GET e retorna (body, headers, statusCode).
-func httpProbeBody(client *http.Client, rawURL string) (string, http.Header, int) {
-	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+func httpProbeBody(ctx context.Context, client *http.Client, rawURL string) (string, http.Header, int) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return "", nil, 0
 	}
@@ -205,7 +202,7 @@ func httpProbeBody(client *http.Client, rawURL string) (string, http.Header, int
 
 // httpProbe faz GET e retorna apenas o status code (0 = erro/timeout).
 // Mantido para compatibilidade com detectSourcemaps no katana.
-func httpProbe(client *http.Client, url string) int {
-	_, _, code := httpProbeBody(client, url)
+func httpProbe(ctx context.Context, client *http.Client, url string) int {
+	_, _, code := httpProbeBody(ctx, client, url)
 	return code
 }

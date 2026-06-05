@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { sanitizeLogMessage } from "./logger";
 import {
   arrayFrom,
   isRecord,
@@ -32,12 +33,6 @@ export type * from "./tauri-types";
 
 type NativeRgbaColor = [number, number, number, number];
 type NativeWindowTheme = "light" | "dark";
-type DnsCommandInput = {
-  domain: string;
-  recordType?: string;
-  timeoutMs?: number;
-  queries?: number;
-};
 const APP_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
   "not_found",
   "invalid_input",
@@ -49,6 +44,8 @@ const APP_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
 const MODULE_SETTINGS_SCHEMA_CACHE_MS = 5 * 60 * 1000;
 const DEFAULT_SCAN_SNAPSHOT_FINDINGS_LIMIT = 250;
 const DEFAULT_SCAN_SNAPSHOT_ASSETS_LIMIT = 800;
+const DEFAULT_SCAN_JOBS_LIMIT = 200;
+const DEFAULT_SCAN_AUDIT_LIMIT = 200;
 const DEFAULT_REPORT_HISTORY_LIMIT = 50;
 let moduleSettingsSchemaCache: { expiresAt: number; value: ModuleSettingsSchema[] } | null = null;
 let moduleSettingsSchemaInflight: Promise<ModuleSettingsSchema[]> | null = null;
@@ -82,21 +79,21 @@ function getModuleSettingsSchemaCached() {
 }
 
 export function formatTauriError(err: unknown): string {
-  if (isAppError(err)) return err.message;
+  if (isAppError(err)) return sanitizeLogMessage(err.message);
   if (err instanceof Error) {
     if (!isTauriRuntime() && /invoke|__TAURI__|TAURI_INTERNALS/i.test(err.message)) {
       return "Runtime Tauri indisponível neste preview local";
     }
-    return err.message;
+    return sanitizeLogMessage(err.message);
   }
-  if (typeof err === "string") return err;
+  if (typeof err === "string") return sanitizeLogMessage(err);
   if (isRecord(err)) {
     const message = err.message;
-    if (typeof message === "string" && message.trim()) return message;
+    if (typeof message === "string" && message.trim()) return sanitizeLogMessage(message);
     const code = err.code;
-    if (typeof code === "string" && code.trim()) return code.replaceAll("_", " ");
+    if (typeof code === "string" && code.trim()) return sanitizeLogMessage(code.replaceAll("_", " "));
   }
-  return String(err);
+  return sanitizeLogMessage(String(err));
 }
 
 export function isAppError(err: unknown): err is AppError {
@@ -162,8 +159,12 @@ export const orbit = {
   },
   getScanSummary: (scanId: string) =>
     invoke<unknown>("get_scan_summary", { scanId }).then(normalizeScanSummary),
-  getScanJobs: (scanId: string) =>
-    invoke<unknown>("get_scan_jobs", { scanId }).then((items) =>
+  getScanJobs: (scanId: string, options?: { limit?: number; offset?: number }) =>
+    invoke<unknown>("get_scan_jobs", {
+      scanId,
+      limit: options?.limit ?? DEFAULT_SCAN_JOBS_LIMIT,
+      ...optionalProp("offset", options?.offset),
+    }).then((items) =>
       arrayFrom(items).map(normalizeScanJob)
     ),
   getScanSnapshot: (scanId: string, options?: { findingsLimit?: number; assetsLimit?: number }) =>
@@ -214,8 +215,12 @@ export const orbit = {
     invoke<void>("retry_module", { scanId, moduleId }),
 
   // Timeline / audit
-  getScanAuditLog: (scanId: string) =>
-    invoke<unknown>("get_scan_audit_log", { scanId }).then((items) =>
+  getScanAuditLog: (scanId: string, options?: { limit?: number; offset?: number }) =>
+    invoke<unknown>("get_scan_audit_log", {
+      scanId,
+      limit: options?.limit ?? DEFAULT_SCAN_AUDIT_LIMIT,
+      ...optionalProp("offset", options?.offset),
+    }).then((items) =>
       arrayFrom(items).map(normalizeAuditEvent)
     ),
 
@@ -292,10 +297,6 @@ export const orbit = {
   coreHealth: () => invoke<unknown>("core_health").then(normalizeCoreHealth),
   getCrashLog: () => invoke<unknown>("get_crash_log").then(normalizeCrashLog),
   getNetworkTelemetry: () => invoke<unknown>("get_network_telemetry").then(normalizeNetworkTelemetry),
-  dnsResolvers: () => invoke<unknown>("dns_resolvers"),
-  dnsScanUdp: (input: DnsCommandInput) => invoke<unknown>("dns_scan_udp", { input }),
-  dnsBenchmark: (input: DnsCommandInput) => invoke<unknown>("dns_benchmark", { input }),
-  dnsCompareUdpDot: (input: DnsCommandInput) => invoke<unknown>("dns_compare_udp_dot", { input }),
   restoreMainWindow: () => invoke<void>("restore_main_window"),
   completeQuickTarget: (payload: QuickTargetPlanPayload) =>
     invoke<void>("complete_quick_target", { payload }),

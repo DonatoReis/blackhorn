@@ -71,14 +71,18 @@
     "selected": "ВЫБРАНО"
   },
   "detail": {
+    "asset": "АКТИВ",
     "module": "МОДУЛЬ",
     "confidence": "УВЕРЕННОСТЬ",
     "riskScore": "ОЦЕНКА РИСКА",
     "evidence": "ДОКАЗАТЕЛЬСТВА",
+    "evidenceCount": "{{count}} шт.",
     "evidenceIntegrity": "ЦЕЛОСТНОСТЬ ДОКАЗАТЕЛЬСТВ",
     "integrity": "Целостность",
     "fingerprint": "Отпечаток",
     "integrityDesc": "Оценка на основе уверенности, количества доказательств, ссылок/тегов и веса риска.",
+    "riskDecision": "Решение по риску",
+    "factor": "фактор",
     "status": "СТАТУС",
     "description": "ОПИСАНИЕ",
     "remediation": "ИСПРАВЛЕНИЕ",
@@ -130,6 +134,7 @@
   "errors": {
     "saveNotes": "Не удалось сохранить заметки: {{error}}",
     "saveTags": "Не удалось сохранить теги: {{error}}",
+    "clipboardUnavailable": "Clipboard API недоступен",
     "copyMarkdown": "Не удалось скопировать Markdown: {{error}}",
     "updateStatus": "Не удалось обновить статус: {{error}}"
   }

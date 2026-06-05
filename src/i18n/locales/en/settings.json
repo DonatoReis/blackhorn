@@ -171,6 +171,21 @@
     "writable": "WRITABLE",
     "check": "CHECK",
     "coreHealthUnavailable": "CORE HEALTH UNAVAILABLE",
+    "coreRows": {
+      "core": "CORE",
+      "schema": "SCHEMA",
+      "db": "DB",
+      "modules": "MODULES",
+      "platform": "PLATFORM",
+      "memory": "MEMORY",
+      "gc": "GC",
+      "planCache": "PLAN CACHE",
+      "cacheOps": "CACHE OPS",
+      "toolsDir": "TOOLS DIR"
+    },
+    "memoryUsage": "{{heap}} heap / {{sys}} sys",
+    "planCacheStats": "{{entries}}/{{maxEntries}} · {{hitRate}}% hit",
+    "cacheOpsStats": "{{hits}} hit / {{misses}} miss",
     "changelogItems": {
       "20260601": "Real scan telemetry, Markdown reports, module stdout/command/PID diagnostics, focus mode and profile rate-limit sync.",
       "20260531": "Settings hub, premium theme presets, report branding and richer tools diagnostics.",

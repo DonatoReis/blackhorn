@@ -80,6 +80,10 @@
       "observability": "可观测性",
       "timeline": "时间线"
     },
+    "timeline": {
+      "loading": "正在加载时间线...",
+      "empty": "暂无审计事件。"
+    },
     "stageNumber": "阶段 {{stage}}",
     "awaitingPlan": "等待执行计划",
     "completeCount": "{{completed}}/{{total}} 完成",

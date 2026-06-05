@@ -10,18 +10,31 @@ import (
 	"io"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/orbit-security/orbit-core/internal/db"
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/privacy"
 )
 
 type storedFile struct {
 	Type    string
 	Name    string
 	Content []byte
+}
+
+type exportManifestEvidence struct {
+	ID          string  `json:"id"`
+	Type        string  `json:"type"`
+	ArchivePath string  `json:"archive_path"`
+	HashSHA256  string  `json:"hash_sha256"`
+	SizeBytes   int64   `json:"size_bytes"`
+	Preview     string  `json:"preview"`
+	Entropy     float64 `json:"entropy"`
+	CollectedAt string  `json:"collected_at"`
 }
 
 const maxEvidenceTextBytes = 256 * 1024
@@ -76,16 +89,19 @@ func ExportFindingZIP(ctx context.Context, database *db.DB, dataDir, findingID s
 	defer zw.Close()
 
 	usedNames := map[string]int{}
+	manifestEvidence := make([]exportManifestEvidence, 0, len(evs))
 	for _, ev := range evs {
-		if err := addEvidenceFile(zw, ev, usedNames); err != nil {
+		archivePath, err := addEvidenceFile(zw, ev, usedNames)
+		if err != nil {
 			return "", err
 		}
+		manifestEvidence = append(manifestEvidence, exportManifestEntry(ev, archivePath))
 	}
 
 	manifest, _ := json.MarshalIndent(map[string]any{
 		"finding_id":  findingID,
 		"exported_at": time.Now().UTC().Format(time.RFC3339),
-		"evidence":    evs,
+		"evidence":    manifestEvidence,
 	}, "", "  ")
 	w, err := zw.Create("manifest.json")
 	if err != nil {
@@ -148,20 +164,35 @@ func boundedEvidenceText(value string) []byte {
 	return bounded
 }
 
-func addEvidenceFile(zw *zip.Writer, ev db.Evidence, usedNames map[string]int) error {
+func exportManifestEntry(ev db.Evidence, archivePath string) exportManifestEvidence {
+	return exportManifestEvidence{
+		ID:          ev.ID,
+		Type:        ev.Type,
+		ArchivePath: archivePath,
+		HashSHA256:  ev.HashSHA256,
+		SizeBytes:   ev.SizeBytes,
+		Preview:     privacy.SanitizeText(ev.Preview),
+		Entropy:     ev.Entropy,
+		CollectedAt: ev.CollectedAt.Format(time.RFC3339),
+	}
+}
+
+func addEvidenceFile(zw *zip.Writer, ev db.Evidence, usedNames map[string]int) (string, error) {
 	in, err := os.Open(ev.FilePath)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer in.Close()
 
-	name := uniqueName(filepath.Join(ev.Type, filepath.Base(ev.FilePath)), usedNames)
+	name := uniqueName(path.Join(ev.Type, filepath.Base(ev.FilePath)), usedNames)
 	w, err := zw.Create(name)
 	if err != nil {
-		return err
+		return "", err
 	}
-	_, err = io.Copy(w, in)
-	return err
+	if _, err = io.Copy(w, in); err != nil {
+		return "", err
+	}
+	return name, nil
 }
 
 func uniqueName(name string, used map[string]int) string {
@@ -178,9 +209,9 @@ func uniqueName(name string, used map[string]int) string {
 func preview(content []byte) string {
 	text := strings.TrimSpace(string(content))
 	if len(text) > 500 {
-		return text[:500]
+		text = text[:500]
 	}
-	return text
+	return privacy.SanitizeText(text)
 }
 
 func entropy(content []byte) float64 {

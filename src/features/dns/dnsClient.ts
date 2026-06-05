@@ -1,19 +1,19 @@
-import { orbit } from "../../lib/tauri";
+import { invoke } from "@tauri-apps/api/core";
 import type { DnsRequestInput, DnsResolver, DnsResponse } from "./types";
 import { normalizeDnsResponse, normalizeResolvers } from "./utils";
 
 export async function listDnsResolvers(): Promise<DnsResolver[]> {
-  return orbit.dnsResolvers().then(normalizeResolvers);
+  return invoke<unknown>("dns_resolvers").then(normalizeResolvers);
 }
 
 export async function runDnsScanUdp(input: DnsRequestInput): Promise<DnsResponse> {
-  return orbit.dnsScanUdp(input).then(normalizeDnsResponse);
+  return invoke<unknown>("dns_scan_udp", { input }).then(normalizeDnsResponse);
 }
 
 export async function runDnsBenchmark(input: DnsRequestInput): Promise<DnsResponse> {
-  return orbit.dnsBenchmark(input).then(normalizeDnsResponse);
+  return invoke<unknown>("dns_benchmark", { input }).then(normalizeDnsResponse);
 }
 
 export async function runDnsUdpDot(input: DnsRequestInput): Promise<DnsResponse> {
-  return orbit.dnsCompareUdpDot(input).then(normalizeDnsResponse);
+  return invoke<unknown>("dns_compare_udp_dot", { input }).then(normalizeDnsResponse);
 }

@@ -46,6 +46,10 @@ export function fingerprintLogValue(value: string) {
   return `fnv1a:${(hash >>> 0).toString(16).padStart(8, "0")}`;
 }
 
+export function sanitizeLogMessage(value: string) {
+  return sanitizeLogString(value);
+}
+
 function sanitizeLogValue(value: unknown, key = "", depth = 0): unknown {
   if (isSensitiveKey(key)) return REDACTED;
   if (value == null || typeof value === "boolean" || typeof value === "number") return value;

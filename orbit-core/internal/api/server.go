@@ -40,8 +40,9 @@ type Server struct {
 	plans   *planner.Cache
 
 	// scans em execução: scanID → cancelFunc
-	runningMu sync.Mutex
-	running   map[string]context.CancelFunc
+	runningMu   sync.Mutex
+	running     map[string]context.CancelFunc
+	runningKind map[string]string
 }
 
 func NewServer(cfg Config) *Server {
@@ -56,13 +57,14 @@ func NewServer(cfg Config) *Server {
 		DataDir: cfg.DataDir,
 	}
 	return &Server{
-		cfg:     cfg,
-		reg:     reg,
-		runner:  runner,
-		emitter: emitter,
-		exec:    exec,
-		plans:   planner.NewCache(64, 10*time.Minute),
-		running: make(map[string]context.CancelFunc),
+		cfg:         cfg,
+		reg:         reg,
+		runner:      runner,
+		emitter:     emitter,
+		exec:        exec,
+		plans:       planner.NewCache(64, 10*time.Minute),
+		running:     make(map[string]context.CancelFunc),
+		runningKind: make(map[string]string),
 	}
 }
 
@@ -161,7 +163,43 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
+	if status >= http.StatusInternalServerError {
+		slog.Error("api internal error", "status", status, "error", process.SanitizePreview(msg))
+		msg = "internal server error"
+	}
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func (s *Server) beginScanExecution(scanID, kind string) (context.Context, context.CancelFunc, bool) {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	if _, exists := s.running[scanID]; exists {
+		return nil, nil, false
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.running[scanID] = cancel
+	s.runningKind[scanID] = kind
+	return ctx, cancel, true
+}
+
+func (s *Server) endScanExecution(scanID string) {
+	s.runningMu.Lock()
+	delete(s.running, scanID)
+	delete(s.runningKind, scanID)
+	s.runningMu.Unlock()
+}
+
+func (s *Server) scanExecutionKind(scanID string) (string, bool) {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	if _, running := s.running[scanID]; !running {
+		return "", false
+	}
+	kind := s.runningKind[scanID]
+	if kind == "" {
+		kind = "scan"
+	}
+	return kind, true
 }
 
 func requestIDHeader(next http.Handler) http.Handler {

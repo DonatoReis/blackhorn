@@ -1,6 +1,10 @@
 import { createHash, createHmac } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
+import {
+  assertAllowedReleaseArtifactName,
+  releaseArtifactContentType,
+} from "./release-artifact-policy.mjs";
 
 const inputDir = resolve(process.argv[2] || "release-artifacts");
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
@@ -51,15 +55,6 @@ function amzDates(date = new Date()) {
   };
 }
 
-function contentType(fileName) {
-  if (fileName.endsWith(".json")) return "application/json";
-  if (fileName.endsWith(".txt")) return "text/plain; charset=utf-8";
-  if (fileName.endsWith(".sig")) return "text/plain; charset=utf-8";
-  if (fileName.endsWith(".dmg")) return "application/x-apple-diskimage";
-  if (fileName.endsWith(".tar.gz")) return "application/gzip";
-  return "application/octet-stream";
-}
-
 function encodeKey(key) {
   return key
     .split("/")
@@ -69,12 +64,13 @@ function encodeKey(key) {
 
 async function uploadFile(path) {
   const fileName = basename(path);
+  assertAllowedReleaseArtifactName(fileName, "R2 upload artifact");
   const body = await readFile(path);
   const payloadHash = sha256(body);
   const { amzDate, dateStamp } = amzDates();
   const canonicalUri = `/${encodeURIComponent(bucket)}/${encodeKey(fileName)}`;
   const url = new URL(canonicalUri, endpoint);
-  const type = contentType(fileName);
+  const type = releaseArtifactContentType(fileName);
   const cacheControl = "public, max-age=300";
   const signedHeaders = "cache-control;content-type;host;x-amz-content-sha256;x-amz-date";
   const canonicalHeaders = [

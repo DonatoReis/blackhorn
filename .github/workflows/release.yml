@@ -66,6 +66,7 @@ jobs:
 
       - run: npm ci
       - run: npm run audit:repo
+      - run: npm run security:secrets
       - run: npm run release:version-check
       - run: npm run format:check
       - run: npm run test:ui

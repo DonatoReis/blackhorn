@@ -28,6 +28,37 @@ func TestGoInstallModuleMappings(t *testing.T) {
 	}
 }
 
+func TestNormalizeToolIDsDeduplicatesAndTrims(t *testing.T) {
+	got, err := NormalizeToolIDs([]string{" whois ", "whois", "testssl.sh"})
+	if err != nil {
+		t.Fatalf("NormalizeToolIDs: %v", err)
+	}
+	want := []string{"whois", "testssl.sh"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("NormalizeToolIDs = %v, want %v", got, want)
+	}
+}
+
+func TestNormalizeToolIDsRejectsInvalidInput(t *testing.T) {
+	tooMany := make([]string, len(knownTools)+1)
+	for i := range tooMany {
+		tooMany[i] = "whois"
+	}
+	tests := map[string][]string{
+		"empty batch": {},
+		"blank id":    {"whois", " "},
+		"unknown id":  {"whois", "unknown-tool"},
+		"too many":    tooMany,
+	}
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := NormalizeToolIDs(input); err == nil {
+				t.Fatalf("NormalizeToolIDs(%v) succeeded, want error", input)
+			}
+		})
+	}
+}
+
 func TestWritePythonShimUsesAbsolutePython(t *testing.T) {
 	dir := t.TempDir()
 	shim := filepath.Join(dir, "paramspider")

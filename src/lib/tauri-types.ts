@@ -396,7 +396,6 @@ export interface CoreHealth {
   schema_version?: string;
   db_ok?: boolean;
   modules?: number;
-  data_dir?: string;
   tools_dir_ok?: boolean;
   platform?: { os: string; arch: string };
   memory?: {

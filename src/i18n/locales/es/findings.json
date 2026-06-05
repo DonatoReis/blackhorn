@@ -71,14 +71,18 @@
     "selected": "SELECCIONADOS"
   },
   "detail": {
+    "asset": "ASSET",
     "module": "MÓDULO",
     "confidence": "CONFIANZA",
     "riskScore": "PUNTUACIÓN DE RIESGO",
     "evidence": "EVIDENCIAS",
+    "evidenceCount": "{{count}} item(s)",
     "evidenceIntegrity": "INTEGRIDAD DE LA EVIDENCIA",
     "integrity": "Integridad",
     "fingerprint": "Huella digital",
     "integrityDesc": "Score basado en confianza, cantidad de evidencias, referencias/etiquetas y peso de riesgo.",
+    "riskDecision": "Decisión de riesgo",
+    "factor": "factor",
     "status": "ESTADO",
     "description": "DESCRIPCIÓN",
     "remediation": "REMEDIACIÓN",
@@ -130,6 +134,7 @@
   "errors": {
     "saveNotes": "Error al guardar notas: {{error}}",
     "saveTags": "Error al guardar etiquetas: {{error}}",
+    "clipboardUnavailable": "API de portapapeles no disponible",
     "copyMarkdown": "Error al copiar Markdown: {{error}}",
     "updateStatus": "Error al actualizar estado: {{error}}"
   }

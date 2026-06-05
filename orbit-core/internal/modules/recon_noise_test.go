@@ -53,7 +53,7 @@ func TestProbeRedirect_OnlyCountsActual3xx(t *testing.T) {
 			return http.ErrUseLastResponse
 		},
 	}
-	loc, code := probeRedirect(client, ts.URL)
+	loc, code := probeRedirect(t.Context(), client, ts.URL)
 	if code >= 300 && code < 400 {
 		t.Errorf("probeRedirect: status 200 não deve ser tratado como redirect, got code=%d loc=%q", code, loc)
 	}
@@ -75,7 +75,7 @@ func TestProbeRedirect_Real3xxIsDetected(t *testing.T) {
 			return http.ErrUseLastResponse
 		},
 	}
-	loc, code := probeRedirect(client, ts.URL)
+	loc, code := probeRedirect(t.Context(), client, ts.URL)
 	if code != 302 {
 		t.Errorf("probeRedirect: esperava 302, got %d", code)
 	}
@@ -147,7 +147,7 @@ func TestGraphQLValidatesContent(t *testing.T) {
 	}
 
 	// Soft-404 não deve passar a validação
-	code, body := gqlPost(client, softServer.URL+"/graphql", gqlTypenameQuery)
+	code, body := gqlPost(t.Context(), client, softServer.URL+"/graphql", gqlTypenameQuery)
 	if code == 200 {
 		hasData := strings.Contains(body, `"data"`) || strings.Contains(body, `"__typename"`)
 		if hasData {
@@ -156,7 +156,7 @@ func TestGraphQLValidatesContent(t *testing.T) {
 	}
 
 	// GraphQL real deve passar
-	code, body = gqlPost(client, gqlServer.URL+"/graphql", gqlTypenameQuery)
+	code, body = gqlPost(t.Context(), client, gqlServer.URL+"/graphql", gqlTypenameQuery)
 	if code != 200 {
 		t.Errorf("GraphQL server deve retornar 200, got %d", code)
 	}

@@ -1,6 +1,6 @@
 [package]
 name = "blackhorn"
-version = "0.1.4"
+version = "0.1.5"
 description = "BLACKHORN Security Orchestrator"
 authors = []
 edition = "2021"

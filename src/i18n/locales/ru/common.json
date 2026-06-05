@@ -25,7 +25,16 @@
   },
   "core": {
     "online": "ЯДРО ОНЛАЙН",
-    "offline": "ЯДРО ОФЛАЙН"
+    "offline": "ЯДРО ОФЛАЙН",
+    "onlineShort": "Ядро",
+    "offlineShort": "Офлайн",
+    "securityOrchestrator": "Оркестратор безопасности",
+    "boot": {
+      "syncingCore": "СИНХРОНИЗАЦИЯ ORBIT CORE",
+      "loadingToolRegistry": "ЗАГРУЗКА РЕЕСТРА ИНСТРУМЕНТОВ",
+      "verifyingAuthorization": "ПРОВЕРКА АВТОРИЗАЦИИ",
+      "secureChannelReady": "ЗАЩИЩЕННЫЙ КАНАЛ ГОТОВ"
+    }
   },
   "actions": {
     "start": "Начать скан",
@@ -139,6 +148,42 @@
       "copyFailed": "Копирование не удалось: {{error}}",
       "registryUnavailable": "Реестр инструментов недоступен",
       "registryUnavailableWithError": "Реестр инструментов недоступен: {{error}}"
+    }
+  },
+  "recon": {
+    "title": "Вывод разведки",
+    "description": "Сводный инвентарь разведки сохранён для триажа и отчётности.",
+    "targetFallback": "цель",
+    "empty": "Нормализованных assets разведки пока нет.",
+    "additional": "+{{count}} дополнительно",
+    "showing": "Отрисовано {{visible}}/{{total}} assets",
+    "showMore": "Показать +{{count}}",
+    "stats": {
+      "assets": "assets",
+      "inScope": "в области",
+      "types": "типы",
+      "highSignal": "высокий сигнал"
+    },
+    "columns": {
+      "type": "тип",
+      "value": "значение",
+      "scope": "область",
+      "seen": "замечено"
+    },
+    "scope": {
+      "yes": "да",
+      "no": "нет"
+    },
+    "types": {
+      "subdomain": "СУБДОМЕНЫ",
+      "url": "URL",
+      "ip": "IP",
+      "port": "ПОРТЫ",
+      "dns_record": "DNS",
+      "certificate": "СЕРТИФИКАТЫ",
+      "tech": "ТЕХНОЛОГИИ",
+      "bucket": "BUCKETS",
+      "repository": "РЕПОЗИТОРИИ"
     }
   },
   "errors": {

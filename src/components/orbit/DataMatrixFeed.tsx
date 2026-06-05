@@ -302,6 +302,8 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
   const queueRef = useRef<MatrixRow[]>([])
   const drainTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollFrameRef = useRef<number | null>(null)
+  const autoScrollFrameRef = useRef<number | null>(null)
+  const followScrollFrameRef = useRef<number | null>(null)
   const pausedRef = useRef(false)
   const autoScrollRef = useRef(false)
   const [viewport, setViewport] = useState({ scrollTop: 0, height: 320 })
@@ -391,17 +393,37 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
   function scrollToBottom() {
     const el = containerRef.current
     if (!el) return
+    if (autoScrollFrameRef.current != null) {
+      window.cancelAnimationFrame(autoScrollFrameRef.current)
+      autoScrollFrameRef.current = null
+    }
     autoScrollRef.current = true
     el.scrollTop = el.scrollHeight
-    window.requestAnimationFrame(() => {
+    autoScrollFrameRef.current = window.requestAnimationFrame(() => {
+      autoScrollFrameRef.current = null
       autoScrollRef.current = false
+    })
+  }
+
+  function scheduleScrollToBottom() {
+    if (followScrollFrameRef.current != null) {
+      window.cancelAnimationFrame(followScrollFrameRef.current)
+    }
+    followScrollFrameRef.current = window.requestAnimationFrame(() => {
+      followScrollFrameRef.current = null
+      scrollToBottom()
     })
   }
 
   useEffect(() => {
     if (!follow) return
-    const frame = window.requestAnimationFrame(scrollToBottom)
-    return () => window.cancelAnimationFrame(frame)
+    scheduleScrollToBottom()
+    return () => {
+      if (followScrollFrameRef.current != null) {
+        window.cancelAnimationFrame(followScrollFrameRef.current)
+        followScrollFrameRef.current = null
+      }
+    }
   }, [follow, rows.length])
 
   function handleMatrixScroll() {
@@ -426,6 +448,8 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
 
   useEffect(() => () => {
     if (scrollFrameRef.current != null) window.cancelAnimationFrame(scrollFrameRef.current)
+    if (autoScrollFrameRef.current != null) window.cancelAnimationFrame(autoScrollFrameRef.current)
+    if (followScrollFrameRef.current != null) window.cancelAnimationFrame(followScrollFrameRef.current)
   }, [])
 
   const modules = Array.from(new Set(rows.map(row => row.module))).sort()
@@ -469,10 +493,16 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
     const blob = new Blob([payload], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.href = url
-    link.download = `blackhorn-data-matrix-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    try {
+      link.href = url
+      link.download = `blackhorn-data-matrix-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+      link.style.display = 'none'
+      document.body.appendChild(link)
+      link.click()
+    } finally {
+      link.remove()
+      URL.revokeObjectURL(url)
+    }
   }
 
   return (
@@ -578,7 +608,7 @@ export function DataMatrixFeed({ events, active }: DataMatrixFeedProps) {
           onClick={() => {
             setFollow(value => {
               const next = !value
-              if (next) window.requestAnimationFrame(scrollToBottom)
+              if (next) scheduleScrollToBottom()
               return next
             })
           }}

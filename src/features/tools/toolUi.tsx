@@ -2,10 +2,10 @@ import type { ToolInfo } from '@/lib/tauri'
 import { useTranslation } from 'react-i18next'
 
 export const STATUS_CONFIG = {
-  installed: { color: 'var(--accent-teal)',   label: 'INSTALLED', labelKey: 'installed', dot: 'var(--accent-teal)' },
-  missing:   { color: 'var(--critical)',       label: 'MISSING',   labelKey: 'missing',   dot: 'var(--critical)' },
-  outdated:  { color: 'var(--medium)',         label: 'OUTDATED',  labelKey: 'outdated',  dot: 'var(--medium)' },
-  checking:  { color: 'var(--text-secondary)', label: 'CHECKING',  labelKey: 'checking',  dot: 'var(--text-secondary)' },
+  installed: { color: 'var(--accent-teal)',   labelKey: 'installed', dot: 'var(--accent-teal)' },
+  missing:   { color: 'var(--critical)',       labelKey: 'missing',   dot: 'var(--critical)' },
+  outdated:  { color: 'var(--medium)',         labelKey: 'outdated',  dot: 'var(--medium)' },
+  checking:  { color: 'var(--text-secondary)', labelKey: 'checking',  dot: 'var(--text-secondary)' },
 }
 
 export const TOOL_GROUPS: Record<string, string> = {

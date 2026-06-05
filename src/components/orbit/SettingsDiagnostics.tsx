@@ -123,17 +123,47 @@ export function CoreHealthViewer() {
   }, [])
 
   const rows = health ? [
-    ['CORE', health.version],
-    ['SCHEMA', health.schema_version ?? '—'],
-    ['DB', health.db_ok ? t('diagnostics.ok') : t('diagnostics.degraded')],
-    ['MODULES', String(health.modules ?? '—')],
-    ['PLATFORM', health.platform ? `${health.platform.os}/${health.platform.arch}` : '—'],
-    ['MEMORY', health.memory ? `${formatBytes(health.memory.heap_alloc_bytes)} heap / ${formatBytes(health.memory.sys_bytes)} sys` : '—'],
-    ['GC', health.memory ? String(health.memory.num_gc) : '—'],
-    ['PLAN CACHE', health.planner_cache ? `${health.planner_cache.entries}/${health.planner_cache.max_entries} · ${Math.round(health.planner_cache.hit_rate * 100)}% hit` : '—'],
-    ['CACHE OPS', health.planner_cache ? `${health.planner_cache.hits} hit / ${health.planner_cache.misses} miss` : '—'],
-    ['TOOLS DIR', health.tools_dir_ok ? t('diagnostics.writable') : t('diagnostics.check')],
+    [t('diagnostics.coreRows.core'), health.version],
+    [t('diagnostics.coreRows.schema'), health.schema_version ?? '—'],
+    [t('diagnostics.coreRows.db'), health.db_ok ? t('diagnostics.ok') : t('diagnostics.degraded')],
+    [t('diagnostics.coreRows.modules'), String(health.modules ?? '—')],
+    [t('diagnostics.coreRows.platform'), health.platform ? `${health.platform.os}/${health.platform.arch}` : '—'],
+    [
+      t('diagnostics.coreRows.memory'),
+      health.memory
+        ? t('diagnostics.memoryUsage', {
+            heap: formatBytes(health.memory.heap_alloc_bytes),
+            sys: formatBytes(health.memory.sys_bytes),
+          })
+        : '—',
+    ],
+    [t('diagnostics.coreRows.gc'), health.memory ? String(health.memory.num_gc) : '—'],
+    [
+      t('diagnostics.coreRows.planCache'),
+      health.planner_cache
+        ? t('diagnostics.planCacheStats', {
+            entries: health.planner_cache.entries,
+            maxEntries: health.planner_cache.max_entries,
+            hitRate: Math.round(health.planner_cache.hit_rate * 100),
+          })
+        : '—',
+    ],
+    [
+      t('diagnostics.coreRows.cacheOps'),
+      health.planner_cache
+        ? t('diagnostics.cacheOpsStats', {
+            hits: health.planner_cache.hits,
+            misses: health.planner_cache.misses,
+          })
+        : '—',
+    ],
+    [t('diagnostics.coreRows.toolsDir'), health.tools_dir_ok ? t('diagnostics.writable') : t('diagnostics.check')],
   ] : []
+  const statusLabel = health
+    ? health.status === 'ok'
+      ? t('diagnostics.ok')
+      : t('diagnostics.degraded')
+    : t('diagnostics.coreHealthUnavailable')
 
   return (
     <div style={{ border: '1px solid var(--border)', borderRadius: 8, background: 'var(--app-bg-base, var(--bg-base))', padding: 12 }}>
@@ -144,7 +174,7 @@ export function CoreHealthViewer() {
           boxShadow: health?.status === 'ok' ? '0 0 6px var(--accent-teal)' : 'none',
         }} />
         <span style={{ fontSize: 9, color: 'var(--text-secondary)', flex: 1 }}>
-          {health ? health.status.toUpperCase() : t('diagnostics.coreHealthUnavailable')}
+          {statusLabel}
         </span>
         <button
           type="button"

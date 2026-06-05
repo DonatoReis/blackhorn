@@ -25,7 +25,16 @@
   },
   "core": {
     "online": "CORE ONLINE",
-    "offline": "CORE OFFLINE"
+    "offline": "CORE OFFLINE",
+    "onlineShort": "Core",
+    "offlineShort": "Offline",
+    "securityOrchestrator": "Security Orchestrator",
+    "boot": {
+      "syncingCore": "SYNCING ORBIT CORE",
+      "loadingToolRegistry": "LOADING TOOL REGISTRY",
+      "verifyingAuthorization": "VERIFYING AUTHORIZATION",
+      "secureChannelReady": "SECURE CHANNEL READY"
+    }
   },
   "actions": {
     "start": "Start Scan",
@@ -139,6 +148,42 @@
       "copyFailed": "Copy failed: {{error}}",
       "registryUnavailable": "Tool registry unavailable",
       "registryUnavailableWithError": "Tool registry unavailable: {{error}}"
+    }
+  },
+  "recon": {
+    "title": "Recon output",
+    "description": "Consolidated reconnaissance inventory preserved for triage and reporting.",
+    "targetFallback": "target",
+    "empty": "No normalized recon assets yet.",
+    "additional": "+{{count}} additional",
+    "showing": "{{visible}}/{{total}} assets rendered",
+    "showMore": "Show +{{count}}",
+    "stats": {
+      "assets": "assets",
+      "inScope": "in scope",
+      "types": "types",
+      "highSignal": "high signal"
+    },
+    "columns": {
+      "type": "type",
+      "value": "value",
+      "scope": "scope",
+      "seen": "seen"
+    },
+    "scope": {
+      "yes": "yes",
+      "no": "no"
+    },
+    "types": {
+      "subdomain": "SUBDOMAINS",
+      "url": "URLS",
+      "ip": "IPS",
+      "port": "PORTS",
+      "dns_record": "DNS",
+      "certificate": "CERTIFICATES",
+      "tech": "TECHNOLOGIES",
+      "bucket": "BUCKETS",
+      "repository": "REPOSITORIES"
     }
   },
   "errors": {

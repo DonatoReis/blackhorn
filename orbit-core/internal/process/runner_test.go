@@ -95,6 +95,16 @@ func TestCommandPreviewRedactsSensitiveHeaders(t *testing.T) {
 	}
 }
 
+func TestCommandPreviewIsBounded(t *testing.T) {
+	got := commandPreview("/bin/tool", []string{strings.Repeat("a", maxCommandPreviewBytes*2)})
+	if len(got) > maxCommandPreviewBytes {
+		t.Fatalf("commandPreview length = %d, want <= %d", len(got), maxCommandPreviewBytes)
+	}
+	if !strings.HasSuffix(got, "…") {
+		t.Fatalf("commandPreview should indicate truncation, got suffix %q", got[len(got)-3:])
+	}
+}
+
 func TestRunnerRedactsSensitivePreviews(t *testing.T) {
 	dataDir := t.TempDir()
 	toolsDir := filepath.Join(dataDir, "tools")

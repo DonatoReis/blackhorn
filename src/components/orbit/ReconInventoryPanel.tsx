@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Asset, Finding } from '../../lib/tauri'
 import { AssetRadar } from './AssetRadar'
 
@@ -32,19 +34,22 @@ const TYPE_LABELS: Record<string, string> = {
   repository: 'REPOSITORIOS',
 }
 
+const RECON_ASSET_INITIAL_LIMIT = 80
+const RECON_ASSET_PAGE_SIZE = 80
+
 function colorForType(type: string) {
   return TYPE_COLORS[type] ?? 'var(--text-muted)'
 }
 
-function labelForType(type: string) {
+function fallbackTypeLabel(type: string) {
   return TYPE_LABELS[type] ?? type.replace(/_/g, ' ').toUpperCase()
 }
 
-function formatAssetTime(value?: string) {
+function formatAssetTime(value?: string, locale?: string) {
   if (!value) return '--:--'
   const ms = Date.parse(value)
   return Number.isFinite(ms)
-    ? new Date(ms).toLocaleTimeString('pt-BR', { hour12: false })
+    ? new Date(ms).toLocaleTimeString(locale || undefined, { hour12: false })
     : '--:--'
 }
 
@@ -56,6 +61,8 @@ function sortedAssets(assets: Asset[]) {
 }
 
 export function ReconInventoryPanel({ target = '', assets, findings, variant = 'full' }: ReconInventoryPanelProps) {
+  const { t, i18n } = useTranslation('common')
+  const [assetVisibleLimit, setAssetVisibleLimit] = useState(RECON_ASSET_INITIAL_LIMIT)
   const counts = new Map<string, Asset[]>()
   for (const asset of assets) {
     const group = counts.get(asset.type) ?? []
@@ -67,10 +74,17 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
     .sort((a, b) => b.items.length - a.items.length || a.type.localeCompare(b.type))
 
   const orderedAssets = sortedAssets(assets)
+  const visibleAssets = orderedAssets.slice(0, assetVisibleLimit)
+  const hiddenAssetCount = Math.max(0, orderedAssets.length - visibleAssets.length)
   const inScope = assets.filter(asset => asset.in_scope).length
   const criticalAssets = assets.filter(asset => asset.criticality >= 2).length
   const highSignalFindings = findings.filter(finding => ['critical', 'high'].includes(finding.severity.toLowerCase())).length
   const radarSize = variant === 'compact' ? 238 : 286
+  const labelForType = (type: string) => t(`recon.types.${type}`, { defaultValue: fallbackTypeLabel(type) })
+
+  useEffect(() => {
+    setAssetVisibleLimit(RECON_ASSET_INITIAL_LIMIT)
+  }, [assets.length, target, variant])
 
   return (
     <section style={{
@@ -95,10 +109,10 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
             letterSpacing: '0.24em',
             textTransform: 'uppercase',
           }}>
-            Recon output
+            {t('recon.title')}
           </div>
           <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-            Inventario consolidado do reconhecimento preservado para triagem e relatorio.
+            {t('recon.description')}
           </div>
         </div>
         <div style={{
@@ -114,7 +128,7 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
         }}>
-          {target || 'target'}
+          {target || t('recon.targetFallback')}
         </div>
       </div>
 
@@ -153,10 +167,10 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
             gap: 8,
           }}>
             {[
-              { label: 'assets', value: assets.length, color: 'var(--accent-teal)' },
-              { label: 'em escopo', value: inScope, color: 'var(--text-secondary)' },
-              { label: 'tipos', value: groups.length, color: 'var(--accent-orange)' },
-              { label: 'alta sinalizacao', value: highSignalFindings || criticalAssets, color: highSignalFindings ? 'var(--critical)' : 'var(--medium)' },
+              { label: t('recon.stats.assets'), value: assets.length, color: 'var(--accent-teal)' },
+              { label: t('recon.stats.inScope'), value: inScope, color: 'var(--text-secondary)' },
+              { label: t('recon.stats.types'), value: groups.length, color: 'var(--accent-orange)' },
+              { label: t('recon.stats.highSignal'), value: highSignalFindings || criticalAssets, color: highSignalFindings ? 'var(--critical)' : 'var(--medium)' },
             ].map(stat => (
               <div key={stat.label} style={{
                 border: '1px solid var(--border)',
@@ -184,7 +198,7 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
                 border: '1px dashed var(--border)',
                 borderRadius: 7,
               }}>
-                Nenhum asset de recon normalizado ainda.
+                {t('recon.empty')}
               </div>
             ) : groups.map(group => (
               <div key={group.type} style={{
@@ -232,7 +246,7 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
                   ))}
                   {group.items.length > 3 && (
                     <div style={{ color: 'var(--text-muted)', fontSize: 7, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                      +{group.items.length - 3} adicionais
+                      {t('recon.additional', { count: group.items.length - 3 })}
                     </div>
                   )}
                 </div>
@@ -258,13 +272,13 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
                 letterSpacing: '0.18em',
                 textTransform: 'uppercase',
               }}>
-                <span>tipo</span>
-                <span>valor</span>
-                <span>escopo</span>
-                <span>visto</span>
+                <span>{t('recon.columns.type')}</span>
+                <span>{t('recon.columns.value')}</span>
+                <span>{t('recon.columns.scope')}</span>
+                <span>{t('recon.columns.seen')}</span>
               </div>
               <div style={{ maxHeight: variant === 'compact' ? 220 : 280, overflowY: 'auto' }}>
-                {orderedAssets.map(asset => {
+                {visibleAssets.map(asset => {
                   const color = colorForType(asset.type)
                   return (
                     <div key={`${asset.type}:${asset.value}`} style={{
@@ -282,15 +296,48 @@ export function ReconInventoryPanel({ target = '', assets, findings, variant = '
                         {asset.value}
                       </span>
                       <span style={{ color: asset.in_scope ? 'var(--accent-teal)' : 'var(--text-muted)', fontSize: 8, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                        {asset.in_scope ? 'sim' : 'nao'}
+                        {asset.in_scope ? t('recon.scope.yes') : t('recon.scope.no')}
                       </span>
                       <span style={{ color: 'var(--text-muted)', fontSize: 8, fontVariantNumeric: 'tabular-nums' }}>
-                        {formatAssetTime(asset.first_seen || asset.last_seen)}
+                        {formatAssetTime(asset.first_seen || asset.last_seen, i18n.language)}
                       </span>
                     </div>
                   )
                 })}
               </div>
+              {hiddenAssetCount > 0 && (
+                <div style={{
+                  padding: '8px 10px',
+                  borderTop: '1px solid var(--border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                }}>
+                  <span style={{ color: 'var(--text-muted)', fontSize: 7, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                    {t('recon.showing', { visible: visibleAssets.length, total: orderedAssets.length })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAssetVisibleLimit(limit => Math.min(orderedAssets.length, limit + RECON_ASSET_PAGE_SIZE))}
+                    style={{
+                      padding: '4px 9px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(0,200,204,0.24)',
+                      background: 'rgba(0,200,204,0.06)',
+                      color: 'var(--accent-teal)',
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      fontSize: 7,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {t('recon.showMore', { count: Math.min(RECON_ASSET_PAGE_SIZE, hiddenAssetCount) })}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

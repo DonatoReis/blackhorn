@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"context"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -271,6 +272,7 @@ func classifyBody(body string, headers http.Header) (soft bool, antiBot bool) {
 // Soft404Prober detecta hosts que retornam 200 para qualquer path (wildcard 200)
 // comparando o conteúdo da URL alvo com um sibling inválido sintético.
 type Soft404Prober struct {
+	ctx    context.Context
 	client *http.Client
 	// cache: hostKey → fingerprint do sibling inválido (0 = host normal, maxUint64 = wildcard soft404)
 	cache map[string]uint64
@@ -280,18 +282,17 @@ type Soft404Prober struct {
 const wildcardSentinel = ^uint64(0)
 
 // NewSoft404Prober cria um prober com timeout configurável.
-func NewSoft404Prober(timeout time.Duration) *Soft404Prober {
+func NewSoft404Prober(ctx context.Context, timeout time.Duration) *Soft404Prober {
 	if timeout == 0 {
 		timeout = 6 * time.Second
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	return &Soft404Prober{
-		client: &http.Client{
-			Timeout: timeout,
-			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
-		cache: make(map[string]uint64),
+		ctx:    ctx,
+		client: newModuleNoRedirectHTTPClient(timeout),
+		cache:  make(map[string]uint64),
 	}
 }
 
@@ -316,7 +317,7 @@ func invalidSibling(rawURL string) string {
 
 // fetchBody faz GET e retorna (body, headers, statusCode).
 func (p *Soft404Prober) fetchBody(rawURL string) (string, http.Header, int) {
-	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(p.ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return "", nil, 0
 	}

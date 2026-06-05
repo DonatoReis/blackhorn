@@ -23,21 +23,21 @@ async function copyMarkdown(f: Finding, i18nT: FindingsT) {
   const md = [
     `## [${f.severity}] ${f.title}`,
     ``,
-    `**Asset:** \`${f.asset}\`  `,
+    `**${i18nT('detail.asset')}:** \`${f.asset}\`  `,
     `**${i18nT('detail.module')}:** \`${f.module}\`  `,
     `**${i18nT('detail.riskScore')}:** ${f.riskScore.toFixed(1)}  `,
     `**${i18nT('detail.confidence')}:** ${f.confidence.toUpperCase()}  `,
-    `**${i18nT('detail.evidence')}:** ${f.evidenceCount} item(s)  `,
+    `**${i18nT('detail.evidence')}:** ${i18nT('detail.evidenceCount', { count: f.evidenceCount })}  `,
     `**${i18nT('detail.fingerprint')}:** \`${findingFingerprint(f)}\`  `,
     `**${i18nT('detail.status')}:** ${i18nT(`status.${f.status}`)}`,
     ``,
-    ...(f.riskExplanation ? [`### Risk decision`, f.riskExplanation, ``] : []),
+    ...(f.riskExplanation ? [`### ${i18nT('detail.riskDecision')}`, f.riskExplanation, ``] : []),
     `### ${i18nT('detail.description')}`,
     f.description,
     ...(f.remediation ? [``, `### ${i18nT('detail.remediation')}`, f.remediation] : []),
-    ...(f.cveIds.length > 0 ? [``, `**CVEs:** ${f.cveIds.join(', ')}`] : []),
+    ...(f.cveIds.length > 0 ? [``, `**${i18nT('detail.cves')}:** ${f.cveIds.join(', ')}`] : []),
   ].join('\n')
-  if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
+  if (!navigator.clipboard?.writeText) throw new Error(i18nT('errors.clipboardUnavailable'))
   await navigator.clipboard.writeText(md)
 }
 
@@ -222,7 +222,7 @@ export function FindingDetailPanel({
           }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
               <div style={{ fontSize: 7, letterSpacing: '0.14em', color: 'var(--medium)', textTransform: 'uppercase' }}>
-                Risk decision
+                {i18nT('detail.riskDecision')}
               </div>
               {finding.riskBand && (
                 <span style={{
@@ -251,7 +251,7 @@ export function FindingDetailPanel({
                     alignItems: 'baseline',
                   }}>
                     <span style={{ fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-                      {factor.name || 'factor'}
+                      {factor.name || i18nT('detail.factor')}
                     </span>
                     <span style={{ fontSize: 8, color: 'var(--text-secondary)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {factor.value.toFixed(2)} {factor.impact}
