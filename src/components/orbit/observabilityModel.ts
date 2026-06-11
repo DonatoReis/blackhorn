@@ -1,4 +1,5 @@
 import type { Decision, ModulePreview, ScanMetrics } from '@/lib/tauri'
+import { isParserGapDecisionReason } from '@/lib/moduleOutcome'
 
 export type DecisionFilter = 'all' | Decision['action']
 
@@ -232,7 +233,7 @@ export function deriveQualitySignals(
   const failed = completedDecisions.filter(decision => decision.action === 'failed')
   const skipped = completedDecisions.filter(decision => decision.action === 'skipped')
   const withEvidence = executed.filter(decision => decision.outputs > 0)
-  const parserGapCount = executed.filter(decision => decision.outputs === 0).length
+  const parserGapCount = executed.filter(decision => isParserGapDecisionReason(decision.reason)).length
   const explained = completedDecisions.filter(decision => decision.reason.trim().length > 0).length
   const directPolicySkips = planModules.filter(module => module.disabled || module.disabled_reason).length
 

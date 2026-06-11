@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -45,7 +46,20 @@ const (
 func (m *TestsslModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	target := testsslTarget(ctx)
 	workDir := filepath.Join(os.TempDir(), "orbit-testssl-"+sanitizeDirName(target))
-	moduleID := m.ID()
+	timeoutEnv, includeInternalTimeouts := testsslTimeoutConfig()
+	args := testsslArgs(ctx, includeInternalTimeouts, target)
+	return &Command{
+		Binary:         "testssl.sh",
+		Args:           args,
+		Env:            timeoutEnv,
+		WorkDir:        workDir,
+		Timeout:        10 * time.Minute,
+		AllowExitCodes: []int{0, 1, 2, 6, 7},
+	}, nil
+}
+
+func testsslArgs(ctx *ScanContext, includeInternalTimeouts bool, target string) []string {
+	moduleID := "web.testssl"
 	args := []string{"--color", "0"}
 	if optionBool(ctx, moduleID, "quiet", true) {
 		args = append(args, "--quiet")
@@ -53,21 +67,34 @@ func (m *TestsslModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	if dnsMode := optionString(ctx, moduleID, "nodns", "min"); dnsMode != "none" {
 		args = append(args, "--nodns", dnsMode)
 	}
-	args = append(args,
-		"--connect-timeout", strconv.Itoa(optionInt(ctx, moduleID, "connect_timeout", 10, 1, 120)),
-		"--openssl-timeout", strconv.Itoa(optionInt(ctx, moduleID, "openssl_timeout", 10, 1, 120)),
-	)
+	if includeInternalTimeouts {
+		args = append(args,
+			"--connect-timeout", strconv.Itoa(optionInt(ctx, moduleID, "connect_timeout", 10, 1, 120)),
+			"--openssl-timeout", strconv.Itoa(optionInt(ctx, moduleID, "openssl_timeout", 10, 1, 120)),
+		)
+	}
 	if optionBool(ctx, moduleID, "fast", true) {
 		args = append(args, "--fast")
 	}
 	args = append(args, "--jsonfile-pretty", testsslResultFile, target)
-	return &Command{
-		Binary:         "testssl.sh",
-		Args:           args,
-		WorkDir:        workDir,
-		Timeout:        10 * time.Minute,
-		AllowExitCodes: []int{0, 1, 2, 6, 7},
-	}, nil
+	return args
+}
+
+func testsslTimeoutConfig() ([]string, bool) {
+	if _, err := exec.LookPath("timeout"); err == nil {
+		return nil, true
+	}
+
+	for _, dir := range []string{
+		"/opt/homebrew/opt/coreutils/libexec/gnubin",
+		"/usr/local/opt/coreutils/libexec/gnubin",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, "timeout")); err == nil {
+			return []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH")}, true
+		}
+	}
+
+	return nil, false
 }
 
 // ParseLine é no-op: testssl.sh emite apenas texto de progresso no stdout

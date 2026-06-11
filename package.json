@@ -1,6 +1,6 @@
 {
   "name": "blackhorn",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,9 +15,11 @@
     "audit:guides": "node scripts/audit-guides.mjs",
     "audit:repo": "node scripts/audit-guides.mjs --repo-only",
     "security:secrets": "node scripts/secret-scan.mjs",
+    "i18n:check": "node scripts/i18n-consistency.mjs",
     "format:check": "node scripts/check-format.mjs",
     "test:e2e": "node scripts/e2e-main-flow.mjs",
     "test:ui": "node scripts/ui-contracts.mjs",
+    "test:module-outcomes": "node scripts/module-outcome-contracts.mjs",
     "test:smoke": "node scripts/smoke-tauri.mjs",
     "ipc:bench": "node scripts/ipc-payload-bench.mjs",
     "release:version-check": "node scripts/release-version-check.mjs",

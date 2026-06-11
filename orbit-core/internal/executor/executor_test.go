@@ -164,6 +164,36 @@ func TestOutputPreviewEventLimiterAllowsInterval(t *testing.T) {
 	}
 }
 
+func TestStageConcurrencyLimitBoundsFanout(t *testing.T) {
+	cases := []struct {
+		modules int
+		want    int
+	}{
+		{0, 1},
+		{1, 1},
+		{2, 2},
+		{maxConcurrentStageModules, maxConcurrentStageModules},
+		{maxConcurrentStageModules + 10, maxConcurrentStageModules},
+	}
+	for _, tc := range cases {
+		if got := stageConcurrencyLimit(tc.modules); got != tc.want {
+			t.Fatalf("stageConcurrencyLimit(%d) = %d, want %d", tc.modules, got, tc.want)
+		}
+	}
+}
+
+func TestAcquireStageSlotHonorsCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	slots := make(chan struct{}, 1)
+	if !acquireStageSlot(ctx, slots) {
+		t.Fatal("first slot should be acquired")
+	}
+	cancel()
+	if acquireStageSlot(ctx, slots) {
+		t.Fatal("canceled context should prevent waiting for another slot")
+	}
+}
+
 func TestDirectSubdomainSeedsActiveModules(t *testing.T) {
 	scan := &db.Scan{ID: "scan-1", Profile: "standard"}
 	target := &db.Target{

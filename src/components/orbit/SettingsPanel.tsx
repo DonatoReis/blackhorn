@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatTauriError, orbit } from '@/lib/tauri'
+import { checkForAppUpdate, installAppUpdate } from '@/features/system/systemClient'
+import { formatTauriError } from '@/lib/tauri'
 import { changeLanguage, SUPPORTED_LANGUAGES } from '@/i18n'
 import {
   DEFAULT_APP_SETTINGS,
@@ -234,7 +235,7 @@ export function SettingsPanel({ open, settings, savedAt, onChange, onClose }: Se
   async function handleCheckUpdate() {
     setUpdateStatus(t('diagnostics.checking'))
     try {
-      setUpdateStatus(await orbit.checkForAppUpdate())
+      setUpdateStatus(await checkForAppUpdate())
     } catch (err) {
       setUpdateStatus(formatTauriError(err))
     }
@@ -243,7 +244,7 @@ export function SettingsPanel({ open, settings, savedAt, onChange, onClose }: Se
   async function handleInstallUpdate() {
     setUpdateStatus(t('diagnostics.installingUpdate'))
     try {
-      setUpdateStatus(await orbit.installAppUpdate())
+      setUpdateStatus(await installAppUpdate())
     } catch (err) {
       setUpdateStatus(formatTauriError(err))
     }

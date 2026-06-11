@@ -5,6 +5,21 @@ import { OnboardingOverlay } from './components/orbit/OnboardingOverlay'
 import { AppSidebar } from './app/AppSidebar'
 import { AppRoutes } from './app/AppRoutes'
 import { QuickTargetApp } from './app/QuickTargetApp'
+import { setModuleTimeouts } from './features/tools/moduleSettingsClient'
+import { checkToolsFull } from './features/tools/toolsClient'
+import { updateFindingStatus } from './features/findings/findingsClient'
+import {
+  analyzeTarget,
+  approveScan,
+  cancelScan,
+  getScanSnapshot,
+  getScanSummary,
+  pauseScan,
+  previewScanModulePolicy,
+  resumeScan,
+  retryModule,
+  startScan,
+} from './features/scans/scanClient'
 import { isRetryRunningConflict, rateLimitForProfile } from './app/appRuntime'
 import { useAppSettingsState } from './app/useAppSettingsState'
 import { useCoreHealth } from './app/useCoreHealth'
@@ -13,7 +28,8 @@ import { useNoticeState } from './app/useNoticeState'
 import { useQuickTargetPlanListener } from './app/useQuickTargetPlanListener'
 import { useRecentScansState } from './app/useRecentScansState'
 import type { Screen } from './app/navigation'
-import { formatTauriError, orbit, type FindingStatus, type ScanProfile } from './lib/tauri'
+import { formatTauriError, type FindingStatus, type ScanProfile } from './lib/tauri'
+import { exportEvidence, generateReport } from './features/reports/reportClient'
 import { useScan } from './hooks/useScan'
 import { useScanStore } from './store/scan'
 import { fingerprintLogValue, logEvent } from './lib/logger'
@@ -102,7 +118,7 @@ export default function App() {
     setProfile(selectedProfile)
     useScanStore.getState().reset()
     try {
-      const plan = await orbit.analyzeTarget({
+      const plan = await analyzeTarget({
         raw_input: t,
         project_id: "",
         profile: selectedProfile,
@@ -134,9 +150,9 @@ export default function App() {
     if (!plan) return
     try {
       const selectedDisabledModules = disabledModules ?? []
-      const modulePolicy = await orbit.previewScanModulePolicy(plan.scan_id, selectedDisabledModules, moduleStages)
+      const modulePolicy = await previewScanModulePolicy(plan.scan_id, selectedDisabledModules, moduleStages)
       const requiredModules = new Set(modulePolicy.effective_modules)
-      const toolState = await orbit.checkToolsFull()
+      const toolState = await checkToolsFull()
       const missingTools = toolState.tools.filter(tool =>
         tool.status === 'missing' && tool.required_for.some(moduleId => requiredModules.has(moduleId))
       )
@@ -154,7 +170,7 @@ export default function App() {
         return
       }
 
-      await orbit.setModuleTimeouts(appSettings.moduleTimeouts)
+      await setModuleTimeouts(appSettings.moduleTimeouts)
 
       const startOptions = {
         disabledModules: selectedDisabledModules,
@@ -162,9 +178,9 @@ export default function App() {
         ...(moduleStages ? { moduleStages } : {}),
       }
       if (plan.requires_approval) {
-        await orbit.approveScan(plan.scan_id, startOptions)
+        await approveScan(plan.scan_id, startOptions)
       } else {
-        await orbit.startScan(plan.scan_id, startOptions)
+        await startScan(plan.scan_id, startOptions)
       }
       useScanStore.getState().setStatus('running')
       rememberScan({
@@ -199,8 +215,8 @@ export default function App() {
     const scanId = useScanStore.getState().activeScanId
     if (scanId) {
       try {
-        await orbit.cancelScan(scanId)
-        const summary = await orbit.getScanSummary(scanId)
+        await cancelScan(scanId)
+        const summary = await getScanSummary(scanId)
         useScanStore.getState().setSummary(summary)
         if (summary.status === 'cancelled') {
           logEvent('warn', 'scan.cancelled', { scanId })
@@ -221,7 +237,7 @@ export default function App() {
     const scanId = useScanStore.getState().activeScanId
     if (scanId) {
       try {
-        await orbit.pauseScan(scanId)
+        await pauseScan(scanId)
         useScanStore.getState().setStatus('paused')
         logEvent('info', 'scan.pause_requested', { scanId })
       } catch (err) {
@@ -236,7 +252,7 @@ export default function App() {
     const scanId = useScanStore.getState().activeScanId
     if (scanId) {
       try {
-        await orbit.resumeScan(scanId)
+        await resumeScan(scanId)
         useScanStore.getState().setStatus('running')
         logEvent('info', 'scan.resume_requested', { scanId })
       } catch (err) {
@@ -261,7 +277,7 @@ export default function App() {
     }
     try {
       const moduleName = scanState.moduleStates[moduleId]?.name ?? moduleId
-      await orbit.retryModule(scanId, moduleId)
+      await retryModule(scanId, moduleId)
       useScanStore.getState().setModuleStarted(moduleId, moduleName, useScanStore.getState().moduleStates[moduleId]?.stage)
       logEvent('info', 'scan.module_retry_requested', { scanId, moduleId })
       pushNotice({ kind: 'success', message: `Retry iniciado: ${moduleName}` })
@@ -269,7 +285,7 @@ export default function App() {
       const message = errorMessage(err)
       if (isRetryRunningConflict(message)) {
         try {
-          const summary = await orbit.getScanSummary(scanId)
+          const summary = await getScanSummary(scanId)
           useScanStore.getState().setSummary(summary)
         } catch {
           useScanStore.getState().setStatus('running')
@@ -298,9 +314,9 @@ export default function App() {
           pushNotice({ kind: 'error', message: 'Nenhuma evidência disponível para exportar em ZIP.' })
           return
         }
-        path = await orbit.exportEvidence(firstFinding.id)
+        path = await exportEvidence(firstFinding.id)
       } else {
-        path = await orbit.generateReport(scanState.activeScanId, fmt, reportType ?? 'technical')
+        path = await generateReport(scanState.activeScanId, fmt, reportType ?? 'technical')
       }
       logEvent('info', 'report.exported', { scanId: scanState.activeScanId, format: fmt, pathHash: fingerprintLogValue(path) })
       pushNotice({ kind: 'success', message: `Exportado: ${path}` })
@@ -312,7 +328,7 @@ export default function App() {
 
   async function handleFindingStatusChange(id: string, status: FindingStatus) {
     try {
-      await orbit.updateFindingStatus(id, status)
+      await updateFindingStatus(id, status)
       useScanStore.getState().updateFindingStatus(id, status)
     } catch (err) {
       pushNotice({ kind: 'error', message: `Falha ao atualizar finding: ${errorMessage(err)}` })
@@ -347,7 +363,7 @@ export default function App() {
     useScanStore.getState().reset()
     useScanStore.getState().setActiveScan(recent.scanId)
     try {
-      const snapshot = await orbit.getScanSnapshot(recent.scanId)
+      const snapshot = await getScanSnapshot(recent.scanId)
       if (!snapshot.summary) throw new Error(snapshot.errors.summary ?? 'Resumo do scan indisponível')
       useScanStore.getState().setSummary(snapshot.summary)
       snapshot.jobs?.forEach(job => useScanStore.getState().setModuleFromJob(job))

@@ -11,8 +11,31 @@ func TestParamSpiderBuildCommandStreamsURLs(t *testing.T) {
 	if cmd.Binary != "paramspider" {
 		t.Fatalf("binary = %q, want paramspider", cmd.Binary)
 	}
-	// Verifica apenas os args essenciais (ordem pode variar, --exclude-sources foi adicionado)
-	wantSubset := []string{"-d", "example.com", "-s", "--exclude-sources", "waybackmachine"}
+	// Verifica apenas os args essenciais; --exclude-sources é opt-in porque nem
+	// todas as versões do ParamSpider aceitam esse argumento.
+	wantSubset := []string{"-d", "example.com", "-s"}
+	for _, w := range wantSubset {
+		if !containsArg(cmd.Args, w) {
+			t.Fatalf("args = %#v, missing expected arg %q", cmd.Args, w)
+		}
+	}
+	if containsArg(cmd.Args, "--exclude-sources") {
+		t.Fatalf("args = %#v, --exclude-sources should be opt-in", cmd.Args)
+	}
+}
+
+func TestParamSpiderBuildCommandAddsExplicitExcludeSources(t *testing.T) {
+	m := &ParamSpiderModule{}
+	cmd, err := m.BuildCommand(&ScanContext{
+		RootDomain: "example.com",
+		ModuleOptions: map[string]map[string]any{
+			m.ID(): {"exclude_sources": "waybackmachine"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("BuildCommand error: %v", err)
+	}
+	wantSubset := []string{"--exclude-sources", "waybackmachine"}
 	for _, w := range wantSubset {
 		if !containsArg(cmd.Args, w) {
 			t.Fatalf("args = %#v, missing expected arg %q", cmd.Args, w)

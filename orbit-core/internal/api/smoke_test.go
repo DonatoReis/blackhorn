@@ -164,6 +164,60 @@ func TestWriteErrorKeepsClientErrorMessage(t *testing.T) {
 	}
 }
 
+func TestCrashRecoveryReturnsOpaqueJSONError(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/panic", nil)
+	rec := httptest.NewRecorder()
+	crashRecovery(t.TempDir())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("token=plain-secret")
+	})).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if got := rec.Header().Get("Content-Type"); !strings.Contains(got, "application/json") {
+		t.Fatalf("Content-Type = %q, want application/json", got)
+	}
+	var got map[string]string
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode error: %v", err)
+	}
+	if got["error"] != "internal server error" {
+		t.Fatalf("error = %q, want generic internal error", got["error"])
+	}
+	if strings.Contains(rec.Body.String(), "plain-secret") {
+		t.Fatalf("panic response leaked secret: %s", rec.Body.String())
+	}
+}
+
+func TestDecodeJSONBodyValidatesContentType(t *testing.T) {
+	var dst map[string]string
+
+	req := httptest.NewRequest(http.MethodPost, "/json", strings.NewReader(`{"ok":"yes"}`))
+	req.Header.Set("Content-Type", "text/plain")
+	if err := decodeJSONBody(httptest.NewRecorder(), req, &dst); err == nil || err.Error() != "content type must be application/json" {
+		t.Fatalf("text/plain error = %v, want content type validation error", err)
+	}
+
+	dst = nil
+	req = httptest.NewRequest(http.MethodPost, "/json", strings.NewReader(`{"ok":"yes"}`))
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	if err := decodeJSONBody(httptest.NewRecorder(), req, &dst); err != nil {
+		t.Fatalf("application/json with charset rejected: %v", err)
+	}
+	if dst["ok"] != "yes" {
+		t.Fatalf("decoded body = %+v, want ok=yes", dst)
+	}
+
+	dst = nil
+	req = httptest.NewRequest(http.MethodPost, "/json", strings.NewReader(`{"ok":"yes"}`))
+	if err := decodeJSONBody(httptest.NewRecorder(), req, &dst); err != nil {
+		t.Fatalf("missing content type rejected: %v", err)
+	}
+	if dst["ok"] != "yes" {
+		t.Fatalf("decoded body without content type = %+v, want ok=yes", dst)
+	}
+}
+
 func TestRouterAppliesSecurityAndRequestIDHeaders(t *testing.T) {
 	database, err := db.Open(t.TempDir())
 	if err != nil {

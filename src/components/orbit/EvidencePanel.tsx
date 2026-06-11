@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatTauriError, orbit, type Evidence } from '../../lib/tauri'
+import { exportEvidence, getFindingEvidence } from '../../features/reports/reportClient'
+import { formatTauriError, type Evidence } from '../../lib/tauri'
 
 const TYPE_ICONS: Record<string, string> = {
   'request_response': '⇄',
@@ -48,7 +49,7 @@ export function EvidencePanel({ findingId, evidenceCount }: Props) {
       setLoading(true)
       setError(null)
       try {
-        const data = await orbit.getFindingEvidence(findingId)
+        const data = await getFindingEvidence(findingId)
         if (!cancelled) setEvidences(data)
       } catch (err) {
         if (!cancelled) {
@@ -73,7 +74,7 @@ export function EvidencePanel({ findingId, evidenceCount }: Props) {
     setExporting(true)
     setError(null)
     try {
-      await orbit.exportEvidence(findingId)
+      await exportEvidence(findingId)
     } catch (err) {
       setError(t('evidenceStore.errors.export', { error: formatError(err) }))
     } finally {

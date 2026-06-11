@@ -49,10 +49,12 @@ jobs:
       - run: npm ci
       - run: npm run audit:repo
       - run: npm run security:secrets
+      - run: npm run i18n:check
       - run: npm audit --omit=dev
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:module-outcomes
       - run: npm run test:ui
       - run: npm run ipc:bench
       - run: npm run release:version-check
@@ -112,7 +114,9 @@ jobs:
       - run: npm ci
       - run: npm run audit:repo
       - run: npm run security:secrets
+      - run: npm run i18n:check
       - run: npm run format:check
+      - run: npm run test:module-outcomes
       - run: npm run test:ui
       - run: npm run ipc:bench
       - run: npm run release:version-check

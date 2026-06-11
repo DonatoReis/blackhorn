@@ -56,6 +56,12 @@ func (e *SSEEmitter) Emit(event string, payload any) {
 
 // handleSSE é o endpoint SSE que o Tauri escuta via EventSource.
 func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, "SSE not supported")
+		return
+	}
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -72,12 +78,6 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		s.emitter.mu.Unlock()
 		close(ch)
 	}()
-
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "SSE not supported", http.StatusInternalServerError)
-		return
-	}
 
 	// Envia heartbeat inicial
 	fmt.Fprintf(w, ": heartbeat\n\n")

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { formatTauriError, orbit, onScanEvent, type ToolInfo } from "@/lib/tauri";
+import { checkTools, downloadTools as invokeDownloadTools } from "@/features/tools/toolsClient";
+import { formatTauriError, onScanEvent, type ToolInfo } from "@/lib/tauri";
 
 export function useTools() {
   const [tools, setTools] = useState<ToolInfo[]>([]);
@@ -35,7 +36,7 @@ export function useTools() {
     const requestSeq = ++refreshSeqRef.current;
     setLoading(true);
     try {
-      const result = await orbit.checkTools();
+      const result = await checkTools();
       if (mountedRef.current && requestSeq === refreshSeqRef.current) {
         setTools(result);
         setRegistryError(null);
@@ -142,7 +143,7 @@ export function useTools() {
       toolIds.forEach((id) => delete next[id]);
       return next;
     });
-    await orbit.downloadTools(toolIds);
+    await invokeDownloadTools(toolIds);
   }
 
   const missingTools = tools.filter((t) => t.status === "missing");

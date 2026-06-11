@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { orbit, type NetworkTelemetry } from '../lib/tauri'
+import { getNetworkTelemetry } from '../features/system/systemClient'
+import type { NetworkTelemetry } from '../lib/tauri'
 
 export interface NetworkSignal {
   rxBps: number
@@ -125,7 +126,7 @@ export function useNetworkTelemetry(enabled: boolean): NetworkSignal {
       }
       inFlight = true
       try {
-        const current = await orbit.getNetworkTelemetry()
+        const current = await getNetworkTelemetry()
         if (cancelled) return
 
         const prev = previous.current

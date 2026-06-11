@@ -55,7 +55,7 @@ func (m *ArjunModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 		Binary:       "arjun",
 		Args:         args,
 		WorkDir:      workDir,
-		Timeout:      8 * time.Minute,
+		Timeout:      time.Duration(optionInt(ctx, moduleID, "command_timeout", 120, 30, 600)) * time.Second,
 		RateLimitKey: ctx.RootDomain,
 	}, nil
 }

@@ -56,7 +56,8 @@
     "executive": "Executivo"
   },
   "summary": {
-    "counts": "{{findings}} achado(s) · {{assets}} assets"
+    "counts": "{{findings}} achado(s) · {{assets}} assets",
+    "duplicateEvidence": "{{count}} evidências agrupadas"
   },
   "severity": {
     "critical": "Crítico",

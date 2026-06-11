@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatTauriError, orbit } from '../../lib/tauri'
+import { updateFindingNotes, updateFindingTags } from '../../features/findings/findingsClient'
+import { formatTauriError } from '../../lib/tauri'
 import { EvidencePanel } from './EvidencePanel'
 import {
   SEV_COLORS,
@@ -82,7 +83,7 @@ export function FindingDetailPanel({
     setSaveError(null)
     if (notesTimer.current) clearTimeout(notesTimer.current)
     notesTimer.current = setTimeout(() => {
-      orbit.updateFindingNotes(finding.id, v)
+      updateFindingNotes(finding.id, v)
         .catch(err => setSaveError(i18nT('errors.saveNotes', { error: formatError(err) })))
     }, 800)
   }
@@ -94,7 +95,7 @@ export function FindingDetailPanel({
     const next = [...localTags, t]
     setLocalTags(next); setTagInput('')
     setSaveError(null)
-    orbit.updateFindingTags(finding.id, next).catch(err => {
+    updateFindingTags(finding.id, next).catch(err => {
       setLocalTags(previous)
       setSaveError(i18nT('errors.saveTags', { error: formatError(err) }))
     })
@@ -105,7 +106,7 @@ export function FindingDetailPanel({
     const next = localTags.filter(x => x !== t)
     setLocalTags(next)
     setSaveError(null)
-    orbit.updateFindingTags(finding.id, next).catch(err => {
+    updateFindingTags(finding.id, next).catch(err => {
       setLocalTags(previous)
       setSaveError(i18nT('errors.saveTags', { error: formatError(err) }))
     })

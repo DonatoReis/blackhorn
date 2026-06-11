@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { ScanDAGWireframe } from '../components/orbit/ScanDAGWireframe'
 import { ModuleConfigPanel, type ModuleConfig } from '../components/orbit/ModuleConfigPanel'
 import { ModuleCard, StageFlowMap } from '../components/orbit/ScanPlanStageFlow'
+import { previewScanModulePolicy } from '../features/scans/scanClient'
+import { getModuleSettings, getModuleSettingsSchema, setModuleSettings } from '../features/tools/moduleSettingsClient'
 import {
   formatTauriError,
-  orbit,
   type BlockedModulePreview,
   type ModulePolicyPreview,
   type ModuleRuntimeSettings,
@@ -99,7 +100,7 @@ export function ScanPlan({
       return
     }
     let cancelled = false
-    Promise.all([orbit.getModuleSettingsSchema(), orbit.getModuleSettings()])
+    Promise.all([getModuleSettingsSchema(), getModuleSettings()])
       .then(([schemas, settings]) => {
         if (cancelled) return
         setSettingsSchemas(Object.fromEntries(schemas.map(schema => [schema.module_id, schema])))
@@ -149,7 +150,7 @@ export function ScanPlan({
     const disabled = selectedDisabledModules
     let cancelled = false
     setPolicyError(null); setPolicy(null); setPolicyLoading(true)
-    orbit.previewScanModulePolicy(plan.scan_id, disabled, activeStageIds)
+    previewScanModulePolicy(plan.scan_id, disabled, activeStageIds)
       .then(p => { if (!cancelled) { setPolicy(p); setPolicyLoading(false) } })
       .catch(err => { if (!cancelled) { setPolicy(null); setPolicyError(formatTauriError(err)); setPolicyLoading(false) } })
     return () => { cancelled = true }
@@ -272,7 +273,7 @@ export function ScanPlan({
 
   function handleRuntimeSettingsUpdate(moduleId: string, nextSettings: ModuleRuntimeSettings) {
     setRuntimeSettings(prev => ({ ...prev, [moduleId]: nextSettings }))
-    orbit.setModuleSettings(moduleId, nextSettings).catch(err => {
+    setModuleSettings(moduleId, nextSettings).catch(err => {
       logEvent('warn', 'scan_plan.module_settings_save_failed', {
         error: formatTauriError(err),
         moduleId,

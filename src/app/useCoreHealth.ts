@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { orbit, onScanEvent } from '../lib/tauri'
+import { coreHealth } from '../features/system/systemClient'
+import { onScanEvent } from '../lib/tauri'
 
 const CORE_HEALTH_ONLINE_MS = 30_000
 const CORE_HEALTH_OFFLINE_INITIAL_MS = 5_000
@@ -52,7 +53,7 @@ export function useCoreHealth() {
       if (inFlight) return
       inFlight = true
       try {
-        await orbit.coreHealth()
+        await coreHealth()
         lastOnline = true
         offlineFailures = 0
         if (mounted) {

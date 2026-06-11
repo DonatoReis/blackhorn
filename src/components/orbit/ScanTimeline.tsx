@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatTauriError, orbit, type AuditEvent } from '../../lib/tauri'
+import { getScanAuditLog } from '../../features/scans/scanClient'
+import { formatTauriError, type AuditEvent } from '../../lib/tauri'
 
 const ACTION_ICONS: Record<string, string> = {
   'scan.started':          '▶',
@@ -70,7 +71,7 @@ export function ScanTimeline({ scanId }: Props) {
 
     async function loadTimeline() {
       try {
-        const data = await orbit.getScanAuditLog(scanId)
+        const data = await getScanAuditLog(scanId)
         if (!cancelled) {
           setEvents(data)
           setError(null)

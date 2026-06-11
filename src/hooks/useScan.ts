@@ -1,12 +1,20 @@
 import { useEffect } from "react";
-import { formatTauriError, orbit, onScanEvent, type Asset, type Finding, type TargetInput } from "@/lib/tauri";
+import {
+  analyzeTarget,
+  approveScan as approveScanCommand,
+  cancelScan as cancelScanCommand,
+  getScanSnapshot,
+  pauseScan as pauseScanCommand,
+  resumeScan as resumeScanCommand,
+  startScan as startScanCommand,
+} from "@/features/scans/scanClient";
+import { formatTauriError, onScanEvent, type Asset, type Finding, type TargetInput } from "@/lib/tauri";
 import { useScanStore, type ModuleState as StoreModuleState } from "@/store/scan";
 
 const EVENT_RECONCILE_MS = 650;
 const EVENT_STORE_FLUSH_MS = 150;
 const FALLBACK_RECONCILE_ACTIVE_MS = 10_000;
 const FALLBACK_RECONCILE_IDLE_MS = 30_000;
-const FALLBACK_RECONCILE_HIDDEN_MS = 60_000;
 const SNAPSHOT_RECONCILE_LIMITS = { findingsLimit: 250, assetsLimit: 800 } as const;
 const MAX_PENDING_FINDINGS = 500;
 const MAX_PENDING_ASSETS = 800;
@@ -78,13 +86,17 @@ export function useScan(scanId: string | null) {
       storeFlushTimer = setTimeout(flushStoreEvents, delay);
     }
 
-    function scheduleFallback(delay = document.hidden ? FALLBACK_RECONCILE_HIDDEN_MS : fallbackInterval) {
+    function scheduleFallback(delay = fallbackInterval) {
       if (cancelled) {
         reconciling = false;
         clearFallback();
         return;
       }
       if (!fallbackEnabled) {
+        clearFallback();
+        return;
+      }
+      if (document.hidden) {
         clearFallback();
         return;
       }
@@ -126,8 +138,8 @@ export function useScan(scanId: string | null) {
         flushStoreEvents();
         scheduleReconcile(0);
         if (fallbackEnabled) scheduleFallback(0);
-      } else if (fallback && fallbackEnabled) {
-        scheduleFallback(FALLBACK_RECONCILE_HIDDEN_MS);
+      } else {
+        clearFallback();
       }
     }
 
@@ -138,7 +150,7 @@ export function useScan(scanId: string | null) {
       }
       reconciling = true;
       try {
-        const snapshot = await orbit.getScanSnapshot(activeScanId, SNAPSHOT_RECONCILE_LIMITS);
+        const snapshot = await getScanSnapshot(activeScanId, SNAPSHOT_RECONCILE_LIMITS);
 
         if (cancelled) return;
 
@@ -364,11 +376,11 @@ export function useScan(scanId: string | null) {
 
   async function startScan(input: TargetInput, disabledModules?: string[]) {
     useScanStore.getState().reset();
-    const plan = await orbit.analyzeTarget(input);
+    const plan = await analyzeTarget(input);
     useScanStore.getState().setActiveScan(plan.scan_id);
     useScanStore.getState().setPlan(plan);
     if (!plan.requires_approval) {
-      await orbit.startScan(plan.scan_id, { disabledModules: disabledModules ?? [] });
+      await startScanCommand(plan.scan_id, { disabledModules: disabledModules ?? [] });
       useScanStore.getState().setStatus("running");
     }
     return plan;
@@ -376,25 +388,25 @@ export function useScan(scanId: string | null) {
 
   async function approveScan() {
     if (!scanId) return;
-    await orbit.approveScan(scanId);
+    await approveScanCommand(scanId);
     useScanStore.getState().setStatus("running");
   }
 
   async function cancelScan() {
     if (!scanId) return;
-    await orbit.cancelScan(scanId);
+    await cancelScanCommand(scanId);
     useScanStore.getState().setStatus("cancelled");
   }
 
   async function pauseScan() {
     if (!scanId) return;
-    await orbit.pauseScan(scanId);
+    await pauseScanCommand(scanId);
     useScanStore.getState().setStatus("paused");
   }
 
   async function resumeScan() {
     if (!scanId) return;
-    await orbit.resumeScan(scanId);
+    await resumeScanCommand(scanId);
     useScanStore.getState().setStatus("running");
   }
 

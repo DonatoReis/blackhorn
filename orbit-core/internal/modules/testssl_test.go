@@ -34,3 +34,21 @@ func TestReadTestsslResultRejectsOversizedFile(t *testing.T) {
 		t.Fatal("readTestsslResult accepted oversized result")
 	}
 }
+
+func TestTestsslArgsOmitInternalTimeoutsWhenUnsupported(t *testing.T) {
+	args := testsslArgs(&ScanContext{RootDomain: "example.com"}, false, "example.com:443")
+	for _, removed := range []string{"--connect-timeout", "--openssl-timeout"} {
+		if containsArg(args, removed) {
+			t.Fatalf("testssl args = %#v, should omit %s without timeout support", args, removed)
+		}
+	}
+}
+
+func TestTestsslArgsIncludeInternalTimeoutsWhenSupported(t *testing.T) {
+	args := testsslArgs(&ScanContext{RootDomain: "example.com"}, true, "example.com:443")
+	for _, required := range []string{"--connect-timeout", "10", "--openssl-timeout", "--jsonfile-pretty"} {
+		if !containsArg(args, required) {
+			t.Fatalf("testssl args = %#v, missing %s", args, required)
+		}
+	}
+}

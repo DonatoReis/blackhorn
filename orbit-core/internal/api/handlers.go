@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -313,6 +314,9 @@ func boundedQueryInt(r *http.Request, key string, fallback, min, max int) int {
 }
 
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
+	if err := validateJSONContentType(r); err != nil {
+		return err
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
 	decoder := json.NewDecoder(r.Body)
 	decoder.UseNumber()
@@ -327,6 +331,9 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
 }
 
 func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
+	if err := validateJSONContentType(r); err != nil {
+		return err
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
 	decoder := json.NewDecoder(r.Body)
 	decoder.UseNumber()
@@ -339,6 +346,21 @@ func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, dst any) err
 	var extra struct{}
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return errors.New("request body must contain a single JSON value")
+	}
+	return nil
+}
+
+func validateJSONContentType(r *http.Request) error {
+	contentType := strings.TrimSpace(r.Header.Get("Content-Type"))
+	if contentType == "" {
+		return nil
+	}
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return errors.New("invalid content type")
+	}
+	if mediaType != "application/json" {
+		return errors.New("content type must be application/json")
 	}
 	return nil
 }

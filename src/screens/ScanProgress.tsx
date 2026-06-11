@@ -172,24 +172,32 @@ export function ScanProgress({
       })),
     ].sort((a, b) => a.ts - b.ts).slice(-MATRIX_TOTAL_EVENT_LIMIT)
 
+  const assetsFound = Math.max(assets.length, summary?.assets_found ?? 0)
+  const findingsFound = Math.max(findings.length, summary?.findings_count ?? 0)
+
   const derivedObservability = deriveObservabilityMetrics({
     plan,
     moduleStates,
     nowMs,
     summary,
     scanId,
-    assetsCount: assets.length,
-    findingsCount: findings.length,
+    assetsCount: assetsFound,
+    findingsCount: findingsFound,
   })
 
-  const observabilityDecisions = decisions.length > 0
-    ? decisions
-    : derivedObservability?.decisions ?? []
+  const observabilityDecisions = (derivedObservability?.decisions.length ?? 0) >= decisions.length
+    ? derivedObservability?.decisions ?? []
+    : decisions
   const observabilityMetrics = metrics
     ? {
       ...metrics,
+      modules_executed: Math.max(metrics.modules_executed, derivedObservability?.metrics.modules_executed ?? 0),
+      modules_failed: Math.max(metrics.modules_failed, derivedObservability?.metrics.modules_failed ?? 0),
+      outputs_total: Math.max(metrics.outputs_total, derivedObservability?.metrics.outputs_total ?? 0),
+      assets_found: assetsFound,
+      findings_found: findingsFound,
       modules: metrics.modules.length > 0 ? metrics.modules : derivedObservability?.metrics.modules ?? [],
-      decisions: metrics.decisions.length > 0 ? metrics.decisions : observabilityDecisions,
+      decisions: observabilityDecisions.length > 0 ? observabilityDecisions : metrics.decisions,
     }
     : derivedObservability?.metrics ?? null
 
@@ -268,7 +276,6 @@ export function ScanProgress({
   const currentStage = runningModules.length ? Math.max(...runningModules.map(m => m.stage)) : 0
   const activeModules = runningModules.length
   const stageNumbers = Array.from(new Set(displayModules.map(m => m.stage))).sort((a, b) => a - b)
-  const assetsFound = Math.max(assets.length, summary?.assets_found ?? 0)
 
   type RightTab = 'matrix' | 'orbital' | 'radar' | 'observability' | 'timeline'
   const [rightTab, setRightTab] = useState<RightTab>('matrix')

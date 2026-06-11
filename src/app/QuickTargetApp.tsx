@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TargetInput } from '../screens/TargetInput'
-import { formatTauriError, orbit, type ScanProfile } from '../lib/tauri'
+import { analyzeTarget, completeQuickTarget } from '../features/scans/scanClient'
+import { formatTauriError, type ScanProfile } from '../lib/tauri'
 import {
   applyAppSettings,
   loadAppSettings,
@@ -38,13 +39,13 @@ export function QuickTargetApp() {
     setError(null)
     const selectedProfile = profile as ScanProfile
     try {
-      const plan = await orbit.analyzeTarget({
+      const plan = await analyzeTarget({
         raw_input: target,
         project_id: '',
         profile: selectedProfile,
         authorization_note: authorizationNote || 'authorized desktop scan',
       })
-      await orbit.completeQuickTarget({ plan, target: plan.target_value || target, profile: selectedProfile })
+      await completeQuickTarget({ plan, target: plan.target_value || target, profile: selectedProfile })
     } catch (err) {
       setError(formatTauriError(err))
     }

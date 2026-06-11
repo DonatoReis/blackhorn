@@ -56,7 +56,8 @@
     "executive": "执行"
   },
   "summary": {
-    "counts": "{{findings}} 个发现 · {{assets}} 个资产"
+    "counts": "{{findings}} 个发现 · {{assets}} 个资产",
+    "duplicateEvidence": "{{count}} 条已分组证据"
   },
   "severity": {
     "critical": "严重",

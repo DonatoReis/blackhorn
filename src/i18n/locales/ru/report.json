@@ -56,7 +56,8 @@
     "executive": "Для руководства"
   },
   "summary": {
-    "counts": "{{findings}} находок · {{assets}} активов"
+    "counts": "{{findings}} находок · {{assets}} активов",
+    "duplicateEvidence": "{{count}} сгруппированных доказательств"
   },
   "severity": {
     "critical": "Критич.",

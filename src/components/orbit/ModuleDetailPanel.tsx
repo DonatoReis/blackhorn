@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { ModuleState } from '../../store/scan'
 import type { ScanStatus } from '../../lib/tauri'
+import { classifyModuleOutcome, redactOperationalText } from '../../lib/moduleOutcome'
 
 const STATUS_CONFIG = {
   pending:   { color: 'var(--text-muted)',     labelKey: 'pending',   dot: 'var(--text-muted)' },
@@ -28,39 +29,17 @@ function fmtTime(value?: string): string {
 }
 
 function traceFor(mod: ModuleState, t: ScanT) {
-  const text = `${mod.error_message ?? ''} ${mod.stderr_preview ?? ''} ${mod.skip_reason ?? ''}`.toLowerCase()
-  if (mod.status === 'running') {
-    return { confidence: 50, outcome: t('progress.detail.outcomes.running'), reason: t('progress.detail.reasons.running') }
-  }
-  if (mod.status === 'pending') {
-    return { confidence: 0, outcome: t('progress.detail.outcomes.pending'), reason: t('progress.detail.reasons.pending') }
-  }
-  if (mod.status === 'skipped') {
-    const reason = mod.skip_reason || t('progress.detail.reasons.skipped')
-    return { confidence: reason ? 70 : 45, outcome: t('progress.detail.outcomes.skipped'), reason }
-  }
-  if (mod.status === 'timed_out') {
-    return { confidence: 30, outcome: t('progress.detail.outcomes.timeout'), reason: t('progress.detail.reasons.timeout') }
-  }
-  if (mod.status === 'failed') {
-    const runtimeMismatch = text.includes('unsupported operand type(s) for |') || text.includes('python runtime incompat')
-    return {
-      confidence: runtimeMismatch ? 72 : 35,
-      outcome: runtimeMismatch ? t('progress.detail.outcomes.runtimeIssue') : t('progress.detail.outcomes.failed'),
-      reason: mod.error_message || mod.stderr_preview || t('progress.detail.reasons.failed'),
-    }
-  }
-  if (mod.outputs_count > 0) {
-    return {
-      confidence: mod.outputs_count >= 3 ? 88 : 76,
-      outcome: t('progress.detail.outcomes.evidence'),
-      reason: t('progress.detail.reasons.outputsStored', { count: mod.outputs_count }),
-    }
-  }
+  const outcome = classifyModuleOutcome(mod)
+  const reason = outcome.reasonText
+    ? redactOperationalText(outcome.reasonText) ?? outcome.reasonText
+    : outcome.reasonKey === 'outputsStored'
+      ? t('progress.detail.reasons.outputsStored', { count: mod.outputs_count })
+      : t(`progress.detail.reasons.${outcome.reasonKey}`)
+
   return {
-    confidence: 56,
-    outcome: t('progress.detail.outcomes.noOutput'),
-    reason: t('progress.detail.reasons.noOutput'),
+    confidence: outcome.confidence,
+    outcome: t(`progress.detail.outcomes.${outcome.outcomeKey}`),
+    reason,
   }
 }
 
@@ -71,6 +50,7 @@ function confidenceColor(score: number) {
 }
 
 function CodeBlock({ children }: { children: string }) {
+  const display = redactOperationalText(children) ?? children
   return (
     <pre style={{
       margin: 0, padding: '8px 10px', borderRadius: 4,
@@ -78,40 +58,13 @@ function CodeBlock({ children }: { children: string }) {
       fontSize: 9, color: 'var(--text-secondary)', fontFamily: 'var(--app-mono-font-family)',
       lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-all',
       maxHeight: 120, overflowY: 'auto',
-    }}>{children}</pre>
+    }}>{display}</pre>
   )
 }
 
 function suggestedAction(mod: ModuleState, t: ScanT): string | null {
-  const text = `${mod.error_message ?? ''} ${mod.stderr_preview ?? ''} ${mod.skip_reason ?? ''}`.toLowerCase()
-  if (mod.skip_reason?.toLowerCase().includes('binary not installed')) {
-    return t('progress.detail.actions.installMissingTool')
-  }
-  if (mod.status === 'timed_out') {
-    return t('progress.detail.actions.increaseTimeout')
-  }
-  if (text.includes('unsupported operand type(s) for |') || text.includes('python runtime incompat')) {
-    return t('progress.detail.actions.fixPythonRuntime')
-  }
-  if (text.includes('no such file') || text.includes('command not found')) {
-    return t('progress.detail.actions.checkBinary')
-  }
-  if (text.includes('exited with code 64') || text.includes('usage:')) {
-    return t('progress.detail.actions.reviewArguments')
-  }
-  if (text.includes('permission denied')) {
-    return t('progress.detail.actions.fixPermissions')
-  }
-  if (text.includes('network') || text.includes('timeout') || text.includes('connection refused')) {
-    return t('progress.detail.actions.checkNetwork')
-  }
-  if (mod.status === 'failed') {
-    return t('progress.detail.actions.openLogs')
-  }
-  if (mod.status === 'completed' && mod.outputs_count === 0) {
-    return t('progress.detail.actions.noNormalizedOutput')
-  }
-  return null
+  const key = classifyModuleOutcome(mod).actionKey
+  return key ? t(`progress.detail.actions.${key}`) : null
 }
 
 interface Props {
@@ -123,17 +76,26 @@ interface Props {
 
 export function ModuleDetailPanel({ module: mod, onClose, onRetry, scanStatus = 'idle' }: Props) {
   const { t } = useTranslation('scan')
-  const noFindings = mod.status === 'completed' && mod.outputs_count === 0
-  const sc = noFindings
-    ? { color: 'var(--text-secondary)', labelKey: 'noFindings', dot: 'var(--text-secondary)' }
+  const outcome = classifyModuleOutcome(mod)
+  const statusOverride = outcome.statusKey !== (STATUS_CONFIG[mod.status]?.labelKey ?? '')
+  const sc = statusOverride
+    ? { color: outcome.parserGap ? 'var(--medium)' : 'var(--text-secondary)', labelKey: outcome.statusKey, dot: outcome.parserGap ? 'var(--medium)' : 'var(--text-secondary)' }
     : STATUS_CONFIG[mod.status] ?? STATUS_CONFIG.skipped
   const action = suggestedAction(mod, t)
-  const retryEligible = mod.status === 'failed' || mod.status === 'timed_out' || mod.status === 'skipped' || noFindings
+  const retryEligible = outcome.retryable
   const retryBlocked = scanStatus === 'running' || scanStatus === 'paused' || scanStatus === 'planning' || scanStatus === 'awaiting_approval'
   const retryDisabledReason = retryBlocked
     ? t('progress.detail.retryAvailableWhenDone')
     : null
   const trace = traceFor(mod, t)
+  const hasTechnicalDetails = Boolean(
+    mod.resolved_binary ||
+    mod.command_preview ||
+    mod.process_id ||
+    mod.stdin_lines_count != null ||
+    mod.stderr_preview ||
+    mod.stdout_preview
+  )
 
   return (
     <div style={{
@@ -182,8 +144,8 @@ export function ModuleDetailPanel({ module: mod, onClose, onRetry, scanStatus = 
           <div style={{
             padding: '8px 10px',
             borderRadius: 4,
-            background: 'rgba(0,200,204,0.035)',
-            border: '1px solid rgba(0,200,204,0.14)',
+            background: 'color-mix(in srgb, var(--accent-teal) 4%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--accent-teal) 18%, transparent)',
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
@@ -210,7 +172,7 @@ export function ModuleDetailPanel({ module: mod, onClose, onRetry, scanStatus = 
               padding: '7px 10px', borderRadius: 4, background: 'rgba(139,152,168,0.08)',
               border: '1px solid rgba(139,152,168,0.2)', fontSize: 9, color: 'var(--text-secondary)',
               lineHeight: 1.5,
-            }}>{mod.skip_reason}</div>
+            }}>{redactOperationalText(mod.skip_reason) ?? mod.skip_reason}</div>
           </div>
         )}
 
@@ -222,7 +184,7 @@ export function ModuleDetailPanel({ module: mod, onClose, onRetry, scanStatus = 
               padding: '7px 10px', borderRadius: 4, background: 'rgba(255,59,48,0.06)',
               border: '1px solid rgba(255,59,48,0.2)', fontSize: 9, color: 'var(--critical)',
               lineHeight: 1.5, wordBreak: 'break-word',
-            }}>{mod.error_message}</div>
+            }}>{redactOperationalText(mod.error_message) ?? mod.error_message}</div>
           </div>
         )}
 
@@ -237,48 +199,90 @@ export function ModuleDetailPanel({ module: mod, onClose, onRetry, scanStatus = 
           </div>
         )}
 
-        {/* resolved binary */}
-        {mod.resolved_binary && (
-          <div>
-            <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.resolvedBinary')}</div>
-            <CodeBlock>{mod.resolved_binary}</CodeBlock>
+        {hasTechnicalDetails && (
+          <details style={{
+            border: '1px solid var(--border)',
+            borderRadius: 5,
+            background: 'color-mix(in srgb, var(--app-bg-elevated, var(--bg-elevated)) 72%, transparent)',
+            overflow: 'hidden',
+          }}>
+            <summary style={{
+              cursor: 'pointer',
+              padding: '8px 10px',
+              color: 'var(--text-secondary)',
+              fontSize: 7,
+              letterSpacing: '0.12em',
+              textTransform: 'uppercase',
+              userSelect: 'none',
+            }}>
+              {t('progress.detail.technicalDetails')}
+            </summary>
+            <div style={{ padding: '0 10px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {mod.resolved_binary && (
+                <div>
+                  <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.resolvedBinary')}</div>
+                  <CodeBlock>{mod.resolved_binary}</CodeBlock>
+                </div>
+              )}
+
+              {(mod.command_preview || mod.process_id) && (
+                <div>
+                  <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.process')}</div>
+                  <CodeBlock>{[
+                    mod.process_id ? `PID: ${mod.process_id}` : '',
+                    mod.command_preview ? `CMD: ${mod.command_preview}` : '',
+                  ].filter(Boolean).join('\n')}</CodeBlock>
+                </div>
+              )}
+
+              {mod.stdin_lines_count != null && (
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  alignItems: 'center',
+                  padding: '6px 8px',
+                  borderRadius: 4,
+                  background: 'var(--app-bg-base, var(--bg-base))',
+                  border: '1px solid var(--border)',
+                }}>
+                  <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{t('progress.detail.stdinLines')}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{mod.stdin_lines_count}</div>
+                </div>
+              )}
+
+              {mod.stderr_preview && (
+                <div>
+                  <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.stderrPreview')}</div>
+                  <CodeBlock>{mod.stderr_preview}</CodeBlock>
+                </div>
+              )}
+
+              {mod.stdout_preview && (
+                <div>
+                  <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.stdoutPreview')}</div>
+                  <CodeBlock>{mod.stdout_preview}</CodeBlock>
+                </div>
+              )}
+            </div>
+          </details>
+        )}
+
+        {(outcome.code === 'validEmpty' || outcome.code === 'notApplicable' || outcome.code === 'noInput') && !mod.stdout_preview && !mod.stderr_preview && (
+          <div style={{
+            padding: '8px 10px',
+            borderRadius: 4,
+            background: 'rgba(139,152,168,0.06)',
+            border: '1px solid rgba(139,152,168,0.18)',
+            color: 'var(--text-secondary)',
+            fontSize: 9,
+            lineHeight: 1.5,
+          }}>
+            {t(`progress.detail.emptyBody.${outcome.code}`)}
           </div>
         )}
 
-        {(mod.command_preview || mod.process_id) && (
-          <div>
-            <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.process')}</div>
-            <CodeBlock>{[
-              mod.process_id ? `PID: ${mod.process_id}` : '',
-              mod.command_preview ? `CMD: ${mod.command_preview}` : '',
-            ].filter(Boolean).join('\n')}</CodeBlock>
-          </div>
-        )}
-
-        {/* stdin lines */}
-        {mod.stdin_lines_count != null && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{t('progress.detail.stdinLines')}</div>
-            <div style={{ fontSize: 11, color: 'var(--text-primary)' }}>{mod.stdin_lines_count}</div>
-          </div>
-        )}
-
-        {/* stderr preview */}
-        {mod.stderr_preview && (
-          <div>
-            <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.stderrPreview')}</div>
-            <CodeBlock>{mod.stderr_preview}</CodeBlock>
-          </div>
-        )}
-
-        {mod.stdout_preview && (
-          <div>
-            <div style={{ fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>{t('progress.detail.stdoutPreview')}</div>
-            <CodeBlock>{mod.stdout_preview}</CodeBlock>
-          </div>
-        )}
-
-        {noFindings && !mod.stdout_preview && !mod.stderr_preview && (
+        {outcome.code === 'parserGap' && !mod.stdout_preview && !mod.stderr_preview && (
           <div style={{
             padding: '8px 10px',
             borderRadius: 4,

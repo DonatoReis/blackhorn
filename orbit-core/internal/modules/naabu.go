@@ -91,7 +91,7 @@ func (m *NaabuModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 	return &Command{
 		Binary:       "naabu",
 		Args:         args,
-		Timeout:      8 * time.Minute,
+		Timeout:      time.Duration(optionInt(ctx, moduleID, "command_timeout", 180, 30, 600)) * time.Second,
 		RateLimitKey: ctx.RootDomain,
 	}, nil
 }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HexIcon } from '../components/orbit/HexIcon'
+import { checkToolsFull, repairTools, toolDiagnostic, updateTool, updateTools } from '../features/tools/toolsClient'
 import { InstallButton, STATUS_CONFIG, TOOL_GROUPS } from '../features/tools/toolUi'
 import { useTools } from '../hooks/useTools'
-import { formatTauriError, orbit, type ToolDiagnosticResult } from '../lib/tauri'
+import { formatTauriError, type ToolDiagnosticResult } from '../lib/tauri'
 import type { ToolInfo } from '../lib/tauri'
 
 const ALLOWED_TOOL_DOC_HOSTS = new Set(['github.com'])
@@ -73,7 +74,7 @@ export function Tools() {
 
   useEffect(() => {
     let cancelled = false
-    orbit.checkToolsFull().then(r => {
+    checkToolsFull().then(r => {
       if (cancelled) return
       setResolvedPath(r?.resolved_path ?? '')
     }).catch(err => {
@@ -95,7 +96,7 @@ export function Tools() {
     setRepairing(true)
     setActionError(null)
     try {
-      await orbit.repairTools()
+      await repairTools()
     } catch (err) {
       if (mountedRef.current) setActionError(t('tools.errors.repairFailed', { error: formatError(err) }))
     } finally {
@@ -110,7 +111,7 @@ export function Tools() {
     setUpdatingTool(toolId)
     setActionError(null)
     try {
-      await orbit.updateTool(toolId)
+      await updateTool(toolId)
     } catch (err) {
       if (mountedRef.current) setActionError(t('tools.errors.updateFailed', { tool: toolId, error: formatError(err) }))
     } finally {
@@ -125,7 +126,7 @@ export function Tools() {
     setUpdatingAll(true)
     setActionError(null)
     try {
-      await orbit.updateTools()
+      await updateTools()
     } catch (err) {
       if (mountedRef.current) {
         setActionError(t('tools.errors.updateFailed', { tool: t('tools.title'), error: formatError(err) }))
@@ -138,7 +139,7 @@ export function Tools() {
     setDiagLoading(true)
     setActionError(null)
     try {
-      const result = await orbit.toolDiagnostic()
+      const result = await toolDiagnostic()
       if (!mountedRef.current) return
       setDiagnostic(result)
     } catch (err) {

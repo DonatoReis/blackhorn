@@ -111,8 +111,13 @@ async function assertReactTauriPractices() {
   const memoHits = [];
   const invokeHits = [];
   const allowedInvokeFiles = new Set([
-    "src/lib/tauri.ts",
     "src/features/dns/dnsClient.ts",
+    "src/features/findings/findingsClient.ts",
+    "src/features/tools/moduleSettingsClient.ts",
+    "src/features/reports/reportClient.ts",
+    "src/features/scans/scanClient.ts",
+    "src/features/system/systemClient.ts",
+    "src/features/tools/toolsClient.ts",
   ]);
   for await (const file of walk(join(ROOT, "src"), new Set())) {
     if (!/\.(ts|tsx)$/.test(file.rel)) continue;
@@ -124,15 +129,20 @@ async function assertReactTauriPractices() {
   assert.deepEqual(invokeHits, [], "Tauri invoke calls must stay in declared IPC wrapper files");
 
   const tauriApi = await readText("src/lib/tauri.ts");
+  assert.ok(!tauriApi.includes("export const orbit"), "global orbit command object must stay removed");
+  assert.ok(!tauriApi.includes('from "@tauri-apps/api/core"'), "shared tauri lib must not import invoke directly");
   const tauriEventNormalizers = await readText("src/lib/tauri-event-normalizers.ts");
   const tauriNormalizers = await readText("src/lib/tauri-normalizers.ts");
   const frontendLogger = await readText("src/lib/logger.ts");
   const appErrorBoundary = await readText("src/components/orbit/AppErrorBoundary.tsx");
+  const moduleOutcomeContracts = await readText("scripts/module-outcome-contracts.mjs");
   const quickTarget = await readText("src/screens/TargetInput.tsx");
   const quickWindow = await readText("src-tauri/src/commands/window.rs");
   const networkTelemetry = await readText("src/hooks/useNetworkTelemetry.ts");
   const scanTimeline = await readText("src/components/orbit/ScanTimeline.tsx");
   const coreHealth = await readText("src/app/useCoreHealth.ts");
+  const useScanHook = await readText("src/hooks/useScan.ts");
+  const scanClient = await readText("src/features/scans/scanClient.ts");
   const scanLocales = await Promise.all([
     "src/i18n/locales/en/scan.json",
     "src/i18n/locales/es/scan.json",
@@ -140,12 +150,12 @@ async function assertReactTauriPractices() {
     "src/i18n/locales/ru/scan.json",
     "src/i18n/locales/zh/scan.json",
   ].map(async (path) => ({ path, json: await readJSON(path) })));
-  assert.ok(tauriApi.includes("DEFAULT_SCAN_SNAPSHOT_FINDINGS_LIMIT"), "scan snapshot must have bounded defaults");
-  assert.ok(tauriApi.includes("DEFAULT_SCAN_JOBS_LIMIT"), "scan jobs IPC wrapper must have bounded defaults");
-  assert.ok(tauriApi.includes("DEFAULT_SCAN_AUDIT_LIMIT"), "scan audit IPC wrapper must have bounded defaults");
-  assert.ok(tauriApi.includes('invoke<unknown>("get_scan_jobs"') && tauriApi.includes("...optionalProp(\"offset\", options?.offset)"), "scan jobs IPC wrapper must support limit/offset");
-  assert.ok(tauriApi.includes('invoke<unknown>("get_scan_audit_log"') && tauriApi.includes("...optionalProp(\"offset\", options?.offset)"), "scan audit IPC wrapper must support limit/offset");
-  assert.ok(tauriApi.includes("limit") && tauriApi.includes("offset"), "large list commands must be paginated");
+  assert.ok(scanClient.includes("DEFAULT_SCAN_SNAPSHOT_FINDINGS_LIMIT"), "scan snapshot must have bounded defaults");
+  assert.ok(scanClient.includes("DEFAULT_SCAN_JOBS_LIMIT"), "scan jobs IPC wrapper must have bounded defaults");
+  assert.ok(scanClient.includes("DEFAULT_SCAN_AUDIT_LIMIT"), "scan audit IPC wrapper must have bounded defaults");
+  assert.ok(scanClient.includes('invoke<unknown>("get_scan_jobs"') && scanClient.includes("...optionalProp(\"offset\", options?.offset)"), "scan jobs IPC wrapper must support limit/offset");
+  assert.ok(scanClient.includes('invoke<unknown>("get_scan_audit_log"') && scanClient.includes("...optionalProp(\"offset\", options?.offset)"), "scan audit IPC wrapper must support limit/offset");
+  assert.ok(scanClient.includes("limit") && scanClient.includes("offset"), "large scan list commands must be paginated");
   assert.ok(frontendLogger.includes("export function sanitizeLogMessage"), "frontend logger must expose sanitized user-facing log messages");
   assert.ok(tauriApi.includes("sanitizeLogMessage(err.message)"), "formatTauriError must sanitize runtime error messages before UI display");
   assert.ok(tauriApi.includes("sanitizeLogMessage(String(err))"), "formatTauriError must sanitize unknown errors before UI display");
@@ -186,6 +196,9 @@ async function assertReactTauriPractices() {
   assert.ok(coreHealth.includes("document.addEventListener('visibilitychange', handleVisibilityChange)"), "core health must resume through visibilitychange");
   assert.ok(coreHealth.includes("clearHealthTimer()") && coreHealth.includes("if (document.hidden) return"), "core health must clear timers and avoid scheduling while hidden");
   assert.ok(!coreHealth.includes("CORE_HEALTH_HIDDEN_MS") && !coreHealth.includes("return CORE_HEALTH_HIDDEN_MS"), "core health must not poll periodically while the document is hidden");
+  assert.ok(useScanHook.includes("document.addEventListener(\"visibilitychange\", handleVisibilityChange)"), "scan reconciliation must resume through visibilitychange");
+  assert.ok(useScanHook.includes("if (document.hidden)") && useScanHook.includes("clearFallback();"), "scan reconciliation fallback must clear timers while hidden");
+  assert.ok(!useScanHook.includes("FALLBACK_RECONCILE_HIDDEN_MS"), "scan reconciliation must not poll snapshots while the document is hidden");
   for (const locale of scanLocales) {
     assert.ok(locale.json.progress?.timeline?.loading, `${locale.path} must include progress.timeline.loading`);
     assert.ok(locale.json.progress?.timeline?.empty, `${locale.path} must include progress.timeline.empty`);
@@ -200,12 +213,30 @@ async function assertReactTauriPractices() {
   const appNavigation = await readText("src/app/navigation.ts");
   const appRoutes = await readText("src/app/AppRoutes.tsx");
   const toolsScreen = await readText("src/screens/Tools.tsx");
+  const systemClient = await readText("src/features/system/systemClient.ts");
+  const moduleSettingsClient = await readText("src/features/tools/moduleSettingsClient.ts");
+  const toolsClient = await readText("src/features/tools/toolsClient.ts");
   const toolUi = await readText("src/features/tools/toolUi.tsx");
   const coreBooting = await readText("src/components/orbit/CoreBooting.tsx");
   const dataMatrixFeed = await readText("src/components/orbit/DataMatrixFeed.tsx");
   const reconInventory = await readText("src/components/orbit/ReconInventoryPanel.tsx");
   const settingsDiagnostics = await readText("src/components/orbit/SettingsDiagnostics.tsx");
   const findingDetailPanel = await readText("src/components/orbit/FindingDetailPanel.tsx");
+  const moduleOutcome = await readText("src/lib/moduleOutcome.ts");
+  const moduleDetailPanel = await readText("src/components/orbit/ModuleDetailPanel.tsx");
+  const scanProgressScreen = await readText("src/screens/ScanProgress.tsx");
+  const scanProgressModel = await readText("src/screens/scanProgressModel.ts");
+  const observabilityModel = await readText("src/components/orbit/observabilityModel.ts");
+  const reportScreen = await readText("src/screens/Report.tsx");
+  const reportClient = await readText("src/features/reports/reportClient.ts");
+  const findingsClient = await readText("src/features/findings/findingsClient.ts");
+  const reportLocales = await Promise.all([
+    "src/i18n/locales/en/report.json",
+    "src/i18n/locales/es/report.json",
+    "src/i18n/locales/pt-BR/report.json",
+    "src/i18n/locales/ru/report.json",
+    "src/i18n/locales/zh/report.json",
+  ].map(async (path) => ({ path, json: await readJSON(path) })));
   const commonLocales = await Promise.all([
     "src/i18n/locales/en/common.json",
     "src/i18n/locales/es/common.json",
@@ -227,6 +258,76 @@ async function assertReactTauriPractices() {
   assert.ok(!dnsValidate.includes("domínio"), "DNS backend validation must not return user-facing localized copy");
   assert.ok(dnsTypes.includes("TechnicalNoteDoTHandshake"), "DNS core must return a translatable technical note code");
   assert.ok(dnsLocale.includes("não prova definitiva de censura"), "DNS DoT copy must avoid definitive censorship claims");
+  assert.ok(reportClient.includes('invoke<string>("generate_report"'), "report feature client must own generate_report IPC");
+  assert.ok(reportClient.includes('invoke<unknown>("get_report_history"'), "report feature client must own get_report_history IPC");
+  assert.ok(reportClient.includes('invoke<unknown>("get_finding_evidence"'), "report feature client must own evidence IPC");
+  assert.ok(reportClient.includes("DEFAULT_REPORT_HISTORY_LIMIT"), "report history IPC wrapper must keep bounded defaults");
+  assert.ok(findingsClient.includes('invoke<unknown>("get_findings"'), "findings feature client must own get_findings IPC");
+  assert.ok(findingsClient.includes('invoke<void>("update_finding_status"'), "findings feature client must own status mutation IPC");
+  assert.ok(findingsClient.includes('invoke<void>("update_finding_notes"'), "findings feature client must own notes mutation IPC");
+  assert.ok(findingsClient.includes('invoke<void>("update_finding_tags"'), "findings feature client must own tags mutation IPC");
+  assert.ok(findingsClient.includes('invoke<string>("export_finding_github"'), "findings feature client must own GitHub export IPC");
+  assert.ok(findingsClient.includes('invoke<string>("export_finding_jira"'), "findings feature client must own Jira export IPC");
+  assert.ok(!findingsClient.includes("orbit."), "findings feature client must not depend on the global orbit command object");
+  assert.ok(scanClient.includes('invoke<unknown>("analyze_target"'), "scan feature client must own target analysis IPC");
+  assert.ok(scanClient.includes('invoke<void>("start_scan"'), "scan feature client must own start_scan IPC");
+  assert.ok(scanClient.includes('invoke<unknown>("preview_scan_module_policy"'), "scan feature client must own module policy preview IPC");
+  assert.ok(scanClient.includes('invoke<unknown>("get_scan_snapshot"'), "scan feature client must own scan snapshot IPC");
+  assert.ok(scanClient.includes("DEFAULT_SCAN_SNAPSHOT_FINDINGS_LIMIT"), "scan snapshot IPC wrapper must keep bounded finding defaults");
+  assert.ok(scanClient.includes("DEFAULT_SCAN_JOBS_LIMIT"), "scan jobs IPC wrapper must keep bounded defaults");
+  assert.ok(scanClient.includes("DEFAULT_SCAN_AUDIT_LIMIT"), "scan audit IPC wrapper must keep bounded defaults");
+  assert.ok(scanClient.includes('invoke<unknown>("get_scan_audit_log"'), "scan feature client must own scan audit log IPC");
+  assert.ok(scanClient.includes('invoke<void>("complete_quick_target"'), "scan feature client must own quick target completion IPC");
+  assert.ok(!scanClient.includes("orbit."), "scan feature client must not depend on the global orbit command object");
+  assert.ok(systemClient.includes('invoke<unknown>("core_health"'), "system feature client must own core health IPC");
+  assert.ok(systemClient.includes('invoke<unknown>("get_crash_log"'), "system feature client must own crash log IPC");
+  assert.ok(systemClient.includes('invoke<unknown>("get_network_telemetry"'), "system feature client must own network telemetry IPC");
+  assert.ok(systemClient.includes("setCurrentWindowBackgroundColor"), "system feature client must own native window background updates");
+  assert.ok(systemClient.includes('@tauri-apps/plugin-updater'), "system feature client must own updater plugin access");
+  assert.ok(systemClient.includes('@tauri-apps/plugin-process'), "system feature client must own relaunch plugin access for updater");
+  assert.ok(!systemClient.includes("orbit."), "system feature client must not depend on the global orbit command object");
+  assert.ok(!tauriApi.includes("invoke<"), "global tauri lib must not own command IPC");
+  assert.ok(!tauriApi.includes('invoke<string>("generate_report"'), "global orbit wrapper must not own report generation IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_report_history"'), "global orbit wrapper must not own report history IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_finding_evidence"'), "global orbit wrapper must not own evidence IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("core_health"'), "global orbit wrapper must not own core health IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_crash_log"'), "global orbit wrapper must not own crash log IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_network_telemetry"'), "global orbit wrapper must not own network telemetry IPC");
+  assert.ok(!tauriApi.includes("setCurrentWindowBackgroundColor"), "global orbit wrapper must not own native window background updates");
+  assert.ok(!tauriApi.includes('@tauri-apps/plugin-updater'), "global orbit wrapper must not own updater plugin access");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_findings"'), "global orbit wrapper must not own findings list IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("update_finding_status"'), "global orbit wrapper must not own finding status mutation IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("update_finding_notes"'), "global orbit wrapper must not own finding notes mutation IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("update_finding_tags"'), "global orbit wrapper must not own finding tags mutation IPC");
+  assert.ok(!tauriApi.includes('invoke<string>("export_finding_github"'), "global orbit wrapper must not own GitHub finding export IPC");
+  assert.ok(!tauriApi.includes('invoke<string>("export_finding_jira"'), "global orbit wrapper must not own Jira finding export IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("analyze_target"'), "global orbit wrapper must not own target analysis IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("start_scan"'), "global orbit wrapper must not own start_scan IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("preview_scan_module_policy"'), "global orbit wrapper must not own module policy preview IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_scan_snapshot"'), "global orbit wrapper must not own scan snapshot IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_scan_audit_log"'), "global orbit wrapper must not own scan audit log IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("complete_quick_target"'), "global orbit wrapper must not own quick target completion IPC");
+  assert.ok(toolsClient.includes('invoke<unknown>("check_tools"'), "tools feature client must own check_tools IPC");
+  assert.ok(toolsClient.includes('invoke<void>("download_tools"'), "tools feature client must own download_tools IPC");
+  assert.ok(toolsClient.includes('invoke<void>("update_tool"'), "tools feature client must own update_tool IPC");
+  assert.ok(toolsClient.includes('invoke<void>("repair_tools"'), "tools feature client must own repair_tools IPC");
+  assert.ok(toolsClient.includes('invoke<unknown>("tool_diagnostic"'), "tools feature client must own tool_diagnostic IPC");
+  assert.ok(!toolsClient.includes("orbit."), "tools feature client must not depend on the global orbit command object");
+  assert.ok(moduleSettingsClient.includes('invoke<unknown>("get_module_settings_schema"'), "module settings feature client must own schema IPC");
+  assert.ok(moduleSettingsClient.includes("MODULE_SETTINGS_SCHEMA_CACHE_MS"), "module settings schema IPC must keep bounded cache");
+  assert.ok(moduleSettingsClient.includes("moduleSettingsSchemaInflight"), "module settings schema IPC must deduplicate inflight requests");
+  assert.ok(moduleSettingsClient.includes('invoke<unknown>("get_module_settings"'), "module settings feature client must own runtime settings IPC");
+  assert.ok(moduleSettingsClient.includes('invoke<void>("set_module_settings"'), "module settings feature client must own runtime settings mutation IPC");
+  assert.ok(moduleSettingsClient.includes('invoke<void>("set_module_timeouts"'), "module settings feature client must own timeout mutation IPC");
+  assert.ok(!moduleSettingsClient.includes("orbit."), "module settings feature client must not depend on the global orbit command object");
+  assert.ok(!tauriApi.includes('invoke<unknown>("check_tools"'), "global orbit wrapper must not own tools check IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("download_tools"'), "global orbit wrapper must not own tools download IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("update_tool"'), "global orbit wrapper must not own tool update IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("tool_diagnostic"'), "global orbit wrapper must not own tool diagnostic IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_module_settings_schema"'), "global orbit wrapper must not own module settings schema IPC");
+  assert.ok(!tauriApi.includes('invoke<unknown>("get_module_settings"'), "global orbit wrapper must not own module settings IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("set_module_settings"'), "global orbit wrapper must not own module settings mutation IPC");
+  assert.ok(!tauriApi.includes('invoke<void>("set_module_timeouts"'), "global orbit wrapper must not own module timeout mutation IPC");
   assert.ok(toolsScreen.includes("redactDiagnosticPath"), "tools diagnostics must redact local user paths before rendering");
   assert.ok(toolsScreen.includes("redactDiagnosticPath(diagnostic.tools_dir)"), "tools diagnostics must redact tools_dir in UI");
   assert.ok(toolsScreen.includes("redactDiagnosticPath(resolvedPath)"), "tools diagnostics must redact resolved PATH in UI");
@@ -271,6 +372,46 @@ async function assertReactTauriPractices() {
   assert.ok(!findingDetailPanel.includes("Risk decision"), "finding detail UI must not hardcode risk decision label");
   assert.ok(!findingDetailPanel.includes("Clipboard API unavailable"), "finding detail must not hardcode clipboard errors");
   assert.ok(!findingDetailPanel.includes("item(s)"), "finding detail Markdown must not hardcode evidence count suffix");
+  assert.ok(moduleOutcome.includes("export function classifyModuleOutcome"), "module outcomes must have a central classifier");
+  assert.ok(pkg.scripts["test:module-outcomes"], "module outcome executable contract test script must exist");
+  assert.ok(moduleOutcomeContracts.includes("classifyModuleOutcome"), "module outcome contracts must execute the real classifier");
+  assert.ok(moduleOutcomeContracts.includes("wrapperMismatch"), "module outcome contracts must cover wrapper mismatch classification");
+  assert.ok(moduleOutcomeContracts.includes("dependencyMissing"), "module outcome contracts must cover missing dependency classification");
+  assert.ok(moduleOutcomeContracts.includes("validEmpty"), "module outcome contracts must cover valid empty classification");
+  assert.ok(moduleOutcomeContracts.includes("notApplicable"), "module outcome contracts must cover not applicable classification");
+  assert.ok(moduleOutcomeContracts.includes("zero-input completed module is no input"), "module outcome contracts must cover zero-input classification");
+  assert.ok(moduleOutcomeContracts.includes("narrowTimeoutScope"), "module outcome contracts must cover high-volume timeout guidance");
+  assert.ok(moduleOutcomeContracts.includes("parserGap"), "module outcome contracts must cover parser gap classification");
+  for (const outcomeCode of ["validEmpty", "notApplicable", "noInput", "parserGap", "dependencyMissing", "wrapperMismatch"]) {
+    assert.ok(moduleOutcome.includes(`"${outcomeCode}"`), `module outcome classifier must distinguish ${outcomeCode}`);
+  }
+  assert.ok(moduleOutcome.includes('actionKey: highVolumeTimeout ? "narrowTimeoutScope" : "increaseTimeout"'), "high-volume timeouts must suggest narrowing scope before increasing timeout");
+  assert.ok(moduleOutcome.includes("redactOperationalText"), "module detail operational text must support local path redaction");
+  assert.ok(moduleDetailPanel.includes("classifyModuleOutcome(mod)"), "module detail panel must render status/action from the central classifier");
+  assert.ok(moduleDetailPanel.includes("outcome.retryable"), "module detail retry action must use the classified outcome");
+  assert.ok(moduleDetailPanel.includes("hasTechnicalDetails"), "module detail panel must keep sensitive process/output fields behind a technical details disclosure");
+  assert.ok(moduleDetailPanel.includes("t('progress.detail.technicalDetails')"), "module detail technical disclosure must use scan i18n");
+  assert.ok(!moduleDetailPanel.includes("|| noFindings"), "module detail must not offer retry solely because a completed module has no findings");
+  assert.ok(scanProgressScreen.includes("const assetsFound = Math.max(assets.length, summary?.assets_found ?? 0)"), "scan progress must calculate a single displayed asset total");
+  assert.ok(scanProgressScreen.includes("assets_found: assetsFound"), "observability must use the same displayed asset total as the progress header");
+  assert.ok(scanProgressScreen.includes("findings_found: findingsFound"), "observability must use the same displayed finding total as the progress header");
+  assert.ok(scanProgressModel.includes("classifyModuleOutcome(state)"), "derived scan metrics must use classified module outcomes");
+  assert.ok(scanProgressModel.includes("Math.max(summary?.assets_found ?? 0, assetsCount)"), "derived scan metrics must reconcile stale summary asset counts with live assets");
+  assert.ok(observabilityModel.includes("isParserGapDecisionReason(decision.reason)"), "observability parser gap must not be inferred from outputs === 0");
+  assert.ok(!observabilityModel.includes("decision.outputs === 0).length"), "observability must not count every empty executed module as parser gap");
+  assert.ok(reportScreen.includes("function buildTopFindingRows"), "report top findings must be grouped before rendering");
+  assert.ok(reportScreen.includes("topFindingKey(finding)"), "report top findings grouping must use a stable finding key");
+  assert.ok(reportScreen.includes("duplicateEvidence"), "report top findings must expose duplicate evidence count through i18n");
+  for (const locale of scanLocales) {
+    assert.ok(locale.json.progress?.detail?.outcomes?.validEmpty, `${locale.path} must translate valid empty module outcome`);
+    assert.ok(locale.json.progress?.detail?.technicalDetails, `${locale.path} must translate technical details disclosure`);
+    assert.ok(locale.json.progress?.detail?.outcomes?.parserGap, `${locale.path} must translate parser gap outcome`);
+    assert.ok(locale.json.progress?.detail?.reasons?.wrapperMismatch, `${locale.path} must translate wrapper mismatch reason`);
+    assert.ok(locale.json.progress?.detail?.actions?.installCoreutils, `${locale.path} must translate testssl/coreutils remediation`);
+  }
+  for (const locale of reportLocales) {
+    assert.ok(locale.json.summary?.duplicateEvidence, `${locale.path} must translate grouped evidence count`);
+  }
   for (const locale of commonLocales) {
     assert.ok(locale.json.core?.securityOrchestrator, `${locale.path} must include core.securityOrchestrator`);
     assert.ok(locale.json.core?.onlineShort, `${locale.path} must include core.onlineShort`);
@@ -325,6 +466,7 @@ async function assertSecurityAndReleasePractices() {
   const releaseChecksums = await readText("scripts/release-checksums.mjs");
   const r2Upload = await readText("scripts/r2-upload.mjs");
   const secretScan = await readText("scripts/secret-scan.mjs");
+  const i18nConsistency = await readText("scripts/i18n-consistency.mjs");
   const updaterCheck = await readText("scripts/updater-release-check.mjs");
   const releaseReadmes = await Promise.all([
     "README.md",
@@ -335,6 +477,8 @@ async function assertSecurityAndReleasePractices() {
   ].map(async (path) => ({ path, text: await readText(path) })));
   const apiHandlers = await readText("orbit-core/internal/api/handlers.go");
   const apiHandlerTests = await readText("orbit-core/internal/api/handlers_test.go");
+  const apiServer = await readText("orbit-core/internal/api/server.go");
+  const apiSmokeTests = await readText("orbit-core/internal/api/smoke_test.go");
   const coreHealthCommand = await readText("src-tauri/src/commands/health.rs");
   const coreHealthTypes = await readText("src/lib/tauri-types.ts");
   const coreHealthNormalizers = await readText("src/lib/tauri-normalizers.ts");
@@ -344,6 +488,7 @@ async function assertSecurityAndReleasePractices() {
   const assetCommands = await readText("src-tauri/src/commands/assets.rs");
   const toolCommands = await readText("src-tauri/src/commands/tools.rs");
   const projectCommands = await readText("src-tauri/src/commands/projects.rs");
+  const dnsCommands = await readText("src-tauri/src/commands/dns.rs");
 
   assert.equal(tauri.productName, "BLACKHORN", "Tauri product name must be BLACKHORN");
   assert.equal(tauri.version, pkg.version, "Tauri version must match package version");
@@ -363,6 +508,12 @@ async function assertSecurityAndReleasePractices() {
   assert.ok(!coreHealthTypes.includes("data_dir"), "TypeScript health contract must not expose local data_dir");
   assert.ok(!coreHealthNormalizers.includes("data_dir"), "health normalizer must not preserve local data_dir");
   assert.ok(apiHandlers.includes("normalizeUpdateManifestParams"), "core update manifest route must validate target/arch/current_version");
+  assert.ok(apiServer.includes('writeError(w, http.StatusInternalServerError, "panic recovered")'), "crash recovery must return the same opaque JSON error contract as other 5xx paths");
+  assert.ok(apiSmokeTests.includes("TestCrashRecoveryReturnsOpaqueJSONError"), "crash recovery JSON error contract must be covered by tests");
+  assert.ok(apiHandlers.includes("func validateJSONContentType"), "core JSON decoders must validate request Content-Type");
+  assert.ok(apiHandlers.includes("mime.ParseMediaType"), "core JSON content-type validation must parse media types safely");
+  assert.equal((apiHandlers.match(/validateJSONContentType\(r\)/g) ?? []).length, 2, "both required and optional JSON decoders must validate Content-Type");
+  assert.ok(apiSmokeTests.includes("TestDecodeJSONBodyValidatesContentType"), "JSON content-type validation must be covered by tests");
   assert.ok(apiHandlers.includes("normalizeUpdateFileName"), "core update download route must validate file names before serving files");
   assert.ok(apiHandlers.includes("update file extension is not allowed"), "core update downloads must allow only known release artifact extensions");
   assert.ok(apiHandlerTests.includes("TestUpdateManifestRouteValidatesParamsAndServesManifest"), "core update manifest route validation must be covered by HTTP tests");
@@ -417,6 +568,10 @@ async function assertSecurityAndReleasePractices() {
   assert.ok(projectCommands.includes("project_path_component"), "project delete command must validate project_id before proxying to the core");
   assert.ok(projectCommands.includes("normalize_required_project_string"), "project create command must validate required text fields before proxying to the core");
   assert.ok(projectCommands.includes("normalize_optional_project_string"), "project create command must normalize optional text fields before proxying to the core");
+  assert.ok(dnsCommands.includes("fn normalize_dns_request"), "DNS Tauri commands must validate request payloads before proxying");
+  assert.ok(dnsCommands.includes("MAX_DNS_DOMAIN_LEN") && dnsCommands.includes("MAX_DNS_TIMEOUT_MS") && dnsCommands.includes("MAX_DNS_QUERIES"), "DNS Tauri boundary must bound domain, timeout and query counts");
+  assert.ok(dnsCommands.includes("normalize_dns_request(input)?"), "DNS Tauri commands must normalize inputs before proxy_post");
+  assert.ok(dnsCommands.includes("normalize_dns_request_rejects_invalid_input"), "DNS Tauri input validation must be covered by unit tests");
 
   assert.ok(defaultCapability.permissions.includes("updater:allow-check"), "main capability must allow updater check");
   assert.ok(defaultCapability.permissions.includes("updater:allow-download-and-install"), "main capability must allow verified updater install");
@@ -441,10 +596,21 @@ async function assertSecurityAndReleasePractices() {
 
   assert.ok(pkg.scripts["app:build:signed"], "signed app build script must exist");
   assert.ok(pkg.scripts["security:secrets"], "repo secret scan script must exist");
+  assert.ok(pkg.scripts["i18n:check"], "i18n consistency check script must exist");
   assert.ok(pkg.scripts["release:updater-check:strict"], "strict updater check script must exist");
+  assert.ok(i18nConsistency.includes("flattenKeys"), "i18n check must compare nested translation keys");
+  assert.ok(i18nConsistency.includes("flattenValues"), "i18n check must inspect translation values by nested key");
+  assert.ok(i18nConsistency.includes("interpolationPlaceholders"), "i18n check must compare interpolation placeholders");
+  assert.ok(i18nConsistency.includes("REFERENCE_LOCALE = \"en\""), "i18n check must use a stable reference locale");
+  assert.ok(i18nConsistency.includes("missing i18n keys"), "i18n check must fail on missing keys");
+  assert.ok(i18nConsistency.includes("extra i18n keys"), "i18n check must fail on extra keys");
+  assert.ok(i18nConsistency.includes("missing interpolation placeholders"), "i18n check must fail on missing placeholders");
+  assert.ok(i18nConsistency.includes("extra interpolation placeholders"), "i18n check must fail on extra placeholders");
   for (const gate of [
     "npm run audit:repo",
+    "npm run i18n:check",
     "npm run format:check",
+    "npm run test:module-outcomes",
     "npm run test:ui",
     "npm run ipc:bench",
     "npm run release:version-check",
@@ -519,6 +685,13 @@ async function assertGoPractices() {
   const apiHandlerTests = await readText("orbit-core/internal/api/handlers_test.go");
   const evidenceStore = await readText("orbit-core/internal/evidence/store.go");
   const evidenceTests = await readText("orbit-core/internal/evidence/store_test.go");
+  const arjunModule = await readText("orbit-core/internal/modules/arjun.go");
+  const naabuModule = await readText("orbit-core/internal/modules/naabu.go");
+  const paramspiderModule = await readText("orbit-core/internal/modules/paramspider.go");
+  const paramspiderTests = await readText("orbit-core/internal/modules/paramspider_test.go");
+  const testsslModule = await readText("orbit-core/internal/modules/testssl.go");
+  const testsslTests = await readText("orbit-core/internal/modules/testssl_test.go");
+  const moduleSettings = await readText("orbit-core/internal/modules/settings.go");
   await stat(join(ROOT, "orbit-core/cmd/orbit-core/default.pgo"));
 
   assert.ok(/^go 1\.26\.4$/m.test(goMod), "orbit-core must target Go 1.26.4");
@@ -566,6 +739,8 @@ async function assertGoPractices() {
   const processRunnerTests = await readText("orbit-core/internal/process/runner_test.go");
   assert.ok(processRunnerTests.includes("TestCommandPreviewIsBounded"), "process command preview bound must be covered by tests");
   assert.ok(sseEmitter.includes("privacy.SanitizeEventValue(payload)"), "SSE emitter must sanitize payloads before delivery");
+  assert.ok(!sseEmitter.includes("http.Error("), "SSE endpoint must use the shared opaque JSON error writer instead of http.Error");
+  assert.ok(sseEmitter.includes('writeError(w, http.StatusInternalServerError, "SSE not supported")'), "SSE non-flusher path must use the shared error contract");
   assert.ok(evidenceStore.includes("privacy.SanitizeText(text)"), "evidence previews must be sanitized before database/UI storage");
   assert.ok(evidenceStore.includes("type exportManifestEvidence"), "evidence exports must use a dedicated manifest DTO");
   assert.ok(evidenceStore.includes("ArchivePath string"), "evidence export manifest must expose archive_path instead of local file_path");
@@ -576,6 +751,7 @@ async function assertGoPractices() {
   assert.ok(privacyTests.includes("TestSanitizeAuditValueDoesNotApplyEventStringLimit"), "audit sanitizer must preserve non-event string size");
   assert.ok(dbAuditLogTests.includes("TestAuditLogSanitizesSensitiveDetails"), "database audit log must test persisted detail redaction");
   assert.ok(sseTests.includes("TestSSEEmitterSanitizesPayloadBeforeDelivery"), "SSE emitter must test event payload redaction");
+  assert.ok(sseTests.includes("TestHandleSSEWithoutFlusherReturnsOpaqueJSONError"), "SSE non-flusher error contract must be covered by tests");
   assert.ok(evidenceTests.includes("TestEvidencePreviewRedactsSensitiveValuesAndPreservesRawHash"), "evidence store must test redacted previews while preserving raw evidence hashes");
   assert.ok(evidenceTests.includes("manifest leaked local path metadata"), "evidence export tests must reject local file paths in manifest metadata");
   assert.ok(evidenceTests.includes("export manifest leaked"), "evidence export tests must reject sensitive values in manifest metadata");
@@ -589,6 +765,18 @@ async function assertGoPractices() {
   assert.ok(moduleHTTPClientTests.includes("TestNewModuleHTTPClientUsesSharedTransportAndTimeout"), "module HTTP client must test transport reuse and timeout");
   assert.ok(moduleHTTPClientTests.includes("TestNewModuleNoRedirectHTTPClientStopsRedirects"), "module HTTP client must test no-redirect behavior");
   assert.ok(moduleHTTPContextTests.includes("TestHTTPHelpersHonorCanceledContext"), "pure Go HTTP helpers must test canceled context behavior");
+  assert.ok(paramspiderModule.includes('optionString(ctx, moduleID, "exclude_sources", "")'), "paramspider exclude_sources must be opt-in for CLI compatibility");
+  assert.ok(paramspiderTests.includes("TestParamSpiderBuildCommandAddsExplicitExcludeSources"), "paramspider opt-in exclude_sources behavior must be covered by tests");
+  assert.ok(paramspiderTests.includes("--exclude-sources should be opt-in"), "paramspider default args must test that exclude_sources is absent");
+  assert.ok(testsslModule.includes("func testsslTimeoutConfig()"), "testssl wrapper must detect timeout support before using internal timeout flags");
+  assert.ok(testsslModule.includes("testsslArgs(ctx, includeInternalTimeouts, target)"), "testssl BuildCommand must pass detected timeout support into arg generation");
+  assert.ok(testsslModule.includes("/opt/homebrew/opt/coreutils/libexec/gnubin"), "testssl timeout detection must account for Homebrew coreutils on Apple Silicon");
+  assert.ok(testsslTests.includes("TestTestsslArgsOmitInternalTimeoutsWhenUnsupported"), "testssl must test omitting internal timeout flags when timeout support is absent");
+  assert.ok(testsslTests.includes("TestTestsslArgsIncludeInternalTimeoutsWhenSupported"), "testssl must test internal timeout flags when timeout support is present");
+  assert.ok(arjunModule.includes('"command_timeout", 120'), "arjun default command timeout must avoid multi-minute stalls");
+  assert.ok(naabuModule.includes('"command_timeout", 180'), "naabu default command timeout must avoid multi-minute stalls");
+  assert.ok(moduleSettings.includes('ModuleID: "web.arjun"') && moduleSettings.includes('"Command timeout"'), "arjun command timeout must be user-configurable");
+  assert.ok(moduleSettings.includes('ModuleID: "scan.naabu"') && moduleSettings.includes('"Maximum Naabu runtime in seconds."'), "naabu command timeout must be user-configurable");
   const moduleHTTPFiles = [];
   const directModuleHTTPClients = [];
   for await (const file of walk(join(ROOT, "orbit-core/internal/modules"), new Set())) {
@@ -603,6 +791,14 @@ async function assertGoPractices() {
   assert.deepEqual(directModuleHTTPClients, [], "pure Go HTTP modules must construct clients through the shared module HTTP helper");
   const executorSource = await readText("orbit-core/internal/executor/executor.go");
   assert.ok(executorSource.includes("scanCtx.Context = ctx"), "executor must propagate scan context into module ScanContext");
+  assert.ok(executorSource.includes("ec := result.ExitCode\n\t\texitCodePtr = &ec"), "executor must preserve runner exit codes for completed and failed module results");
+  assert.ok(!executorSource.includes("if result != nil {\n\t\t\tec := result.ExitCode\n\t\t\texitCodePtr = &ec\n\t\t\tif result.TimedOut"), "executor exit code propagation must not be limited to the success branch");
+  assert.ok(executorSource.includes("const maxConcurrentStageModules"), "executor stage fan-out must have an explicit concurrency limit");
+  assert.ok(executorSource.includes("stageSlots := make(chan struct{}, stageConcurrencyLimit(len(moduleIDs)))"), "executor stage fan-out must be bounded by a semaphore");
+  assert.ok(executorSource.includes("func acquireStageSlot(ctx context.Context, slots chan struct{}) bool"), "executor stage semaphore acquisition must honor context cancellation");
+  const executorTests = await readText("orbit-core/internal/executor/executor_test.go");
+  assert.ok(executorTests.includes("TestStageConcurrencyLimitBoundsFanout"), "executor stage concurrency limit must be covered by tests");
+  assert.ok(executorTests.includes("TestAcquireStageSlotHonorsCanceledContext"), "executor stage semaphore cancellation must be covered by tests");
 
   const legacyErrorsAs = [];
   for await (const file of walk(join(ROOT, "orbit-core/internal"), new Set())) {

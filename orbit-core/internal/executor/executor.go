@@ -32,6 +32,7 @@ type EventEmitter interface {
 const minOutputPreviewEventInterval = 150 * time.Millisecond
 const maxSuppressedOutputPreviewEvents = 25
 const retryAuditTimeout = 2 * time.Second
+const maxConcurrentStageModules = 4
 
 // Executor orquestra a execução de um scan completo.
 type Executor struct {
@@ -315,6 +316,7 @@ func (e *Executor) Run(ctx context.Context, scanID string) error {
 func (e *Executor) executeStage(ctx context.Context, scanID string, stageIdx int, moduleIDs []string, scanCtx *modules.ScanContext, plan *planner.Plan, m *metrics.ScanMetrics, totalModules int, policy planner.ModulePolicyPreview) error {
 	var wg sync.WaitGroup
 	errs := make(chan error, len(moduleIDs))
+	stageSlots := make(chan struct{}, stageConcurrencyLimit(len(moduleIDs)))
 
 	m.RecordStart("", totalModules)
 
@@ -328,6 +330,7 @@ func (e *Executor) executeStage(ctx context.Context, scanID string, stageIdx int
 		"ctx_root_domain", scanCtx.RootDomain,
 	)
 
+moduleLoop:
 	for _, modID := range moduleIDs {
 		mod, ok := e.Reg.Get(modID)
 		if !ok {
@@ -361,9 +364,14 @@ func (e *Executor) executeStage(ctx context.Context, scanID string, stageIdx int
 			continue
 		}
 
+		if !acquireStageSlot(ctx, stageSlots) {
+			errs <- ctx.Err()
+			break moduleLoop
+		}
 		wg.Add(1)
 		go func(mod modules.Module) {
 			defer wg.Done()
+			defer func() { <-stageSlots }()
 			if err := e.runModule(ctx, scanID, stageIdx, mod, scanCtx, m); err != nil {
 				errs <- fmt.Errorf("module %s: %w", mod.ID(), err)
 			}
@@ -386,6 +394,25 @@ func (e *Executor) executeStage(ctx context.Context, scanID string, stageIdx int
 	)
 
 	return nil
+}
+
+func stageConcurrencyLimit(moduleCount int) int {
+	if moduleCount <= 1 {
+		return 1
+	}
+	if moduleCount < maxConcurrentStageModules {
+		return moduleCount
+	}
+	return maxConcurrentStageModules
+}
+
+func acquireStageSlot(ctx context.Context, slots chan struct{}) bool {
+	select {
+	case slots <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func (e *Executor) skipModule(ctx context.Context, scanID, moduleID, moduleName, reason string, stageIdx int, m *metrics.ScanMetrics) {
@@ -486,6 +513,8 @@ func (e *Executor) runModule(ctx context.Context, scanID string, stageIdx int, m
 		resolvedBinary = result.ResolvedBinary
 		commandPreview = result.CommandPreview
 		processID = result.ProcessID
+		ec := result.ExitCode
+		exitCodePtr = &ec
 	}
 
 	if runErr != nil {
@@ -532,8 +561,6 @@ func (e *Executor) runModule(ctx context.Context, scanID string, stageIdx int, m
 		m.RecordFailed(mod.ID(), mod.Name(), msg, stageIdx, durationMs)
 	} else {
 		if result != nil {
-			ec := result.ExitCode
-			exitCodePtr = &ec
 			if result.TimedOut {
 				status = "timed_out"
 				slog.Warn("module timed out",

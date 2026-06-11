@@ -56,7 +56,8 @@
     "executive": "Executive"
   },
   "summary": {
-    "counts": "{{findings}} finding(s) · {{assets}} assets"
+    "counts": "{{findings}} finding(s) · {{assets}} assets",
+    "duplicateEvidence": "{{count}} grouped evidence records"
   },
   "severity": {
     "critical": "Critical",

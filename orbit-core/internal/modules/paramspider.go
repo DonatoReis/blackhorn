@@ -42,14 +42,14 @@ func (m *ParamSpiderModule) BuildCommand(ctx *ScanContext) (*Command, error) {
 
 	moduleID := m.ID()
 	stream := optionBool(ctx, moduleID, "stream", true)
-	excludeSources := optionString(ctx, moduleID, "exclude_sources", "waybackmachine")
+	excludeSources := optionString(ctx, moduleID, "exclude_sources", "")
 	var args []string
 	// Se há subdomínios, usa -l para cobrir todos de uma só invocação.
 	// StdinFilePlaceholder é substituído pelo executor por um arquivo temporário
 	// contendo uma entrada por linha.
 	//
-	// --exclude-sources waybackmachine: evita duplicar resultados com waybackurls
-	// que já roda no mesmo stage e consulta a mesma fonte Wayback Machine.
+	// Algumas versões instaladas via pip não aceitam --exclude-sources. O wrapper
+	// só envia essa opção quando ela foi configurada explicitamente.
 	if len(ctx.Subdomains) > 1 {
 		args = []string{"-l", StdinFilePlaceholder}
 	} else {

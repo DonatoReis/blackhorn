@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatTauriError, orbit } from '@/lib/tauri'
+import { coreHealth, getCrashLog } from '@/features/system/systemClient'
+import { formatTauriError } from '@/lib/tauri'
 
 export function CrashLogViewer() {
   const { t } = useTranslation('settings')
@@ -21,7 +22,7 @@ export function CrashLogViewer() {
     setLoading(true)
     setError(null)
     try {
-      const data = await orbit.getCrashLog()
+      const data = await getCrashLog()
       if (!mountedRef.current) return
       setEntries(data.entries)
       setSizeBytes(data.size_bytes)
@@ -90,7 +91,7 @@ function formatBytes(bytes: number) {
 
 export function CoreHealthViewer() {
   const { t } = useTranslation('settings')
-  const [health, setHealth] = useState<Awaited<ReturnType<typeof orbit.coreHealth>> | null>(null)
+  const [health, setHealth] = useState<Awaited<ReturnType<typeof coreHealth>> | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const mountedRef = useRef(true)
@@ -106,7 +107,7 @@ export function CoreHealthViewer() {
     setLoading(true)
     setError(null)
     try {
-      const nextHealth = await orbit.coreHealth()
+      const nextHealth = await coreHealth()
       if (!mountedRef.current) return
       setHealth(nextHealth)
     } catch (err) {

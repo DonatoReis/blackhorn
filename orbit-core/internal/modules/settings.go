@@ -144,6 +144,7 @@ func ModuleSettingsSchemas() []ModuleSettingsSchema {
 				intOption("top_ports", "Top ports", "-top-ports", 1000, 100, 10000, 100, "Number of common ports to scan."),
 				intOption("rate", "Rate", "-rate", 300, 1, 5000, 1, "Packet/connect rate per second."),
 				intOption("timeout_ms", "Port timeout", "-timeout", 3000, 500, 30000, 100, "Timeout per port in milliseconds."),
+				intOption("command_timeout", "Command timeout", "", 180, 30, 600, 10, "Maximum Naabu runtime in seconds."),
 				intOption("retries", "Retries", "-retries", 1, 0, 10, 1, "Retries per port."),
 				boolOption("exclude_cdn", "Exclude CDN", "-exclude-cdn", true, "Skip CDN IPs where port scanning has low value."),
 				choiceOption("scan_type", "Scan type", "-scan-type", "c", []string{"c", "s"}, "Connect scan or SYN scan."),
@@ -183,6 +184,7 @@ func ModuleSettingsSchemas() []ModuleSettingsSchema {
 			Options: []ModuleOptionSchema{
 				intOption("threads", "Threads", "-t", 5, 1, 100, 1, "Concurrent Arjun workers."),
 				intOption("rate_limit", "Rate limit", "--rate-limit", 30, 1, 500, 1, "Requests per second."),
+				intOption("command_timeout", "Command timeout", "", 120, 30, 600, 10, "Maximum Arjun runtime in seconds."),
 				boolOption("stable", "Stable mode", "--stable", true, "Disable chunked encoding for better WAF compatibility."),
 			},
 		},

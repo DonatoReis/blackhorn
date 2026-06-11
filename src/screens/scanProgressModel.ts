@@ -1,5 +1,6 @@
 import type { Asset, Decision, ScanMetrics, ScanPlanPreview, ScanSummary } from '../lib/tauri'
 import type { ModuleState as StoreModuleState } from '../store/scan'
+import { classifyModuleOutcome } from '../lib/moduleOutcome'
 
 export interface LogEntry {
   id: number
@@ -92,16 +93,6 @@ export function elapsedSecondsFor(
   }
 
   return 0
-}
-
-function confidenceForDecision(action: Decision['action'], outputs: number, reason: string) {
-  if (action === 'executed') {
-    if (outputs >= 3) return 88
-    if (outputs > 0) return 76
-    return 56
-  }
-  if (action === 'skipped') return reason ? 70 : 45
-  return reason ? 35 : 25
 }
 
 function formatBytes(bytes: number) {
@@ -245,27 +236,16 @@ export function deriveObservabilityMetrics({
     if (status === 'skipped') skipped += 1
     if (status === 'failed' || status === 'timed_out') failed += 1
 
-    if (status === 'completed' || status === 'failed' || status === 'timed_out' || status === 'skipped') {
-      const action: Decision['action'] = status === 'skipped'
-        ? 'skipped'
-        : status === 'failed' || status === 'timed_out'
-          ? 'failed'
-          : 'executed'
-      const reason = state?.skip_reason
-        ?? state?.error_message
-        ?? (status === 'timed_out'
-          ? 'module timed out'
-          : outputs > 0
-            ? `produced ${outputs} normalized output${outputs === 1 ? '' : 's'}`
-            : 'completed with no normalized outputs')
+    if (state && (status === 'completed' || status === 'failed' || status === 'timed_out' || status === 'skipped')) {
+      const outcome = classifyModuleOutcome(state)
 
       decisions.push({
         timestamp: state?.completed_at ?? state?.started_at ?? new Date(nowMs).toISOString(),
         module_id: mod.id,
         module_name: state?.name ?? mod.name,
-        action,
-        reason,
-        confidence: confidenceForDecision(action, outputs, reason),
+        action: outcome.decisionAction,
+        reason: outcome.decisionReason,
+        confidence: outcome.confidence,
         duration_ms: duration,
         outputs,
         stage: state?.stage ?? mod.stage,
@@ -301,8 +281,8 @@ export function deriveObservabilityMetrics({
     modules_skipped: skipped,
     modules_failed: failed,
     outputs_total: outputsTotal,
-    assets_found: summary?.assets_found ?? assetsCount,
-    findings_found: summary?.findings_count ?? findingsCount,
+    assets_found: Math.max(summary?.assets_found ?? 0, assetsCount),
+    findings_found: Math.max(summary?.findings_count ?? 0, findingsCount),
     avg_latency_ms: avgLatency,
     skip_rate: sourceModules.length > 0 ? skipped / sourceModules.length : 0,
     modules_avoided: skipped,

@@ -1,4 +1,4 @@
-import { orbit } from '../lib/tauri'
+import { setCurrentWindowBackgroundColor } from '../features/system/systemClient'
 import type { AppSettings } from './settings'
 import { cleanNumber } from './settingsSanitizers'
 
@@ -85,7 +85,7 @@ export async function applyNativeWindowBackgroundToCurrentWindow(
     settings.appearance.colors.bgBase,
     nativeWindowOpacity(settings, opacityConfig),
   )
-  await orbit.setCurrentWindowBackgroundColor(color, nativeWindowTheme(settings))
+  await setCurrentWindowBackgroundColor(color, nativeWindowTheme(settings))
 }
 
 function nativeWindowOpacity(settings: AppSettings, opacityConfig: GlassOpacityConfig) {

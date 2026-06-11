@@ -1,18 +1,18 @@
 # AUDITORIA — GUIAS PRÁTICOS
 Gerada em: 2026-06-03T22:47:26.608Z
-Atualizada em: 2026-06-05 12:57:40 -03
+Atualizada em: 2026-06-05 17:00:11 -03 / Ciclo BT
 Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 
 ## Resumo
-- Conforme: 322
+- Conforme: 331
 - Parcial: 0
-- N/A: 28
+- N/A: 29
 
 ## Arquivo por arquivo
 | Arquivo | Status | Evidência |
 | --- | --- | --- |
-| .github/workflows/ci.yml | Conforme | inclui audit:repo, secret scan repo-only, formato, contratos UI, IPC bench, version/updater static, Go quality/bench, go test/govulncheck, checks frontend e build Tauri |
-| .github/workflows/release.yml | Conforme | release assinado exige audit:repo, secret scan repo-only, formato, contratos UI, IPC bench, Go quality/bench, secrets via GitHub Secrets, upload R2 publico, strict updater check, artefatos instaláveis e sha256 via script versionado |
+| .github/workflows/ci.yml | Conforme | inclui audit:repo, secret scan repo-only, i18n consistency, contratos executáveis de module outcomes, formato, contratos UI, IPC bench, version/updater static, Go quality/bench, go test/govulncheck, checks frontend e build Tauri |
+| .github/workflows/release.yml | Conforme | release assinado exige audit:repo, secret scan repo-only, i18n consistency, contratos executáveis de module outcomes, formato, contratos UI, IPC bench, Go quality/bench, secrets via GitHub Secrets, upload R2 publico, strict updater check, artefatos instaláveis e sha256 via script versionado |
 | .gitignore | Conforme | — |
 | .gitmodules | Conforme | — |
 | docs/BLACKHORN.svg | N/A | não aplicável ao guia de implementação |
@@ -36,11 +36,11 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | orbit-core/go.sum | Conforme | — |
 | orbit-core/internal/api/handlers_test.go | Conforme | cobre lifecycle de execução cancelável, paginação de scans/jobs/audit/reports, validação de route IDs em scans/findings, exports GitHub/Jira, evidence response sem path local/preview cru, updater manifest/download, validação de projects/findings/tools/settings/reports e validação de timeouts de módulos; fixtures de URL credenciada não mantêm literal sensível no repo |
 | orbit-core/internal/api/dns_handlers.go | Conforme | handlers pequenos expõem DNS Analyzer no core local sem endpoint remoto externo |
-| orbit-core/internal/api/handlers.go | Conforme | handlers usam contexto/cancelamento para scans/retries, erros 5xx opacos, validação de update manifest/download, route IDs em scans/findings, jobs/audit/findings/assets paginados, exports GitHub/Jira, evidence response com DTO seguro sem file_path, projects/findings/settings/reports, IDs de tools e timeouts registrados/limitados |
-| orbit-core/internal/api/server.go | Conforme | adiciona rotas /api/v1/dns e helpers de lifecycle para execução cancelável |
-| orbit-core/internal/api/smoke_test.go | Conforme | — |
-| orbit-core/internal/api/sse.go | Conforme | emissor SSE sanitiza payloads via privacy.SanitizeEventValue antes de serializar e entregar à UI |
-| orbit-core/internal/api/sse_test.go | Conforme | cobre redaction de payload SSE antes da entrega ao cliente |
+| orbit-core/internal/api/handlers.go | Conforme | handlers usam contexto/cancelamento para scans/retries, erros 5xx opacos, Content-Type JSON validado nos decoders, validação de update manifest/download, route IDs em scans/findings, jobs/audit/findings/assets paginados, exports GitHub/Jira, evidence response com DTO seguro sem file_path, projects/findings/settings/reports, IDs de tools e timeouts registrados/limitados |
+| orbit-core/internal/api/server.go | Conforme | adiciona rotas /api/v1/dns, helpers de lifecycle para execução cancelável e panic recovery com erro 500 JSON opaco |
+| orbit-core/internal/api/smoke_test.go | Conforme | cobre rotas principais, CORS local, headers de segurança/request ID, health sem data_dir, Content-Type JSON nos decoders e contrato JSON opaco de crash recovery |
+| orbit-core/internal/api/sse.go | Conforme | emissor SSE sanitiza payloads via privacy.SanitizeEventValue antes de serializar e entregar à UI; caminho sem Flusher usa erro JSON opaco antes de headers/registro de cliente |
+| orbit-core/internal/api/sse_test.go | Conforme | cobre redaction de payload SSE antes da entrega ao cliente e contrato JSON opaco quando ResponseWriter não suporta Flusher |
 | orbit-core/internal/classifier/classifier_test.go | Conforme | — |
 | orbit-core/internal/classifier/classifier.go | Conforme | — |
 | orbit-core/internal/confidence/confidence_test.go | Conforme | — |
@@ -66,8 +66,8 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | orbit-core/internal/evidence/benchmark_test.go | Conforme | — |
 | orbit-core/internal/evidence/store_test.go | Conforme | cobre preview de evidência redigido com arquivo bruto/hash preservados e manifest ZIP sem path local/preview cru |
 | orbit-core/internal/evidence/store.go | Conforme | previews de evidência são sanitizados antes de persistir no banco/UI; conteúdo bruto 0600 e hash SHA-256 são preservados; manifest ZIP usa DTO seguro com archive_path relativo |
-| orbit-core/internal/executor/executor_test.go | Conforme | cobre audit log persistente de retry de módulo com módulo passivo sem ferramenta externa |
-| orbit-core/internal/executor/executor.go | Conforme | executor registra decisões de retry no audit log persistente com erro sanitizado e propaga contexto de execução para módulos Go puros |
+| orbit-core/internal/executor/executor_test.go | Conforme | cobre audit log persistente de retry de módulo com módulo passivo sem ferramenta externa e política de fan-out limitado/cancelável por stage |
+| orbit-core/internal/executor/executor.go | Conforme | executor registra decisões de retry no audit log persistente com erro sanitizado, propaga contexto de execução para módulos Go puros, preserva exit_code real também em falhas com result do runner e limita fan-out de módulos por stage com semáforo cancelável |
 | orbit-core/internal/executor/scope_test.go | Conforme | — |
 | orbit-core/internal/metrics/metrics_test.go | Conforme | — |
 | orbit-core/internal/metrics/metrics.go | Conforme | — |
@@ -152,7 +152,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | orbit-core/src-tauri/icons/icon.icns | N/A | não aplicável ao guia de implementação |
 | orbit-core/src-tauri/icons/icon.ico | N/A | não aplicável ao guia de implementação |
 | package-lock.json | Conforme | — |
-| package.json | Conforme | scripts de check, build, PGO, auditoria de guias local/CI, secret scan, release, upload R2 e checksums versionados |
+| package.json | Conforme | scripts de check, build, PGO, auditoria de guias local/CI, i18n consistency, contratos de module outcomes, secret scan, release, upload R2 e checksums versionados |
 | README.es.md | Conforme | documenta que releases públicas atuais publicam somente macOS Apple Silicon/darwin-aarch64 e que Intel/Linux exigem build from source |
 | README.md | Conforme | documenta PGO, gates de qualidade, release assinado, manifest remoto obrigatório, updater HTTPS em R2 publico, checksums, GitHub Releases e artefatos atuais somente macOS Apple Silicon/darwin-aarch64 |
 | README.pt-BR.md | Conforme | documenta que releases públicas atuais publicam somente macOS Apple Silicon/darwin-aarch64 e que Intel/Linux exigem build from source |
@@ -164,15 +164,18 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | release-notes/BLACKHORN-0.1.3.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.4.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/BLACKHORN-0.1.6.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
+| release-notes/BLACKHORN-0.1.7.md | N/A | nota de release assinada; não aplicável ao guia de implementação |
 | release-notes/latest.json | Conforme | — |
 | release-notes/update-manifest.example.json | Conforme | — |
 | results/tetraquimicametal.com.br.txt | Conforme | — |
-| scripts/audit-guides.mjs | Conforme | gate automatizado valida cobertura arquivo por arquivo, invariantes dos guias práticos, i18n do DNS/timeline/boot/target input/settings diagnostics/finding detail/tools status, wrappers IPC declarados, telemetria/timeline/core health sem polling oculto, health sem data_dir user-facing, CSP com diretivas negativas, reports sem open via PATH no macOS e com geração/branding validados, core com update manifest/download, route IDs em scans/findings, jobs/audit paginados ponta a ponta no DB/API/Tauri/TS, command_preview sanitizado/truncado, strings de eventos bounded, evidence response e exports GitHub/Jira validados, tools com IDs normalizados, projects normalizados/limitados, findings com status/notas/tags limitados, settings com schema/bounds, timeouts de módulos validados, fan-out DNS com limite/cancelamento testados, helpers HTTP de módulos Go com NewRequestWithContext/context propagation e clients via transport compartilhado com limites/reuso, validação de URLs de export e IDs de scan/findings/assets/tools/projects no boundary Tauri, redaction de paths locais, allowlist de docs na tela Tools, allowlist de artefatos de release para checksum/upload R2, secret scan repo-only em CI/release, mensagens de erro frontend, normalizadores de eventos/snapshots/evidências, payloads SSE, previews/manifest ZIP de evidência e detalhes de audit log sanitizados, READMEs alinhados ao canal Apple Silicon atual, cleanup de frames/object URL no Data Matrix, inventário de recon com renderização incremental e i18n nos cinco common.json, quick target compacto embaixo sem card retangular nativo, tray menu estável, canal R2 publico, manifest remoto obrigatório e presença dos checks críticos no CI/release, com modo repo-only para CI |
+| scripts/audit-guides.mjs | Conforme | gate automatizado valida cobertura arquivo por arquivo, invariantes dos guias práticos, i18n do DNS/timeline/boot/target input/settings diagnostics/finding detail/tools status/outcomes de módulo e consistência de placeholders, contratos executáveis de module outcomes incluindo sem entrada e timeout de alto volume, wrappers IPC declarados incluindo reports/tools/system/findings, telemetria/timeline/core health/useScan sem polling oculto, health sem data_dir user-facing, Content-Type JSON nos decoders Go, SSE sem http.Error/text/plain no caminho sem Flusher, preservação de exit_code em falhas de módulo, fan-out de stages do executor com semáforo/contexto/testes, DNS Tauri boundary com validação de domínio/timeout/queries, CSP com diretivas negativas, reports sem open via PATH no macOS, top findings agrupados e com geração/branding validados, core com update manifest/download, route IDs em scans/findings, jobs/audit paginados ponta a ponta no DB/API/Tauri/TS, command_preview sanitizado/truncado, strings de eventos bounded, evidence response e exports GitHub/Jira validados, tools com IDs normalizados, projects normalizados/limitados, findings com status/notas/tags limitados, settings com schema/bounds, timeouts de módulos validados, fan-out DNS com limite/cancelamento testados, helpers HTTP de módulos Go com NewRequestWithContext/context propagation e clients via transport compartilhado com limites/reuso, classificação explícita de outcomes de módulos, detalhes técnicos de módulos em disclosure i18n, wrappers paramspider/testssl compatíveis com macOS, timeouts de arjun/naabu configuráveis, contagem única de assets/findings na observabilidade, validação de URLs de export e IDs de scan/findings/assets/tools/projects no boundary Tauri, redaction de paths locais, allowlist de docs na tela Tools, allowlist de artefatos de release para checksum/upload R2, secret scan repo-only em CI/release, mensagens de erro frontend, normalizadores de eventos/snapshots/evidências, payloads SSE, previews/manifest ZIP de evidência e detalhes de audit log sanitizados, READMEs alinhados ao canal Apple Silicon atual, cleanup de frames/object URL no Data Matrix, inventário de recon com renderização incremental e i18n nos cinco common.json, quick target compacto embaixo sem card retangular nativo, tray menu estável, canal R2 publico, manifest remoto obrigatório e presença dos checks críticos no CI/release, com modo repo-only para CI |
 | scripts/check-format.mjs | Conforme | — |
 | scripts/core-build.mjs | Conforme | build Go centralizado injeta a versão do app no orbit-core via ldflags |
 | scripts/core-pgo.mjs | Conforme | regenera default.pgo e remove binário temporário de benchmark |
 | scripts/e2e-main-flow.mjs | Conforme | — |
+| scripts/i18n-consistency.mjs | Conforme | compara namespaces, chaves aninhadas e placeholders de interpolação dos cinco idiomas contra en, falhando em chaves/placeholders ausentes ou extras |
 | scripts/ipc-payload-bench.mjs | Conforme | — |
+| scripts/module-outcome-contracts.mjs | Conforme | executa o classifier real de module outcomes com fixtures para sem achado válido, não aplicável, sem entrada, wrapper incompatível, dependência ausente, timeout, timeout de alto volume, parser gap e redaction de paths |
 | scripts/release-artifact-policy.mjs | Conforme | política compartilhada limita artefatos publicáveis a DMG Apple Silicon versionado, app tarball, assinatura, latest.json e sha256.txt, com content-types explícitos |
 | scripts/release-checksums.mjs | Conforme | gera sha256.txt determinístico somente para artefatos de release permitidos pela allowlist compartilhada |
 | scripts/release-notes.mjs | Conforme | — |
@@ -204,7 +207,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | src-tauri/icons/icon.ico | N/A | não aplicável ao guia de implementação |
 | src-tauri/icons/tray-template.png | N/A | asset transparente monocromático dedicado ao menu bar/tray, usado como template icon no macOS |
 | src-tauri/src/commands/assets.rs | Conforme | comandos de assets validam scan_id antes de proxyar e paginam coleções com limites/offsets bounded |
-| src-tauri/src/commands/dns.rs | Conforme | comandos Tauri pequenos fazem ponte IPC para endpoints DNS do orbit-core |
+| src-tauri/src/commands/dns.rs | Conforme | comandos Tauri pequenos fazem ponte IPC para endpoints DNS do orbit-core e validam payload antes do proxy com limites para domínio, record type, timeout e queries, cobertos por testes Rust |
 | src-tauri/src/commands/findings.rs | Conforme | comandos de findings validam scan_id/finding_id, status/notas/tags antes de proxyar, paginam listas e validam URLs HTTPS/project key antes de criar deep-links GitHub/Jira; fixtures de URL credenciada não mantêm literal sensível no repo |
 | src-tauri/src/commands/health.rs | Conforme | DTO de health não expõe data_dir/path local user-facing |
 | src-tauri/src/commands/mod.rs | Conforme | registra módulo de comandos DNS |
@@ -257,7 +260,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | src/components/orbit/HexIcon.tsx | Conforme | — |
 | src/components/orbit/IntegrationsSettingsSection.tsx | Conforme | — |
 | src/components/orbit/ModuleConfigPanel.tsx | Conforme | — |
-| src/components/orbit/ModuleDetailPanel.tsx | Conforme | — |
+| src/components/orbit/ModuleDetailPanel.tsx | Conforme | usa classificador central de outcomes, não sugere retry para vazio válido e mantém binário/processo/stdin/stdout/stderr atrás de disclosure técnico com redaction |
 | src/components/orbit/observabilityModel.ts | Conforme | — |
 | src/components/orbit/ObservabilityPanel.tsx | Conforme | — |
 | src/components/orbit/ObservabilityPrimitives.tsx | Conforme | — |
@@ -288,10 +291,16 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | src/features/dns/hooks/useDnsScan.ts | Conforme | hook local controla validação, loading, erro, sucesso e evita submits simultâneos |
 | src/features/dns/types.ts | Conforme | tipos TypeScript explícitos para resolvers, resultados, resumo, benchmark e comparação |
 | src/features/dns/utils.ts | Conforme | normaliza domínio/URL, rejeita IP, formata métricas e normaliza DTOs |
+| src/features/findings/findingsClient.ts | Conforme | client de feature centraliza IPC de achados, mutações e exports externos, mantendo esses contratos fora do wrapper global orbit |
+| src/features/reports/reportClient.ts | Conforme | client de feature centraliza IPC de relatórios/evidências, mantém payloads bounded para histórico e evita comandos de relatório no wrapper global orbit |
+| src/features/scans/scanClient.ts | Conforme | client de feature centraliza IPC de análise, execução, snapshot, jobs, audit log, retry, comparação e quick target, preservando limites bounded e mantendo scan fora do wrapper global orbit |
+| src/features/system/systemClient.ts | Conforme | client de feature centraliza IPC de diagnóstico do core, crash log, telemetria de rede, updater e background nativo da janela, mantendo esses contratos fora do wrapper global orbit |
+| src/features/tools/moduleSettingsClient.ts | Conforme | client de feature centraliza IPC de schema/settings/timeouts de módulos, preservando cache TTL e deduplicação de requests de schema em andamento |
+| src/features/tools/toolsClient.ts | Conforme | client de feature centraliza IPC do Registro de Ferramentas e mantém check/download/update/repair/diagnostic fora do wrapper global orbit |
 | src/features/tools/toolUi.tsx | Conforme | STATUS_CONFIG mantém apenas cores/dot/labelKey; labels de status são renderizadas via i18n em Tools.tsx |
 | src/hooks/useDocumentVisible.ts | Conforme | — |
 | src/hooks/useNetworkTelemetry.ts | Conforme | coleta telemetria com polling apenas visível, cancela timer em background e retoma por visibilitychange |
-| src/hooks/useScan.ts | Conforme | — |
+| src/hooks/useScan.ts | Conforme | usa eventos Tauri com cleanup/unlisten, batching de outputs/findings/assets, snapshot reconciliation paginado e fallback sem polling quando o documento está oculto |
 | src/hooks/useTools.ts | Conforme | — |
 | src/hooks/useVisualEffectsEnabled.ts | Conforme | — |
 | src/i18n/index.ts | Conforme | — |
@@ -299,40 +308,41 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | src/i18n/locales/en/dns.json | Conforme | namespace DNS Analyzer com textos, validações, alertas e notas metodológicas traduzíveis |
 | src/i18n/locales/en/findings.json | Conforme | inclui chaves de detail/erro usadas pelo Markdown copiado e bloco de decisão de risco |
 | src/i18n/locales/en/report.json | Conforme | — |
-| src/i18n/locales/en/scan.json | Conforme | inclui progress.timeline.loading/empty para timeline de auditoria |
+| src/i18n/locales/en/scan.json | Conforme | inclui progress.timeline.loading/empty, outcomes de módulo, ação de timeout de alto volume e disclosure de detalhes técnicos |
 | src/i18n/locales/en/settings.json | Conforme | inclui diagnostics.coreRows, memoryUsage, planCacheStats e cacheOpsStats para Core Health |
 | src/i18n/locales/es/common.json | Conforme | incluye namespace recon y claves core.securityOrchestrator/core.boot/core onlineShort/offlineShort |
 | src/i18n/locales/es/dns.json | Conforme | namespace DNS Analyzer com textos, validações, alertas e notas metodológicas traduzíveis |
 | src/i18n/locales/es/findings.json | Conforme | inclui chaves de detail/erro usadas pelo Markdown copiado e bloco de decisão de risco |
 | src/i18n/locales/es/report.json | Conforme | — |
-| src/i18n/locales/es/scan.json | Conforme | inclui progress.timeline.loading/empty para timeline de auditoria |
+| src/i18n/locales/es/scan.json | Conforme | inclui progress.timeline.loading/empty, outcomes de módulo, ação de timeout de alto volume e disclosure de detalhes técnicos |
 | src/i18n/locales/es/settings.json | Conforme | inclui diagnostics.coreRows, memoryUsage, planCacheStats e cacheOpsStats para Core Health |
 | src/i18n/locales/pt-BR/common.json | Conforme | inclui namespace recon e chaves core.securityOrchestrator/core.boot/core onlineShort/offlineShort |
 | src/i18n/locales/pt-BR/dns.json | Conforme | namespace DNS Analyzer com textos, validações, alertas e notas metodológicas traduzíveis |
 | src/i18n/locales/pt-BR/findings.json | Conforme | inclui chaves de detail/erro usadas pelo Markdown copiado e bloco de decisão de risco |
 | src/i18n/locales/pt-BR/report.json | Conforme | — |
-| src/i18n/locales/pt-BR/scan.json | Conforme | inclui progress.timeline.loading/empty para timeline de auditoria |
+| src/i18n/locales/pt-BR/scan.json | Conforme | inclui progress.timeline.loading/empty, outcomes de módulo, ação de timeout de alto volume e disclosure de detalhes técnicos |
 | src/i18n/locales/pt-BR/settings.json | Conforme | inclui diagnostics.coreRows, memoryUsage, planCacheStats e cacheOpsStats para Core Health |
 | src/i18n/locales/ru/common.json | Conforme | inclui namespace recon e chaves core.securityOrchestrator/core.boot/core onlineShort/offlineShort |
 | src/i18n/locales/ru/dns.json | Conforme | namespace DNS Analyzer com textos, validações, alertas e notas metodológicas traduzíveis |
 | src/i18n/locales/ru/findings.json | Conforme | inclui chaves de detail/erro usadas pelo Markdown copiado e bloco de decisão de risco |
 | src/i18n/locales/ru/report.json | Conforme | — |
-| src/i18n/locales/ru/scan.json | Conforme | inclui progress.timeline.loading/empty para timeline de auditoria |
+| src/i18n/locales/ru/scan.json | Conforme | inclui progress.timeline.loading/empty, outcomes de módulo, ação de timeout de alto volume e disclosure de detalhes técnicos |
 | src/i18n/locales/ru/settings.json | Conforme | inclui diagnostics.coreRows, memoryUsage, planCacheStats e cacheOpsStats para Core Health |
 | src/i18n/locales/zh/common.json | Conforme | inclui namespace recon e chaves core.securityOrchestrator/core.boot/core onlineShort/offlineShort |
 | src/i18n/locales/zh/dns.json | Conforme | namespace DNS Analyzer com textos, validações, alertas e notas metodológicas traduzíveis |
 | src/i18n/locales/zh/findings.json | Conforme | inclui chaves de detail/erro usadas pelo Markdown copiado e bloco de decisão de risco |
 | src/i18n/locales/zh/report.json | Conforme | — |
-| src/i18n/locales/zh/scan.json | Conforme | inclui progress.timeline.loading/empty para timeline de auditoria |
+| src/i18n/locales/zh/scan.json | Conforme | inclui progress.timeline.loading/empty, outcomes de módulo, ação de timeout de alto volume e disclosure de detalhes técnicos |
 | src/i18n/locales/zh/settings.json | Conforme | inclui diagnostics.coreRows, memoryUsage, planCacheStats e cacheOpsStats para Core Health |
 | src/index.css | Conforme | placeholder/scrollbar específicos do quick target mantêm cápsula limpa sem ruído visual |
 | src/lib/logger.ts | Conforme | sanitiza logs frontend e expõe sanitizador compartilhado para mensagens user-facing |
+| src/lib/moduleOutcome.ts | Conforme | classifica resultados de módulos com estados distintos para sem achado, não aplicável, sem entrada, parser gap, timeout de alto volume, dependência ausente e wrapper incompatível; reduz ruído e mantém decisão explicável |
 | src/lib/shortcuts.ts | Conforme | — |
 | src/lib/tauri-event-normalizers.ts | Conforme | normaliza eventos SSE e sanitiza textos operacionais antes de atualizar estado da UI |
 | src/lib/tauri-normalizer-utils.ts | Conforme | — |
 | src/lib/tauri-normalizers.ts | Conforme | normalizer de health ignora data_dir e sanitiza campos operacionais de jobs/audit timeline/evidências antes da UI |
 | src/lib/tauri-types.ts | Conforme | contrato CoreHealth não expõe data_dir/path local user-facing |
-| src/lib/tauri.ts | Conforme | centraliza wrappers invoke compartilhados com defaults bounded para snapshot/jobs/audit; DNS foi movido para wrapper por feature sem espalhar invoke em UI; formatTauriError sanitiza mensagens antes de exibir em estados de erro |
+| src/lib/tauri.ts | Conforme | mantém tipos reexportados, tratamento de erros sanitizado e listeners de eventos; comandos invoke foram removidos para clients por feature e o objeto global orbit foi eliminado |
 | src/main.tsx | Conforme | — |
 | src/screens/Findings.tsx | Conforme | — |
 | src/screens/findingsModel.ts | Conforme | — |
@@ -340,7 +350,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | src/screens/Report.tsx | Conforme | — |
 | src/screens/ScanPlan.tsx | Conforme | — |
 | src/screens/scanPlanModel.ts | Conforme | — |
-| src/screens/ScanProgress.tsx | Conforme | — |
+| src/screens/ScanProgress.tsx | Conforme | usa total único de assets/findings no header e na observabilidade para evitar divergência visual entre painéis |
 | src/screens/scanProgressModel.ts | Conforme | — |
 | src/screens/TargetInput.tsx | Conforme | quickMode renderiza launcher single-surface em cápsula glass, sem sombra externa recortada, com input dominante, perfis compactos, cores por tokens e labels de core/logo via i18n common |
 | src/screens/Tools.tsx | Conforme | diagnósticos redigem paths locais user-facing, links de docs usam allowlist HTTPS/noopener e badges de status usam tools.status via i18n |
@@ -367,7 +377,7 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 
 ## Validações executadas em 2026-06-04
 
-- Cobertura da auditoria: 327 entradas esperadas, 327 entradas auditadas, nenhum arquivo faltando.
+- Cobertura da auditoria: 359 entradas esperadas, 359 entradas auditadas, nenhum arquivo faltando.
 - Gate dos guias: `npm run audit:guides` e `npm run audit:repo`.
 - Frontend/Tauri React: `npm run check`, `npm run format:check`, `npm run test:ui`, `npm run build`.
 - IPC/performance: `npm run ipc:bench`; caminhos padrão abaixo do orçamento, stress máximo mantido como advisory.

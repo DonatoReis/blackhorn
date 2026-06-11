@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { ArcGauge } from '../components/orbit/ArcGauge'
 import { ReconInventoryPanel } from '../components/orbit/ReconInventoryPanel'
 import { RiskCoverageNotice, assessRiskCoverage } from '../components/orbit/RiskCoverageNotice'
-import { formatTauriError, orbit, type ReportHistory } from '../lib/tauri'
+import { formatTauriError, type ReportHistory } from '../lib/tauri'
 import type { Asset, Finding, ScanSummary } from '../lib/tauri'
+import { downloadReportFile, generateReport, getReportHistory, openReportFile, revealReportFile } from '../features/reports/reportClient'
 
 type ExportFormat = 'html' | 'pdf' | 'json' | 'zip' | 'csv' | 'sarif' | 'markdown'
 type ReportType = 'technical' | 'executive'
@@ -66,6 +67,41 @@ function sortReportHistory(history: ReportHistory[]) {
   })
 }
 
+interface TopFindingRow {
+  finding: Finding
+  count: number
+}
+
+function topFindingKey(finding: Finding) {
+  return [
+    finding.severity.toLowerCase(),
+    finding.asset_value.trim().toLowerCase(),
+    finding.title.trim().toLowerCase(),
+    finding.risk_score.toFixed(1),
+  ].join('|')
+}
+
+function buildTopFindingRows(findings: Finding[]): TopFindingRow[] {
+  const grouped = new Map<string, TopFindingRow>()
+
+  for (const finding of findings) {
+    const key = topFindingKey(finding)
+    const current = grouped.get(key)
+    if (current) {
+      current.count += Math.max(1, finding.evidence_count || 1)
+      continue
+    }
+    grouped.set(key, { finding, count: Math.max(1, finding.evidence_count || 1) })
+  }
+
+  return Array.from(grouped.values())
+    .sort((a, b) => {
+      const riskDelta = b.finding.risk_score - a.finding.risk_score
+      return riskDelta !== 0 ? riskDelta : b.count - a.count
+    })
+    .slice(0, 5)
+}
+
 export function Report({ target, scanId, profile = 'standard', summary, findings = [], assets = [], branding, onExport }: ReportProps) {
   const { t, i18n } = useTranslation('report')
   const [reportType, setReportType] = useState<ReportType>('technical')
@@ -83,7 +119,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     }
     let cancelled = false
     setReportError(null)
-    orbit.getReportHistory(scanId)
+    getReportHistory(scanId)
       .then(nextHistory => {
         if (!cancelled) setHistory(sortReportHistory(nextHistory))
       })
@@ -101,15 +137,15 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     setReportNotice(null)
     try {
       if (fmt !== 'zip' && scanId) {
-        // Gera diretamente via orbit com branding
-        const path = await orbit.generateReport(scanId, fmt, reportType, branding ? {
+        // Gera via reportClient com branding opcional.
+        const path = await generateReport(scanId, fmt, reportType, branding ? {
           companyName: branding.companyName ?? '',
           analystName: branding.analystName ?? '',
           footerText: branding.reportFooter ?? '',
           primaryColor: branding.primaryColor ?? '',
         } : undefined)
         if (path) {
-          const h = await orbit.getReportHistory(scanId)
+          const h = await getReportHistory(scanId)
           setHistory(sortReportHistory(h))
           setReportNotice(t('notices.generated', { file: path.split('/').pop() }))
           return
@@ -117,7 +153,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
       }
       await onExport(fmt, reportType)
       if (scanId) {
-        const h = await orbit.getReportHistory(scanId)
+        const h = await getReportHistory(scanId)
         setHistory(sortReportHistory(h))
       }
     } catch (err) {
@@ -134,13 +170,13 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     setReportNotice(null)
     try {
       if (action === 'open') {
-        await orbit.openReportFile(item.file_path)
+        await openReportFile(item.file_path)
         setReportNotice(t('notices.opened', { file: item.file_path.split('/').pop() }))
       } else if (action === 'download') {
-        const path = await orbit.downloadReportFile(item.file_path)
+        const path = await downloadReportFile(item.file_path)
         setReportNotice(t('notices.saved', { path }))
       } else {
-        await orbit.revealReportFile(item.file_path)
+        await revealReportFile(item.file_path)
         setReportNotice(t('notices.revealed'))
       }
     } catch (err) {
@@ -180,7 +216,7 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
     { val: formatDuration(summary?.duration_secs ?? 0), label: t('stats.scanTime'), color: 'var(--text-secondary)' },
   ]
 
-  const topFindings = findings.slice().sort((a, b) => b.risk_score - a.risk_score).slice(0, 5)
+  const topFindings = buildTopFindingRows(findings)
 
   const riskColor = riskScore >= 9 ? 'var(--critical)'
     : riskScore >= 7 ? 'var(--high)'
@@ -425,11 +461,12 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                   {t('empty.noFindings')}
                 </div>
               ) : (
-                topFindings.map((f, i) => {
+                topFindings.map((row, i) => {
+                  const f = row.finding
                   const sev = f.severity.toUpperCase()
                   const color = SEVERITY_COLORS[sev] ?? 'var(--info)'
                   return (
-                    <div key={i} style={{
+                    <div key={topFindingKey(f)} style={{
                       display: 'flex', alignItems: 'center', gap: 12,
                       padding: '11px 16px',
                       borderBottom: i < topFindings.length - 1 ? '1px solid var(--border)' : 'none',
@@ -450,6 +487,19 @@ export function Report({ target, scanId, profile = 'standard', summary, findings
                         flex: 1, fontSize: 10, color: 'var(--text-primary)',
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                       }}>{f.title}</span>
+                      {row.count > 1 && (
+                        <span
+                          title={t('summary.duplicateEvidence', { count: row.count })}
+                          style={{
+                            fontSize: 8,
+                            color: 'var(--text-muted)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 999,
+                            padding: '2px 6px',
+                            flexShrink: 0,
+                          }}
+                        >×{row.count}</span>
+                      )}
                       <span style={{
                         fontSize: 9, color: 'var(--accent-teal)',
                         flexShrink: 0, maxWidth: 180,

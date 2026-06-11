@@ -269,7 +269,7 @@ func crashRecovery(dataDir string) func(http.Handler) http.Handler {
 							f.Close()
 						}
 					}
-					http.Error(w, "internal server error", http.StatusInternalServerError)
+					writeError(w, http.StatusInternalServerError, "panic recovered")
 				}
 			}()
 			next.ServeHTTP(w, r)
