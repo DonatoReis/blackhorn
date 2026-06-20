@@ -1,9 +1,16 @@
 node_modules/
 dist/
+dist 2/
 src-tauri/target/
 src-tauri/binaries/
 release-artifacts/
 .orbit-update/
+results/
+coverage.out
+*.log
+.env
+.env.*
+!.env.example
 .DS_Store
 .claude/
 imagens-reference/

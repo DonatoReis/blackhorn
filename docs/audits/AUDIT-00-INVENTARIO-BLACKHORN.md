@@ -3,9 +3,9 @@
 Data: 2026-06-04
 Escopo: inventario inicial, sem implementacao funcional.
 Guias normativos lidos integralmente:
-- `/Users/creisbarreto/Downloads/Guias_praticos/dicas.md` (543 linhas)
-- `/Users/creisbarreto/Downloads/Guias_praticos/guia-go-1.26-chi-v5.md` (379 linhas)
-- `/Users/creisbarreto/Downloads/Guias_praticos/guia-tauri-v2-react-ts.md` (669 linhas)
+- `Guias_praticos/dicas.md` (543 linhas)
+- `Guias_praticos/guia-go-1.26-chi-v5.md` (379 linhas)
+- `Guias_praticos/guia-tauri-v2-react-ts.md` (669 linhas)
 
 ## 1. Stack real detectada
 

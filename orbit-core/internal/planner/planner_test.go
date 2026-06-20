@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/modules/blackhorn"
 )
 
 func TestBuildPlacesWaybackAndParamSpiderInVisualStageTwo(t *testing.T) {
@@ -34,6 +35,32 @@ func TestBuildIncludesPassiveHTTPModulesForDomain(t *testing.T) {
 			t.Fatalf("%s missing from domain plan", moduleID)
 		}
 	}
+}
+
+func TestBuildIncludesNativeModulesWithGeneratedStagesAndMetadata(t *testing.T) {
+	plan := Build("scan-native", "domain", "example.com", "standard", blackhorn.NewRegistry())
+
+	tests := map[string]int{
+		"bh.emailspoof": 0,
+		"bh.certs":      1,
+		"bh.vulnscan":   4,
+	}
+	for moduleID, wantStage := range tests {
+		if got := stageIndex(plan, moduleID); got != wantStage {
+			t.Fatalf("%s stage = %d, want %d", moduleID, got, wantStage)
+		}
+	}
+
+	for _, node := range plan.Modules {
+		if node.ModuleID != "bh.certs" {
+			continue
+		}
+		if node.Description == "" || len(node.InputTypes) == 0 || len(node.OutputTypes) == 0 {
+			t.Fatalf("native metadata missing: %+v", node)
+		}
+		return
+	}
+	t.Fatal("bh.certs missing from plan")
 }
 
 func TestBuildPopulatesTraceMetadata(t *testing.T) {

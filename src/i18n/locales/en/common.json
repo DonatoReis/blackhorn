@@ -108,6 +108,8 @@
     "docs": "Docs",
     "updateLatest": "Update to latest",
     "update": "Update",
+    "native": "Native",
+    "nativeCount": "{{count}} built in",
     "diagnosticResult": "Diagnostic result",
     "toolsDirOk": "✓ Tools dir OK",
     "toolsDirNotWritable": "⚑ Tools dir not writable",
@@ -126,6 +128,7 @@
       "checking": "CHECKING"
     },
     "groups": {
+      "nativeModules": "NATIVE MODULES",
       "passiveRecon": "PASSIVE RECON",
       "runtime": "RUNTIME",
       "subdomainDiscovery": "SUBDOMAIN DISCOVERY",

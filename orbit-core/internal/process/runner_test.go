@@ -40,6 +40,39 @@ func (f failingModule) OnComplete(*modules.ScanContext, []modules.Output) []modu
 	return nil
 }
 
+type nilCommandModule struct{}
+
+func (nilCommandModule) ID() string                          { return "test.native" }
+func (nilCommandModule) Name() string                        { return "native" }
+func (nilCommandModule) BinaryName() string                  { return "" }
+func (nilCommandModule) Intensity() modules.Intensity        { return modules.IntensityPassive }
+func (nilCommandModule) Preconditions() []modules.ContextKey { return nil }
+func (nilCommandModule) Produces() []modules.ContextKey      { return nil }
+func (nilCommandModule) BuildCommand(*modules.ScanContext) (*modules.Command, error) {
+	return nil, nil
+}
+func (nilCommandModule) ParseLine(string) (*modules.Output, error) { return nil, nil }
+func (nilCommandModule) OnComplete(*modules.ScanContext, []modules.Output) []modules.Output {
+	return []modules.Output{{Type: modules.OutputAsset, AssetType: "test", Value: "native"}}
+}
+
+func TestRunnerAcceptsNilCommandForNativeModules(t *testing.T) {
+	var outputs []modules.Output
+	result, err := NewRunner(t.TempDir()).Run(
+		context.Background(),
+		nilCommandModule{},
+		&modules.ScanContext{},
+		nil,
+		func(output *modules.Output) { outputs = append(outputs, *output) },
+	)
+	if err != nil {
+		t.Fatalf("Run native module: %v", err)
+	}
+	if result == nil || len(outputs) != 1 || outputs[0].Value != "native" {
+		t.Fatalf("native outputs = %#v, result = %#v", outputs, result)
+	}
+}
+
 func TestRunnerReturnsErrorForNonZeroExit(t *testing.T) {
 	dataDir := t.TempDir()
 	toolsDir := filepath.Join(dataDir, "tools")

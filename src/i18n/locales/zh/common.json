@@ -108,6 +108,8 @@
     "docs": "文档",
     "updateLatest": "更新到最新版本",
     "update": "更新",
+    "native": "内置",
+    "nativeCount": "{{count}} 个内置",
     "diagnosticResult": "诊断结果",
     "toolsDirOk": "✓ 工具目录正常",
     "toolsDirNotWritable": "⚑ 工具目录不可写",
@@ -126,6 +128,7 @@
       "checking": "检查中"
     },
     "groups": {
+      "nativeModules": "内置模块",
       "passiveRecon": "被动侦察",
       "runtime": "运行时",
       "subdomainDiscovery": "子域发现",

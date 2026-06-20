@@ -383,6 +383,13 @@
     "saveDefault": "Сохранить по умолчанию",
     "initiateScan": "Начать скан",
     "configureModule": "Настроить модуль",
+    "native": "Встроенный",
+    "nativeTooltip": {
+      "inputs": "Входы: {{values}}",
+      "outputs": "Выходы: {{values}}",
+      "gates": "Условия: {{values}}",
+      "none": "нет"
+    },
     "customTimeout": "Пользовательский таймаут",
     "blockedByDependency": "Заблокировано зависимостью",
     "enableModule": "Включить модуль",

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/modules/blackhorn"
 )
 
 func TestResolveModulePolicyKeepsAlternativeSubdomainProducer(t *testing.T) {
@@ -89,5 +90,48 @@ func TestResolveModulePolicySeparatesUserAndDependencyReasons(t *testing.T) {
 	}
 	if block.DisabledReason != "dependency" {
 		t.Fatalf("DisabledReason = %q, want dependency", block.DisabledReason)
+	}
+}
+
+func TestResolveModulePolicyTracksNativeModuleAfterStageReorder(t *testing.T) {
+	reg := blackhorn.NewRegistry()
+	modulesInPlan := []ModuleNode{
+		{ModuleID: "recon.subfinder"},
+		{ModuleID: "web.httpx"},
+		{ModuleID: "bh.corsaudit"},
+	}
+
+	blockedPlan := &Plan{
+		TargetType:  "domain",
+		TargetValue: "example.com",
+		Modules:     modulesInPlan,
+		Stages: [][]string{
+			{"bh.corsaudit"},
+			{"recon.subfinder"},
+			{"web.httpx"},
+		},
+	}
+	blocked := ResolveModulePolicy(blockedPlan, reg, nil)
+	block, ok := blocked.BlockFor("bh.corsaudit")
+	if !ok || !contains(block.MissingContext, string(modules.KeyWebEndpoints)) {
+		t.Fatalf("bh.corsaudit should be blocked without web endpoints: %+v", block)
+	}
+
+	runnablePlan := &Plan{
+		TargetType:  "domain",
+		TargetValue: "example.com",
+		Modules:     modulesInPlan,
+		Stages: [][]string{
+			{"recon.subfinder"},
+			{"web.httpx"},
+			{"bh.corsaudit"},
+		},
+	}
+	runnable := ResolveModulePolicy(runnablePlan, reg, nil)
+	if _, ok := runnable.BlockFor("bh.corsaudit"); ok {
+		t.Fatal("bh.corsaudit should be effective after web.httpx produces endpoints")
+	}
+	if !contains(runnable.EffectiveModules, "bh.corsaudit") {
+		t.Fatal("bh.corsaudit missing from effective modules")
 	}
 }

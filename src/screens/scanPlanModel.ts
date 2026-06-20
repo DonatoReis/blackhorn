@@ -6,6 +6,11 @@ export interface Module {
   dependsOn: string[]
   produces: string[]
   preconditions: string[]
+  description: string
+  inputTypes: string[]
+  outputTypes: string[]
+  gates: string[]
+  isNative: boolean
   requiresApproval: boolean
 }
 

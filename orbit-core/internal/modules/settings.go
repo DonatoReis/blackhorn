@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/DonatoReis/blackhorn-modules/pkg/registry"
 )
 
 type ModuleOptionSchema struct {
@@ -68,7 +70,7 @@ var subfinderProviderDefinitions = []subfinderProviderDefinition{
 }
 
 func ModuleSettingsSchemas() []ModuleSettingsSchema {
-	return []ModuleSettingsSchema{
+	schemas := []ModuleSettingsSchema{
 		{
 			ModuleID: "recon.subfinder",
 			Options: []ModuleOptionSchema{
@@ -357,6 +359,66 @@ func ModuleSettingsSchemas() []ModuleSettingsSchema {
 			},
 		},
 	}
+	return append(schemas, nativeModuleSettingsSchemas()...)
+}
+
+func nativeModuleSettingsSchemas() []ModuleSettingsSchema {
+	metas := registry.All()
+	schemas := make([]ModuleSettingsSchema, 0, len(metas))
+	for _, meta := range metas {
+		gates := make(map[string]struct{}, len(meta.Gates))
+		for _, gate := range meta.Gates {
+			gates[string(gate)] = struct{}{}
+		}
+		options := make([]ModuleOptionSchema, 0, len(meta.Options))
+		for _, option := range meta.Options {
+			if _, isGate := gates[option.Key]; isGate {
+				continue
+			}
+			options = append(options, nativeOptionSchema(option))
+		}
+		secrets := make([]ModuleSecretSchema, 0, len(meta.Gates))
+		for _, gate := range meta.Gates {
+			key := string(gate)
+			secrets = append(secrets, ModuleSecretSchema{
+				Key:         key,
+				Label:       humanizeSettingsKey(key),
+				Description: "Set to true only after the required authorization or consent is confirmed.",
+				Required:    true,
+			})
+		}
+		schemas = append(schemas, ModuleSettingsSchema{
+			ModuleID: "bh." + meta.Name,
+			Options:  options,
+			Secrets:  secrets,
+		})
+	}
+	return schemas
+}
+
+func nativeOptionSchema(option registry.Option) ModuleOptionSchema {
+	label := humanizeSettingsKey(option.Key)
+	switch strings.ToLower(strings.TrimSpace(option.Default)) {
+	case "true":
+		return boolOption(option.Key, label, "", true, option.Hint)
+	case "false":
+		return boolOption(option.Key, label, "", false, option.Hint)
+	}
+	if value, err := strconv.Atoi(strings.TrimSpace(option.Default)); err == nil {
+		return intOption(option.Key, label, "", value, 0, 0, 1, option.Hint)
+	}
+	return stringOption(option.Key, label, "", option.Default, option.Hint, false)
+}
+
+func humanizeSettingsKey(value string) string {
+	words := strings.Fields(strings.NewReplacer("_", " ", "-", " ").Replace(strings.TrimSpace(value)))
+	for i, word := range words {
+		if word == "" {
+			continue
+		}
+		words[i] = strings.ToUpper(word[:1]) + word[1:]
+	}
+	return strings.Join(words, " ")
 }
 
 func subfinderProviderSecrets() []ModuleSecretSchema {

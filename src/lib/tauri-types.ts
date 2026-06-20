@@ -86,6 +86,10 @@ export interface ModulePreview {
   depends_on: string[];
   preconditions: string[];
   produces: string[];
+  description?: string;
+  input_types?: string[];
+  output_types?: string[];
+  gates?: string[];
   disabled?: boolean;
   disabled_reason?: "user" | "dependency" | "policy";
   blocked_by?: string[];

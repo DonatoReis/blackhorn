@@ -325,6 +325,44 @@ func TestJWTAuditSensitiveKeysSetting(t *testing.T) {
 	}
 }
 
+func TestNativeModuleSettingsSchemasExposeOptionsAndGates(t *testing.T) {
+	schemas := ModuleSettingsSchemas()
+	byID := make(map[string]ModuleSettingsSchema, len(schemas))
+	for _, schema := range schemas {
+		byID[schema.ModuleID] = schema
+	}
+
+	authorized, ok := byID["bh.credstuffing"]
+	if !ok {
+		t.Fatal("bh.credstuffing settings schema not registered")
+	}
+	if len(authorized.Secrets) == 0 || authorized.Secrets[0].Key != "authorized" {
+		t.Fatalf("bh.credstuffing gates = %#v", authorized.Secrets)
+	}
+	for _, option := range authorized.Options {
+		if option.Key == "authorized" {
+			t.Fatal("authorized gate must not be duplicated as a regular option")
+		}
+	}
+
+	vulnscan, ok := byID["bh.vulnscan"]
+	if !ok {
+		t.Fatal("bh.vulnscan settings schema not registered")
+	}
+	found := false
+	for _, option := range vulnscan.Options {
+		if option.Key == "parallelism" {
+			found = true
+			if option.Type != "integer" || option.Default != 10 {
+				t.Fatalf("parallelism schema = %#v", option)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("bh.vulnscan parallelism option not exposed")
+	}
+}
+
 func assertFlagValue(t *testing.T, args []string, flag, want string) {
 	t.Helper()
 	got := flagValue(t, args, flag)

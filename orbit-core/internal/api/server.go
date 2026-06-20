@@ -17,6 +17,7 @@ import (
 	"github.com/orbit-security/orbit-core/internal/db"
 	"github.com/orbit-security/orbit-core/internal/executor"
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/modules/blackhorn"
 	"github.com/orbit-security/orbit-core/internal/planner"
 	"github.com/orbit-security/orbit-core/internal/process"
 	"github.com/orbit-security/orbit-core/internal/tools"
@@ -46,7 +47,7 @@ type Server struct {
 }
 
 func NewServer(cfg Config) *Server {
-	reg := modules.NewRegistry()
+	reg := blackhorn.NewRegistry()
 	runner := process.NewRunner(cfg.DataDir)
 	emitter := NewSSEEmitter()
 	exec := &executor.Executor{

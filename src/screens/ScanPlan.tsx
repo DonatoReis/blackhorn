@@ -129,6 +129,11 @@ export function ScanPlan({
     id: m.id, name: m.name, category: m.category,
     intensity: intensityLabel(m.intensity),
     dependsOn: m.depends_on, produces: m.produces, preconditions: m.preconditions,
+    description: m.description ?? '',
+    inputTypes: m.input_types ?? [],
+    outputTypes: m.output_types ?? [],
+    gates: m.gates ?? [],
+    isNative: m.id.startsWith('bh.'),
     requiresApproval: Boolean(plan?.requires_approval && intensityLabel(m.intensity) === 'AGGRESSIVE'),
   }))
 

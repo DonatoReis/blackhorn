@@ -2,6 +2,7 @@ package modules
 
 import (
 	"context"
+	"sort"
 	"strconv"
 	"time"
 )
@@ -169,6 +170,21 @@ type Module interface {
 	OnComplete(ctx *ScanContext, outputs []Output) []Output
 }
 
+// ContextualCompleter permite que módulos nativos preservem cancelamento e
+// deadline sem alterar o contrato histórico de OnComplete.
+type ContextualCompleter interface {
+	Complete(context.Context, *ScanContext, []Output) ([]Output, error)
+}
+
+// ModuleMetadata expõe metadados opcionais usados pelo planner e pela UI.
+type ModuleMetadata interface {
+	ModuleDescription() string
+	ModuleInputTypes() []string
+	ModuleOutputTypes() []string
+	ModuleGates() []string
+	SupportsTargetType(string) bool
+}
+
 // Registry mantém todos os módulos registrados.
 type Registry struct {
 	modules map[string]Module
@@ -267,6 +283,7 @@ func ModulesForTarget(reg *Registry, targetType, profile string) []Module {
 
 	relevantIDs := relevantModuleIDs(targetType)
 	var result []Module
+	seen := make(map[string]struct{}, len(relevantIDs))
 	for _, id := range relevantIDs {
 		m, ok := reg.Get(id)
 		if !ok {
@@ -274,8 +291,25 @@ func ModulesForTarget(reg *Registry, targetType, profile string) []Module {
 		}
 		if m.Intensity() <= maxIntensity {
 			result = append(result, m)
+			seen[id] = struct{}{}
 		}
 	}
+
+	nativeModules := make([]Module, 0)
+	for _, m := range reg.All() {
+		if _, ok := seen[m.ID()]; ok {
+			continue
+		}
+		meta, ok := m.(ModuleMetadata)
+		if !ok || !meta.SupportsTargetType(targetType) || m.Intensity() > maxIntensity {
+			continue
+		}
+		nativeModules = append(nativeModules, m)
+	}
+	sort.Slice(nativeModules, func(i, j int) bool {
+		return nativeModules[i].ID() < nativeModules[j].ID()
+	})
+	result = append(result, nativeModules...)
 	return result
 }
 

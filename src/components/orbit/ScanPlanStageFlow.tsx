@@ -28,6 +28,14 @@ export function ModuleCard({
 }: ModuleCardProps) {
   const { t } = useTranslation('scan')
   const [dragging, setDragging] = useState(false)
+  const nativeTooltip = mod.isNative
+    ? [
+        mod.description,
+        t('plan.nativeTooltip.inputs', { values: mod.inputTypes.join(', ') || t('plan.nativeTooltip.none') }),
+        t('plan.nativeTooltip.outputs', { values: mod.outputTypes.join(', ') || t('plan.nativeTooltip.none') }),
+        t('plan.nativeTooltip.gates', { values: mod.gates.join(', ') || t('plan.nativeTooltip.none') }),
+      ].filter(Boolean).join('\n')
+    : undefined
 
   return (
     <div
@@ -99,6 +107,16 @@ export function ModuleCard({
 
       {/* right: badges + skip */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        {mod.isNative && (
+          <span title={nativeTooltip} style={{
+            padding: '3px 8px', borderRadius: 100,
+            background: 'color-mix(in srgb, var(--accent-indigo, #6366f1) 12%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--accent-indigo, #6366f1) 42%, transparent)',
+            fontSize: 7, letterSpacing: '0.15em', color: 'var(--accent-indigo, #818cf8)',
+            textTransform: 'uppercase', fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0,
+            cursor: 'help',
+          }}>{t('plan.native')}</span>
+        )}
         {mod.requiresApproval && (
           <span style={{ fontSize: 10, color: 'var(--accent-orange)', flexShrink: 0 }}>⚿</span>
         )}

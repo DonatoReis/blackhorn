@@ -383,6 +383,13 @@
     "saveDefault": "保存默认",
     "initiateScan": "开始扫描",
     "configureModule": "配置模块",
+    "native": "内置",
+    "nativeTooltip": {
+      "inputs": "输入: {{values}}",
+      "outputs": "输出: {{values}}",
+      "gates": "授权条件: {{values}}",
+      "none": "无"
+    },
     "customTimeout": "自定义超时",
     "blockedByDependency": "被依赖阻塞",
     "enableModule": "启用模块",

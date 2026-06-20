@@ -5,6 +5,9 @@ on:
     branches: [main, develop]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -23,6 +26,8 @@ jobs:
         with:
           go-version-file: orbit-core/go.mod
           cache-dependency-path: orbit-core/go.sum
+      - run: go generate ./internal/modules/blackhorn
+      - run: git diff --exit-code -- internal/modules/blackhorn internal/planner/blackhorn_stages_generated.go
       - run: go build ./...
       - run: go vet ./...
       - run: go test -race -coverprofile=coverage.out ./...
@@ -35,6 +40,15 @@ jobs:
           name: go-coverage
           path: orbit-core/coverage.out
           retention-days: 7
+
+  secrets:
+    name: Repository secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3.0.0
 
   # ── Frontend ──────────────────────────────────────────────────────
   frontend:
@@ -92,7 +106,7 @@ jobs:
   # ── Release build (only on main) ─────────────────────────────────
   release:
     name: Release build (macOS)
-    needs: [go, frontend, rust]
+    needs: [go, frontend, rust, secrets]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: macos-latest
     steps:

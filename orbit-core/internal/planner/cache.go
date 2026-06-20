@@ -178,6 +178,10 @@ func clonePlan(plan *Plan) *Plan {
 			DependsOn:     cloneStringSlice(mod.DependsOn),
 			Preconditions: cloneStringSlice(mod.Preconditions),
 			Produces:      cloneStringSlice(mod.Produces),
+			Description:   mod.Description,
+			InputTypes:    cloneStringSlice(mod.InputTypes),
+			OutputTypes:   cloneStringSlice(mod.OutputTypes),
+			Gates:         cloneStringSlice(mod.Gates),
 		})
 	}
 	return &out

@@ -81,6 +81,9 @@ func (r *Runner) RunWithTimeout(
 	if err != nil {
 		return nil, fmt.Errorf("build command for %s: %w", mod.ID(), err)
 	}
+	if cmd == nil {
+		cmd = &modules.Command{}
+	}
 	defer cleanupPaths(cmd.CleanupPaths)
 	if cmd.WorkDir != "" {
 		if err := os.MkdirAll(cmd.WorkDir, 0o750); err != nil {
@@ -90,7 +93,15 @@ func (r *Runner) RunWithTimeout(
 
 	// Módulos sem binário (HTTP puros): chamam apenas OnComplete com o contexto atual.
 	if cmd.Binary == "" {
-		extras := mod.OnComplete(scanCtx, nil)
+		var extras []modules.Output
+		if contextual, ok := mod.(modules.ContextualCompleter); ok {
+			extras, err = contextual.Complete(ctx, scanCtx, nil)
+			if err != nil {
+				return nil, fmt.Errorf("complete native module %s: %w", mod.ID(), err)
+			}
+		} else {
+			extras = mod.OnComplete(scanCtx, nil)
+		}
 		result := &RunResult{}
 		for _, o := range extras {
 			o := o

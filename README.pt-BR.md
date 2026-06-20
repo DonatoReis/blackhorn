@@ -324,9 +324,9 @@ Pull requests são bem-vindos. Para mudanças significativas, abra uma issue pri
 
 ## Licença
 
-BLACKHORN é software proprietário. Consulte [LICENSE](LICENSE) para os termos.
+BLACKHORN é software open source licenciado sob a [Licença MIT](LICENSE).
 
-As ferramentas de segurança incluídas (subfinder, nuclei, katana, etc.) estão sujeitas às suas próprias licenças respectivas.
+Ferramentas e bibliotecas de terceiros permanecem sujeitas às respectivas licenças. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) e [SECURITY.md](SECURITY.md) antes de contribuir.
 
 ---
 

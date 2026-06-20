@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readdir, readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const REPO_ONLY = process.argv.includes("--repo-only") || process.env.BLACKHORN_AUDIT_REPO_ONLY === "1";
-const GUIDES_DIR = process.env.BLACKHORN_GUIDES_DIR || "/Users/creisbarreto/Downloads/Guias_praticos";
+const GUIDES_DIR = process.env.BLACKHORN_GUIDES_DIR || join(homedir(), "Downloads", "Guias_praticos");
 const AUDIT_REPORT = "docs/auditoria-por-arquivo-2026-06-03.md";
 const REQUIRED_GUIDES = [
   "dicas.md",

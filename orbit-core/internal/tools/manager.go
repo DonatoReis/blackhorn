@@ -11,8 +11,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 
+	"github.com/DonatoReis/blackhorn-modules/pkg/registry"
 	"github.com/orbit-security/orbit-core/internal/process"
 	"github.com/orbit-security/orbit-core/internal/pyenv"
 )
@@ -66,7 +68,7 @@ func NewManager(dataDir string) *Manager {
 	return &Manager{dataDir: dataDir, toolsDir: toolsDir}
 }
 
-var knownTools = []ToolInfo{
+var knownTools = append([]ToolInfo{
 	// ── System (pré-instaladas) ────────────────────────────────────
 	{ID: "whois", Name: "whois", Description: "Domain registration lookup", RequiredFor: []string{"recon.whois"}},
 	{ID: "dig", Name: "dig", Description: "DNS resolver", RequiredFor: []string{"recon.dig"}},
@@ -99,6 +101,26 @@ var knownTools = []ToolInfo{
 	// ── Secret scanning ────────────────────────────────────────────
 	{ID: "trufflehog", Name: "trufflehog", Description: "Secret detection in repos", RequiredFor: []string{"secret.trufflehog"}},
 	{ID: "gitleaks", Name: "gitleaks", Description: "Git secret scanner", RequiredFor: []string{"secret.gitleaks"}},
+}, nativeToolEntries()...)
+
+func nativeToolEntries() []ToolInfo {
+	metas := registry.All()
+	result := make([]ToolInfo, 0, len(metas))
+	for _, meta := range metas {
+		result = append(result, ToolInfo{
+			ID:          "bh." + meta.Name,
+			Name:        meta.Name,
+			Status:      "installed",
+			Description: meta.Description,
+			RequiredFor: []string{"bh." + meta.Name},
+		})
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
+	return result
+}
+
+func isNativeToolID(id string) bool {
+	return strings.HasPrefix(id, "bh.")
 }
 
 // NormalizeToolIDs trims, validates, deduplicates and bounds a tool batch before
@@ -202,6 +224,11 @@ func (m *Manager) ListToolsWithVersions(checker BinaryChecker, store VersionStor
 	result := make([]ToolInfo, len(knownTools))
 	for i, t := range knownTools {
 		info := t
+		if isNativeToolID(t.ID) {
+			info.Status = "installed"
+			result[i] = info
+			continue
+		}
 		info.MinVersion = minVersions[t.ID]
 		// Usa hint específico para plataforma atual
 		info.InstallHint = InstallHintForPlatform(t.ID)
@@ -220,6 +247,9 @@ func (m *Manager) ListToolsWithVersions(checker BinaryChecker, store VersionStor
 
 // toolStatusFull retorna (status, version, resolvedPath).
 func (m *Manager) toolStatusFull(id string, checker BinaryChecker) (status, version, resolvedPath string) {
+	if isNativeToolID(id) {
+		return "installed", "", ""
+	}
 	switch id {
 	case "python3":
 		runtime, err := pyenv.ResolveModernPython()
@@ -372,6 +402,10 @@ func (m *Manager) DownloadTools(toolIDs []string, emitter Emitter) {
 		return
 	}
 	for _, id := range toolIDs {
+		if isNativeToolID(id) {
+			emitter.Emit("tool:download_complete", map[string]any{"tool_id": id})
+			continue
+		}
 		slog.Info("download tool requested", "tool", id)
 		emitter.Emit("tool:download_progress", map[string]any{
 			"tool_id":  id,
@@ -782,7 +816,7 @@ func (m *Manager) installPipTool(id, pkg string, emitter Emitter) {
 func (m *Manager) UpdateAll(emitter Emitter) {
 	slog.Info("tool update check triggered")
 	for _, tool := range knownTools {
-		if tool.ID == "python3" {
+		if tool.ID == "python3" || isNativeToolID(tool.ID) {
 			continue
 		}
 		if tool.ID == "simplerecon" {
@@ -1059,6 +1093,25 @@ type SystemToolInfo struct {
 	Managed bool   `json:"managed"`
 }
 
+// ToolsDirWritable performs the lightweight filesystem check used by /health.
+// Full binary discovery belongs to Diagnostic and must not delay readiness.
+func (m *Manager) ToolsDirWritable() bool {
+	return m.checkToolsDirWritable() == nil
+}
+
+func (m *Manager) checkToolsDirWritable() error {
+	testFile, err := os.CreateTemp(m.toolsDir, ".write-test-*")
+	if err != nil {
+		return err
+	}
+	testPath := testFile.Name()
+	defer os.Remove(testPath)
+	if err := testFile.Close(); err != nil {
+		return err
+	}
+	return nil
+}
+
 // Diagnostic verifica permissões do toolsDir, PATH e ferramentas externas.
 func (m *Manager) Diagnostic(checker BinaryChecker) DiagnosticResult {
 	result := DiagnosticResult{
@@ -1067,11 +1120,9 @@ func (m *Manager) Diagnostic(checker BinaryChecker) DiagnosticResult {
 	}
 
 	// Verifica se o toolsDir é gravável
-	testFile := filepath.Join(m.toolsDir, ".write_test")
-	if err := os.WriteFile(testFile, []byte("ok"), 0600); err != nil {
+	if err := m.checkToolsDirWritable(); err != nil {
 		result.PermIssues = append(result.PermIssues, fmt.Sprintf("tools_dir not writable: %v", err))
 	} else {
-		os.Remove(testFile)
 		result.ToolsDirOK = true
 	}
 

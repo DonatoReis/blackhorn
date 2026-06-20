@@ -39,6 +39,32 @@ func TestNormalizeToolIDsDeduplicatesAndTrims(t *testing.T) {
 	}
 }
 
+func TestNativeToolsAreAlwaysInstalledAndNeedNoInstaller(t *testing.T) {
+	manager := &Manager{toolsDir: t.TempDir()}
+	status, version, path := manager.toolStatusFull("bh.certs", fakeChecker{})
+	if status != "installed" || version != "" || path != "" {
+		t.Fatalf("native status = %q, version = %q, path = %q", status, version, path)
+	}
+	if !IsKnownToolID("bh.certs") {
+		t.Fatal("bh.certs missing from knownTools")
+	}
+}
+
+func TestToolsDirWritableUsesLightweightFilesystemCheck(t *testing.T) {
+	manager := &Manager{toolsDir: t.TempDir()}
+	if !manager.ToolsDirWritable() {
+		t.Fatal("ToolsDirWritable returned false for writable directory")
+	}
+
+	entries, err := os.ReadDir(manager.toolsDir)
+	if err != nil {
+		t.Fatalf("read tools dir: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("ToolsDirWritable left temporary files behind: %v", entries)
+	}
+}
+
 func TestNormalizeToolIDsRejectsInvalidInput(t *testing.T) {
 	tooMany := make([]string, len(knownTools)+1)
 	for i := range tooMany {

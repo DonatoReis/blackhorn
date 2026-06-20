@@ -217,7 +217,7 @@ BLACKHORN's **Tools** screen shows which tools are installed and lets you instal
 
 ### Download (Recommended)
 
-Pre-built installers are available on the [Releases](https://github.com/DonatoReis/BLACKHORN/releases) page.
+Pre-built installers are available on the [Releases](https://github.com/DonatoReis/blackhorn/releases) page.
 
 | Platform | File |
 |----------|------|
@@ -229,8 +229,8 @@ Current public releases publish Apple Silicon macOS artifacts only (`darwin-aarc
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/DonatoReis/BLACKHORN.git
-cd BLACKHORN
+git clone https://github.com/DonatoReis/blackhorn.git
+cd blackhorn
 
 # 2. Install Node.js dependencies
 npm install
@@ -351,7 +351,7 @@ npm run core:quality  # planner recall + p95/p99 latency + allocations/memory
 npm run ipc:bench     # JSON IPC payload budget; raw IPC only if this proves a bottleneck
 npm run core:bench    # Go microbenchmarks for planner/evidence hot paths
 npm run core:pgo      # refresh orbit-core/cmd/orbit-core/default.pgo
-npm run audit:guides  # full local audit against /Users/creisbarreto/Downloads/Guias_praticos
+BLACKHORN_GUIDES_DIR=/path/to/Guias_praticos npm run audit:guides
 npm run audit:repo    # CI-safe guide invariant audit, without local guide files
 npm run format:check  # whitespace/newline contract for source docs and configs
 npm run test:ui       # static UI contracts for responsive/empty/error/loading states
@@ -558,7 +558,7 @@ BLACKHORN is a security tool — its own security matters.
 - **No telemetry**: BLACKHORN does not send any scan data, findings, or usage metrics to external servers
 - **Local-first**: all data is stored in a local SQLite database; nothing leaves your machine unless you explicitly export
 
-To report a vulnerability, open a [GitHub Security Advisory](https://github.com/DonatoReis/BLACKHORN/security/advisories/new) — do not open a public issue.
+To report a vulnerability, open a [GitHub Security Advisory](https://github.com/DonatoReis/blackhorn/security/advisories/new) — do not open a public issue.
 
 ---
 
@@ -577,8 +577,8 @@ Pull requests are welcome. For significant changes, open an issue first to discu
 ### Local Setup
 
 ```bash
-git clone https://github.com/DonatoReis/BLACKHORN.git
-cd BLACKHORN
+git clone https://github.com/DonatoReis/blackhorn.git
+cd blackhorn
 npm install
 npm run core:build
 npm run tauri dev
@@ -588,9 +588,9 @@ npm run tauri dev
 
 ## License
 
-BLACKHORN is proprietary software. See [LICENSE](LICENSE) for terms.
+BLACKHORN is open-source software licensed under the [MIT License](LICENSE).
 
-The bundled security tools (subfinder, nuclei, katana, etc.) are subject to their own respective licenses.
+Third-party tools and libraries remain subject to their respective licenses. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) before contributing.
 
 ---
 
@@ -598,6 +598,6 @@ The bundled security tools (subfinder, nuclei, katana, etc.) are subject to thei
 
 Built for authorized security professionals.
 
-**[Releases](https://github.com/DonatoReis/BLACKHORN/releases) · [Issues](https://github.com/DonatoReis/BLACKHORN/issues) · [Security](https://github.com/DonatoReis/BLACKHORN/security)**
+**[Releases](https://github.com/DonatoReis/blackhorn/releases) · [Issues](https://github.com/DonatoReis/blackhorn/issues) · [Security](https://github.com/DonatoReis/blackhorn/security)**
 
 </div>

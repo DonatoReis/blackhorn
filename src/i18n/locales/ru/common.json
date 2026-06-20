@@ -108,6 +108,8 @@
     "docs": "Docs",
     "updateLatest": "Обновить до последней версии",
     "update": "Обновить",
+    "native": "Встроенный",
+    "nativeCount": "{{count}} встроенных",
     "diagnosticResult": "Результат диагностики",
     "toolsDirOk": "✓ Каталог инструментов OK",
     "toolsDirNotWritable": "⚑ Нет записи в каталог инструментов",
@@ -126,6 +128,7 @@
       "checking": "ПРОВЕРКА"
     },
     "groups": {
+      "nativeModules": "ВСТРОЕННЫЕ МОДУЛИ",
       "passiveRecon": "ПАССИВНАЯ РАЗВЕДКА",
       "runtime": "RUNTIME",
       "subdomainDiscovery": "ПОИСК СУБДОМЕНОВ",

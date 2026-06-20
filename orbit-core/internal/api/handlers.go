@@ -79,7 +79,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	toolsDirOK := false
 	if s.cfg.ToolManager != nil {
-		toolsDirOK = s.cfg.ToolManager.Diagnostic(s.runner).ToolsDirOK
+		toolsDirOK = s.cfg.ToolManager.ToolsDirWritable()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":         status,

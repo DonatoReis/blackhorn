@@ -383,6 +383,13 @@
     "saveDefault": "Save default",
     "initiateScan": "Initiate scan",
     "configureModule": "Configure module",
+    "native": "Native",
+    "nativeTooltip": {
+      "inputs": "Inputs: {{values}}",
+      "outputs": "Outputs: {{values}}",
+      "gates": "Gates: {{values}}",
+      "none": "none"
+    },
     "customTimeout": "Custom timeout",
     "blockedByDependency": "Blocked by dependency",
     "enableModule": "Enable module",

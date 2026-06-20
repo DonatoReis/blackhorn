@@ -195,19 +195,24 @@ export function Tools() {
   const grouped: Record<string, ToolInfo[]> = {}
   let installed = 0
   let outdated = 0
+  let installableTotal = 0
   const pendingToolIds: string[] = []
 
   for (const tool of tools) {
-    if (tool.status === 'installed') installed += 1
-    else pendingToolIds.push(tool.id)
-    if (tool.status === 'outdated') outdated += 1
+    const isNative = tool.id.startsWith('bh.')
+    if (!isNative) {
+      installableTotal += 1
+      if (tool.status === 'installed') installed += 1
+      else pendingToolIds.push(tool.id)
+      if (tool.status === 'outdated') outdated += 1
+    }
 
-    const group = TOOL_GROUPS[tool.id] ?? 'other'
+    const group = isNative ? 'nativeModules' : (TOOL_GROUPS[tool.id] ?? 'other')
     grouped[group] = grouped[group] ?? []
     grouped[group].push(tool)
   }
 
-  const total = tools.length || 1
+  const total = installableTotal || 1
   const toolStats = {
     grouped,
     installed,
@@ -227,7 +232,7 @@ export function Tools() {
               {t('tools.title')}
             </div>
             <div style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 3, letterSpacing: '0.1em' }}>
-              {t('tools.installedCount', { installed: toolStats.installed, total: tools.length })}
+              {t('tools.installedCount', { installed: toolStats.installed, total: installableTotal })}
             </div>
           </div>
 
@@ -371,12 +376,24 @@ export function Tools() {
         {Object.entries(toolStats.grouped).map(([group, groupTools]) => (
           <div key={group}>
             <div style={{
-              fontSize: 8, letterSpacing: '0.22em', color: 'var(--text-muted)',
-              textTransform: 'uppercase', marginBottom: 6, paddingLeft: 2,
-            }}>{t(`tools.groups.${group}`)}</div>
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              marginBottom: 6, paddingLeft: 2,
+            }}>
+              <span style={{
+                fontSize: 8, letterSpacing: '0.22em', color: 'var(--text-muted)',
+                textTransform: 'uppercase',
+              }}>{t(`tools.groups.${group}`)}</span>
+              {group === 'nativeModules' && (
+                <span style={{
+                  fontSize: 7, color: 'var(--accent-indigo, #818cf8)',
+                  letterSpacing: '0.12em',
+                }}>{t('tools.nativeCount', { count: groupTools.length })}</span>
+              )}
+            </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {groupTools.map(tool => {
+                const isNative = tool.id.startsWith('bh.')
                 const sc = STATUS_CONFIG[tool.status] ?? STATUS_CONFIG.missing
                 const isMissing = tool.status !== 'installed'
                 const progress = downloading[tool.id]
@@ -414,6 +431,18 @@ export function Tools() {
                               : isMissing ? 'rgba(230,130,0,0.85)'
                               : 'var(--text-primary)',
                           }}>{tool.name}</span>
+                          {isNative && (
+                            <span style={{
+                              fontSize: 7,
+                              color: 'var(--accent-indigo, #818cf8)',
+                              padding: '2px 6px',
+                              borderRadius: 100,
+                              background: 'color-mix(in srgb, var(--accent-indigo, #6366f1) 12%, transparent)',
+                              border: '1px solid color-mix(in srgb, var(--accent-indigo, #6366f1) 38%, transparent)',
+                              letterSpacing: '0.12em',
+                              textTransform: 'uppercase',
+                            }}>{t('tools.native')}</span>
+                          )}
                           {tool.version && (
                             <span style={{
                               fontSize: 7, color: tool.status === 'outdated' ? 'var(--medium)' : 'var(--text-muted)',
@@ -488,7 +517,7 @@ export function Tools() {
                             }}>{t('tools.docs')}</button>
                         )}
                         {/* Update individual para ferramentas instaladas/outdated */}
-                        {tool.status === 'installed' && !isInstalling && (
+                        {tool.status === 'installed' && !isInstalling && !isNative && (
                           <button type="button"
                             title={t('tools.updateLatest')}
                             disabled={updatingTool === tool.id || toolsBusy}
@@ -500,12 +529,14 @@ export function Tools() {
                               fontSize: 7, color: updatingTool === tool.id ? 'var(--accent-teal)' : 'var(--text-muted)',
                             }}>{updatingTool === tool.id ? '…' : `↑ ${t('tools.update')}`}</button>
                         )}
-                        <InstallButton
-                          tool={tool}
-                          {...(progress === undefined ? {} : { progress })}
-                          onInstall={() => handleDownloadTools([tool.id])}
-                          disabled={toolsBusy}
-                        />
+                        {!isNative && (
+                          <InstallButton
+                            tool={tool}
+                            {...(progress === undefined ? {} : { progress })}
+                            onInstall={() => handleDownloadTools([tool.id])}
+                            disabled={toolsBusy}
+                          />
+                        )}
                       </div>
                     </div>
 

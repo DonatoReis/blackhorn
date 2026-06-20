@@ -269,9 +269,9 @@ BLACKHORN 是一款安全工具——其自身的安全性同样重要。
 
 ## 许可证
 
-BLACKHORN 是专有软件。请参阅 [LICENSE](LICENSE) 了解条款。
+BLACKHORN 是基于 [MIT 许可证](LICENSE) 的开源软件。
 
-捆绑的安全工具（subfinder、nuclei、katana 等）受其各自许可证的约束。
+第三方工具和库仍受各自许可证约束。贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [SECURITY.md](SECURITY.md)。
 
 ---
 

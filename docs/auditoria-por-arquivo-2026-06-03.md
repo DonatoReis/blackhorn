@@ -1,20 +1,29 @@
 # AUDITORIA — GUIAS PRÁTICOS
 Gerada em: 2026-06-03T22:47:26.608Z
-Atualizada em: 2026-06-05 17:00:11 -03 / Ciclo BT
+Atualizada em: 2026-06-20 / publicação open source
 Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 
 ## Resumo
-- Conforme: 331
+- Conforme: 467
 - Parcial: 0
 - N/A: 29
 
 ## Arquivo por arquivo
 | Arquivo | Status | Evidência |
 | --- | --- | --- |
-| .github/workflows/ci.yml | Conforme | inclui audit:repo, secret scan repo-only, i18n consistency, contratos executáveis de module outcomes, formato, contratos UI, IPC bench, version/updater static, Go quality/bench, go test/govulncheck, checks frontend e build Tauri |
+| .github/ISSUE_TEMPLATE/bug_report.yml | Conforme | template público exige reprodução sanitizada e proíbe credenciais, alvos privados e bancos de scan |
+| .github/ISSUE_TEMPLATE/config.yml | Conforme | desabilita issue vazia e direciona vulnerabilidades para reporte privado |
+| .github/ISSUE_TEMPLATE/feature_request.yml | Conforme | template público exige problema, impacto e proposta com considerações de segurança e compatibilidade |
+| .github/dependabot.yml | Conforme | atualizações semanais limitadas para npm, Go, Cargo e GitHub Actions |
+| .github/pull_request_template.md | Conforme | checklist obrigatório de segurança, precisão, validação, i18n e ausência de dados sensíveis |
+| .github/workflows/ci.yml | Conforme | inclui audit:repo, gitleaks histórico, secret scan repo-only, i18n consistency, geração reproduzível dos adapters nativos, contratos executáveis, formato, contratos UI, IPC bench, version/updater static, Go quality/bench, go test/govulncheck, checks frontend e build Tauri |
 | .github/workflows/release.yml | Conforme | release assinado exige audit:repo, secret scan repo-only, i18n consistency, contratos executáveis de module outcomes, formato, contratos UI, IPC bench, Go quality/bench, secrets via GitHub Secrets, upload R2 publico, strict updater check, artefatos instaláveis e sha256 via script versionado |
 | .gitignore | Conforme | — |
 | .gitmodules | Conforme | — |
+| CODE_OF_CONDUCT.md | Conforme | define conduta, privacidade, autorização e canal de enforcement para colaboração pública |
+| CONTRIBUTING.md | Conforme | documenta setup, gates, práticas técnicas, i18n e proibição de dados sensíveis |
+| LICENSE | Conforme | licença MIT permite uso, modificação, distribuição e contribuição open source |
+| SECURITY.md | Conforme | política pública de suporte, reporte privado e uso autorizado |
 | docs/BLACKHORN.svg | N/A | não aplicável ao guia de implementação |
 | docs/auditoria-por-arquivo-2026-06-03.md | Conforme | artefato de auditoria com cobertura do repositório principal e evidências de validação |
 | docs/audits/AUDIT-00-INVENTARIO-BLACKHORN.md | Conforme | inventário técnico obrigatório antes de alterações, com stack, riscos iniciais e plano de ciclos |
@@ -89,6 +98,133 @@ Escopo: BLACKHORN (app + orbit-core + configuração Tauri)
 | orbit-core/internal/modules/jwtaudit.go | Conforme | — |
 | orbit-core/internal/modules/katana.go | Conforme | helpers HTTP usam NewRequestWithContext/scanContext para honrar cancelamento do scan |
 | orbit-core/internal/modules/kxss.go | Conforme | — |
+| orbit-core/internal/modules/blackhorn/adapter.go | Conforme | adapter genérico converte registry.Module em modules.Module, aplica gates/opções, preserva contexto/cancelamento e normaliza findings/assets |
+| orbit-core/internal/modules/blackhorn/adapter_test.go | Conforme | cobre catálogo completo, contrato nativo, gates, opções, mapeamento de contexto e deduplicação |
+| orbit-core/internal/modules/blackhorn/addresssearch.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/alterx.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/anatel.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/apiaudit.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/apkosint.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/asnmap.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/bgpinfo.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/brandmon.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/brazilinfo.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/bypass403.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/cacheprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/catalog_generated.go | Conforme | registro gerado inclui todos os módulos nativos e fornece registry composto sem ciclo de imports |
+| orbit-core/internal/modules/blackhorn/cdncheck.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/certs.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/clickjacking.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/cloudlist.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/cloudosint.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/cmd/generate/main.go | Conforme | gerador determinístico mantém um wrapper por módulo e stageAssignment sincronizado ao catálogo |
+| orbit-core/internal/modules/blackhorn/cmdi.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/companyosint.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/cors2.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/corsaudit.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/cpflookup.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/crawler.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/credleak.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/credstuffing.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/crlf.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/darkweb.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/dehashed.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/deserial.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/dnsaudit.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/dnsprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/dnsrecon.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/emailosint.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/emailspoof.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/emailverify.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/ffuf.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/fingerprint.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/gau.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/gitdorker.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/githistory.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/googledork.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/govbr.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/graphql.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/headeraudit.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/hibp.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/hostinjection.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/httpxpro.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/idor.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/interactsh.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/ipgeolocation.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/ipintel.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/jwt.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/jwtaudit.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/katana.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/leakosint.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/lfi.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/mapcidr.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/metadata.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/namesearch.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/netmon.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/nosqli.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/notify.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/oauth2.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/oauthprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/openredirect.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/osintbr.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/osintleak.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/paramdisc.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/paramspider.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/pastebin.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/pathprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/phonelookup.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/portscanner.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/prototype.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/proxify.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/ratelimit.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/recon.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/registroempresas.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/repochecker.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/s3enum.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/secretscan.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/sherlock.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/shodanwatch.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/shuffledns.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/smuggler.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/smuggling.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/socialmedia.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/socialscan.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/soft404.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/sqli.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/sslcheck.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/ssrfprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/ssti.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/sstiprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/subdiscovery.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/swaggerfuzz.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/takeover.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/telegramosint.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/threatintel.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/tlsaudit.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/tlsfinder.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/tribunais.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/truffler.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/udpprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/uncover.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/urldedup.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/urlfinder.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/urlparse.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/userlookup.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/verbtamper.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/vulndb.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/vulnscan.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/vulnx.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/wafscan.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/wayback.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/webdav.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/webprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/whatsapp.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/whois.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/wifite2.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/xssreflect.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/xssscan.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/modules/blackhorn/xxeprobe.go | Conforme | wrapper gerado delega o módulo bh.* ao adapter nativo sem binário externo |
+| orbit-core/internal/planner/blackhorn_stages_generated.go | Conforme | stageAssignment e categorias gerados para todo o catálogo nativo |
 | orbit-core/internal/modules/module.go | Conforme | Registry suporta registro explícito para extensão/testes e ScanContext carrega context.Context com fallback scanContext para módulos Go puros |
 | orbit-core/internal/modules/naabu_test.go | Conforme | — |
 | orbit-core/internal/modules/naabu.go | Conforme | — |

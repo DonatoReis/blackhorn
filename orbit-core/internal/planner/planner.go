@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/orbit-security/orbit-core/internal/modules"
+	"github.com/orbit-security/orbit-core/internal/modules/blackhorn"
 	"github.com/orbit-security/orbit-core/internal/privacy"
 )
 
@@ -25,6 +26,10 @@ type ModuleNode struct {
 	DependsOn     []string `json:"depends_on"`
 	Preconditions []string `json:"preconditions,omitempty"`
 	Produces      []string `json:"produces,omitempty"`
+	Description   string   `json:"description,omitempty"`
+	InputTypes    []string `json:"input_types,omitempty"`
+	OutputTypes   []string `json:"output_types,omitempty"`
+	Gates         []string `json:"gates,omitempty"`
 }
 
 // PlanTrace registra metadados seguros para reproduzir e auditar a decisão do planner.
@@ -176,6 +181,14 @@ func Build(scanID, targetType, targetValue, profile string, reg *modules.Registr
 		for _, p := range produces {
 			produceLabels = append(produceLabels, string(p))
 		}
+		var description string
+		var inputTypes, outputTypes, gates []string
+		if meta, ok := m.(modules.ModuleMetadata); ok {
+			description = meta.ModuleDescription()
+			inputTypes = meta.ModuleInputTypes()
+			outputTypes = meta.ModuleOutputTypes()
+			gates = meta.ModuleGates()
+		}
 		nodes = append(nodes, ModuleNode{
 			ModuleID:      m.ID(),
 			Name:          m.Name(),
@@ -184,6 +197,10 @@ func Build(scanID, targetType, targetValue, profile string, reg *modules.Registr
 			DependsOn:     semanticDependencies(m, moduleSet, reg),
 			Preconditions: precondLabels,
 			Produces:      produceLabels,
+			Description:   description,
+			InputTypes:    inputTypes,
+			OutputTypes:   outputTypes,
+			Gates:         gates,
 		})
 	}
 
@@ -430,7 +447,7 @@ func planConfidence(p *Plan) int {
 }
 
 func planModules(p *Plan) []modules.Module {
-	reg := modules.NewRegistry()
+	reg := blackhorn.NewRegistry()
 	out := make([]modules.Module, 0, len(p.Modules))
 	for _, node := range p.Modules {
 		if mod, ok := reg.Get(node.ModuleID); ok {
