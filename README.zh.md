@@ -57,7 +57,7 @@ BLACKHORN 是一款**桌面安全编排平台**，将行业标准的攻击性工
 
 ### 模块流水线
 
-BLACKHORN 在 5 个阶段中编排 **29+ 安全工具**。每个模块声明其消耗和产生的数据；规划器自动构建依赖关系 DAG。
+BLACKHORN 在 5 个阶段中编排 **29+ 外部安全工具**和 **122 个内置 Go 模块**。每个模块声明其消耗和产生的数据；规划器自动构建依赖关系 DAG。
 
 ```
 阶段 0 — 被动侦察
@@ -75,6 +75,8 @@ BLACKHORN 在 5 个阶段中编排 **29+ 安全工具**。每个模块声明其�
 阶段 4 — 漏洞扫描
   nuclei · kxss · dalfox · wpscan · ssti · openredirect · verbtamper · jwtaudit
 ```
+
+内置模块使用公开的 [`blackhorn-modules`](https://github.com/DonatoReis/blackhorn-modules) 包（`v0.1.0`）。它们在进程内运行，无需独立二进制文件，在界面中显示为**原生模块**，并与外部工具共享同一个可拖拽 DAG、依赖策略、gates 和上下文流。
 
 ### Anti-Soft-404 引擎
 
@@ -164,8 +166,8 @@ BLACKHORN 的**工具**界面显示已安装的工具，并允许一键安装缺
 
 ### 构建依赖
 
-- [Go 1.22+](https://golang.org/dl/)
-- [Node.js 20+](https://nodejs.org)
+- [Go 1.26.4+](https://golang.org/dl/)
+- [Node.js 20.19+](https://nodejs.org)
 - [Rust + Cargo](https://rustup.rs/) (stable)
 - [Tauri CLI v2](https://tauri.app/start/prerequisites/) (`npm install -g @tauri-apps/cli`)
 
@@ -176,6 +178,8 @@ BLACKHORN 的**工具**界面显示已安装的工具，并允许一键安装缺
 ### 下载（推荐）
 
 预构建安装程序可在 [Releases](https://github.com/DonatoReis/blackhorn/releases) 页面获取。
+
+最新发布的安装程序是 **BLACKHORN v0.1.7**。当前 `main` 分支包含更新的开源治理和原生模块集成工作，这些内容将在下一个应用版本中发布。
 
 | 平台 | 文件 |
 |------|------|
@@ -218,11 +222,27 @@ npm run tauri dev     # 启动 Tauri 开发服务器
 
 ## 更新
 
-BLACKHORN 包含已签名的自动更新器。`v0.1.4` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、Apple Silicon DMG 和 `sha256.txt`，并将 updater 通道镜像到公开的 Cloudflare R2。
+BLACKHORN 包含已签名的自动更新器。当前版本 `v0.1.7` 通过 GitHub Releases 发布 `latest.json`、`BLACKHORN.app.tar.gz`、`BLACKHORN.app.tar.gz.sig`、Apple Silicon DMG 和 `sha256.txt`，并将 updater 通道镜像到公开的 Cloudflare R2。
 
-如果旧版本使用了不同的更新公钥签名，需要先手动安装一次 `v0.1.4` DMG，之后才能进入新的签名更新链。
+如果旧版本使用了不同的更新公钥签名，仍需先手动安装一次 `v0.1.4` DMG，之后才能进入当前签名更新链。
 
-仓库可以保持私有，因为面向最终用户的自动更新使用公开 R2 HTTPS manifest 和 artifact。
+源代码仓库现已公开。面向最终用户的自动更新仍与 GitHub 可见性解耦，因为它使用公开的 R2 HTTPS manifest 和 artifact。
+
+### 未发布 — 当前 `main`
+
+- 项目以 MIT 许可证公开，并提供贡献、安全和行为规范。
+- [`blackhorn-modules`](https://github.com/DonatoReis/blackhorn-modules) 作为独立的公开 Go 模块发布。
+- 122 个原生模块已集成到规划器、依赖策略、工具注册表和可拖拽 Scan Plan。
+- CI 会验证生成的 wrappers 和仓库 secrets。
+
+### v0.1.7
+
+- package metadata、Tauri、Cargo、frontend 和 orbit-core 的版本已同步。
+- 签名 updater 继续通过公开 Cloudflare R2 分发。
+- 优化 DNS Analyzer 视觉效果，并保持五种语言的 i18n。
+- 加固 release builds 和带版本的 sidecar 构建。
+
+完整详情请参阅 [release-notes/BLACKHORN-0.1.7.md](release-notes/BLACKHORN-0.1.7.md)。
 
 ### v0.1.4
 

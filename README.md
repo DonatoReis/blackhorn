@@ -57,7 +57,7 @@ You pick a target, a scan profile, and BLACKHORN does the rest: it builds an exe
 
 ### Module Pipeline
 
-BLACKHORN orchestrates **29+ security tools** across 5 stages. Each module declares what it consumes and produces; the planner builds a dependency DAG automatically.
+BLACKHORN orchestrates **29+ external security tools** and **122 built-in Go modules** across 5 stages. Each module declares what it consumes and produces; the planner builds a dependency DAG automatically.
 
 ```
 Stage 0 — Passive Recon
@@ -75,6 +75,8 @@ Stage 3 — Crawling + URL Validation
 Stage 4 — Vulnerability Scanning
   nuclei · kxss · dalfox · wpscan · ssti · openredirect · verbtamper · jwtaudit
 ```
+
+Built-in modules use the public [`blackhorn-modules`](https://github.com/DonatoReis/blackhorn-modules) package (`v0.1.0`). They run in-process without a separate executable, appear in the **Native Modules** section, and participate in the same draggable DAG, dependency policy, gates, and context flow as external tools.
 
 ### Anti-Soft-404 Engine
 
@@ -206,8 +208,8 @@ BLACKHORN's **Tools** screen shows which tools are installed and lets you instal
 
 ### Build Dependencies
 
-- [Go 1.22+](https://golang.org/dl/)
-- [Node.js 20+](https://nodejs.org)
+- [Go 1.26.4+](https://golang.org/dl/)
+- [Node.js 20.19+](https://nodejs.org)
 - [Rust + Cargo](https://rustup.rs/) (stable)
 - [Tauri CLI v2](https://tauri.app/start/prerequisites/) (`npm install -g @tauri-apps/cli`)
 
@@ -218,6 +220,8 @@ BLACKHORN's **Tools** screen shows which tools are installed and lets you instal
 ### Download (Recommended)
 
 Pre-built installers are available on the [Releases](https://github.com/DonatoReis/blackhorn/releases) page.
+
+The latest published installer is **BLACKHORN v0.1.7**. The current `main` branch contains newer open-source and native-module integration work that will ship in the next app release.
 
 | Platform | File |
 |----------|------|
@@ -285,7 +289,7 @@ The manifest follows the Tauri Updater v2 format:
 ```
 Response (JSON):
 {
-  "version": "0.1.4",
+  "version": "0.1.7",
   "notes": "Release notes...",
   "pub_date": "2026-06-15T00:00:00Z",
   "platforms": {
@@ -326,8 +330,8 @@ BLACKHORN_UPDATE_MANIFEST_URL="https://pub-622c8eb747c74a08abb82c46f2b7ea61.r2.d
 npm run release:updater-check:strict
 
 # 7. Tag and push
-git tag -a v0.1.4 -m "v0.1.4"
-git push origin v0.1.4
+git tag -a v0.1.7 -m "v0.1.7"
+git push origin v0.1.7
 ```
 
 For local upgrade tests only, set `BLACKHORN_ALLOW_INSECURE_UPDATE=1` and point `BLACKHORN_UPDATE_ENDPOINT` / `BLACKHORN_UPDATE_ARTIFACT_URL` to a local server. Release builds must keep the default HTTPS-only behavior.
@@ -338,7 +342,7 @@ Publish installable builds through GitHub Releases and mirror the updater channe
 
 Builds signed with an older updater public key cannot automatically install `v0.1.4`; install the `v0.1.4` DMG once to bootstrap future signed updates.
 
-The repository can remain private because end-user auto-updates use the public R2 HTTPS manifest and updater artifact. GitHub Releases remain the source of installable release assets and audit history.
+The source repository is public. End-user auto-updates remain decoupled from GitHub visibility because they use the public R2 HTTPS manifest and updater artifact. GitHub Releases remain the source of installable release assets and audit history.
 
 Developer ID notarization is enabled in the release workflow when these GitHub Secrets are present: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`. Without them, macOS artifacts remain signed for Tauri updater verification but are not Apple Developer ID notarized.
 
@@ -493,6 +497,22 @@ KeyWebEndpoints →  nuclei        →  KeyFindings
 ---
 
 ## Changelog
+
+### Unreleased — current `main`
+
+- Published the project under the MIT License with contribution, security and conduct policies
+- Published [`blackhorn-modules`](https://github.com/DonatoReis/blackhorn-modules) as a separate public Go module
+- Integrated 122 built-in modules into the planner, dependency policy, Tools registry and draggable Scan Plan
+- Added generated-wrapper and repository secret-scan gates to CI
+
+### v0.1.7 — 2026-06-11
+
+- Synchronized displayed version across package metadata, Tauri, Cargo, frontend and orbit-core
+- Kept signed updater distribution through public Cloudflare R2
+- Refined DNS Analyzer visuals and preserved i18n across all five languages
+- Hardened release builds and versioned sidecar compilation
+
+See [release-notes/BLACKHORN-0.1.7.md](release-notes/BLACKHORN-0.1.7.md) for full details.
 
 ### v0.1.4 — 2026-06-04
 

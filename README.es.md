@@ -57,7 +57,7 @@ Tú eliges un objetivo, un perfil de escaneo, y BLACKHORN hace el resto: constru
 
 ### Pipeline de Módulos
 
-BLACKHORN orquesta **29+ herramientas de seguridad** en 5 etapas. Cada módulo declara qué consume y produce; el planificador construye un DAG de dependencias automáticamente.
+BLACKHORN orquesta **29+ herramientas de seguridad externas** y **122 módulos Go integrados** en 5 etapas. Cada módulo declara qué consume y produce; el planificador construye un DAG de dependencias automáticamente.
 
 ```
 Etapa 0 — Reconocimiento Pasivo
@@ -75,6 +75,8 @@ Etapa 3 — Crawling + Validación de URL
 Etapa 4 — Escaneo de Vulnerabilidades
   nuclei · kxss · dalfox · wpscan · ssti · openredirect · verbtamper · jwtaudit
 ```
+
+Los módulos integrados usan el paquete público [`blackhorn-modules`](https://github.com/DonatoReis/blackhorn-modules) (`v0.1.0`). Se ejecutan dentro del proceso, sin binario separado, aparecen como **Módulos Nativos** y participan en el mismo DAG arrastrable, política de dependencias, gates y flujo de contexto que las herramientas externas.
 
 ### Motor Anti-Soft-404
 
@@ -164,8 +166,8 @@ La pantalla **Herramientas** de BLACKHORN muestra qué herramientas están insta
 
 ### Dependencias de Build
 
-- [Go 1.22+](https://golang.org/dl/)
-- [Node.js 20+](https://nodejs.org)
+- [Go 1.26.4+](https://golang.org/dl/)
+- [Node.js 20.19+](https://nodejs.org)
 - [Rust + Cargo](https://rustup.rs/) (stable)
 - [Tauri CLI v2](https://tauri.app/start/prerequisites/) (`npm install -g @tauri-apps/cli`)
 
@@ -176,6 +178,8 @@ La pantalla **Herramientas** de BLACKHORN muestra qué herramientas están insta
 ### Descarga (Recomendado)
 
 Los instaladores precompilados están disponibles en la página de [Releases](https://github.com/DonatoReis/blackhorn/releases).
+
+El último instalador publicado es **BLACKHORN v0.1.7**. La rama `main` actual contiene trabajo más reciente de código abierto e integración de módulos nativos que se publicará en la próxima versión de la app.
 
 | Plataforma | Archivo |
 |------------|---------|
@@ -218,11 +222,27 @@ npm run tauri dev     # inicia el servidor de desarrollo Tauri
 
 ## Actualizaciones
 
-BLACKHORN incluye un actualizador automático firmado. La versión `v0.1.4` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG Apple Silicon y `sha256.txt` mediante GitHub Releases y replica el canal del updater en Cloudflare R2 público.
+BLACKHORN incluye un actualizador automático firmado. La versión actual `v0.1.7` publica `latest.json`, `BLACKHORN.app.tar.gz`, `BLACKHORN.app.tar.gz.sig`, DMG Apple Silicon y `sha256.txt` mediante GitHub Releases y replica el canal del updater en Cloudflare R2 público.
 
-Las compilaciones antiguas firmadas con otra clave pública deben instalar el DMG `v0.1.4` una vez para iniciar la cadena de actualizaciones firmadas.
+Las compilaciones antiguas firmadas con otra clave pública aún deben instalar el DMG `v0.1.4` una vez para iniciar la cadena actual de actualizaciones firmadas.
 
-El repositorio puede seguir privado porque las actualizaciones automáticas para usuarios finales usan el manifest y el artefacto públicos de R2 por HTTPS.
+El repositorio de código fuente es público. Las actualizaciones automáticas siguen desacopladas de la visibilidad de GitHub porque usan el manifest y el artefacto públicos de R2 por HTTPS.
+
+### No publicado — `main` actual
+
+- Proyecto publicado bajo licencia MIT con políticas de contribución, seguridad y conducta.
+- [`blackhorn-modules`](https://github.com/DonatoReis/blackhorn-modules) publicado como módulo Go público independiente.
+- 122 módulos nativos integrados en el planificador, política de dependencias, registro de herramientas y Scan Plan arrastrable.
+- CI valida wrappers generados y secrets del repositorio.
+
+### v0.1.7
+
+- Versión sincronizada entre package metadata, Tauri, Cargo, frontend y orbit-core.
+- Distribución firmada del updater mantenida mediante Cloudflare R2 público.
+- Visual del DNS Analyzer refinado e i18n preservado en los cinco idiomas.
+- Builds de release y compilación versionada del sidecar reforzados.
+
+Consulta [release-notes/BLACKHORN-0.1.7.md](release-notes/BLACKHORN-0.1.7.md) para todos los detalles.
 
 ### v0.1.4
 
