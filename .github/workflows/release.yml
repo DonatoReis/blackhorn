@@ -53,7 +53,7 @@ jobs:
           node-version: 26
           cache: npm
 
-      - uses: actions/setup-go@v6.4.0
+      - uses: actions/setup-go@v7.0.0
         with:
           go-version-file: orbit-core/go.mod
           cache-dependency-path: orbit-core/go.sum
