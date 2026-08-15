@@ -95,7 +95,7 @@ jobs:
         with:
           go-version-file: orbit-core/go.mod
           cache-dependency-path: orbit-core/go.sum
-      - uses: Swatinem/rust-cache@v2.9.1
+      - uses: Swatinem/rust-cache@v2.9.2
         with:
           workspaces: src-tauri
       - run: npm run core:build
@@ -122,7 +122,7 @@ jobs:
           go-version-file: orbit-core/go.mod
           cache-dependency-path: orbit-core/go.sum
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2.9.1
+      - uses: Swatinem/rust-cache@v2.9.2
         with:
           workspaces: src-tauri
       - run: npm ci
