@@ -2,8 +2,8 @@ github.com/Cgboal/DomainParser v0.0.0-20210827145802-99068439e39f h1:M2XQFmJFYRW
 github.com/Cgboal/DomainParser v0.0.0-20210827145802-99068439e39f/go.mod h1:a0qCkWEjo4UooxH2Z1oU1kXc1wtyMIFYEpaLx8O5JyA=
 github.com/DonatoReis/blackhorn-modules v0.1.0 h1:Ma5r8L0WXjZHivTj2fRX4vhT5RAlTtBTkw8pDZihXlg=
 github.com/DonatoReis/blackhorn-modules v0.1.0/go.mod h1:3FF3Xaw545FvzYXXOfy8qhBZhsp/K39dFAH6cLsGXlE=
-github.com/go-chi/chi/v5 v5.3.0 h1:halUjDxhshgXHMrao5bB8eNBXo/rnzwr8m5m36glehM=
-github.com/go-chi/chi/v5 v5.3.0/go.mod h1:R+tYY2hNuVUUjxoPtqUdgBqevM9s9njzkTLutVsOCto=
+github.com/go-chi/chi/v5 v5.3.2 h1:5YQkICvTCSZ25hoRsyJazN0scjzKGiu4VAUc7H1o1nY=
+github.com/go-chi/chi/v5 v5.3.2/go.mod h1:R+tYY2hNuVUUjxoPtqUdgBqevM9s9njzkTLutVsOCto=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
 github.com/mattn/go-sqlite3 v1.14.44 h1:3VSe+xafpbzsLbdr2AWlAZk9yRHiBhTBakioXaCKTF8=
